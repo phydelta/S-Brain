@@ -1,0 +1,14 @@
+version: 1
+language: es
+title: Vault personal
+policy:
+  operations:
+    write_page: propose
+  page_types:
+    source: direct
+lint:
+  exceptions:
+    - rule: sin-enlace
+      path: wiki
+      item: mapa.md
+      reason: La fuente externa no permite inferir un enlace local.
