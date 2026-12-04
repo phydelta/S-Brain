@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #22 |
+| Issue | Gitea \#22 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DEP-033 a DEP-037 |
 

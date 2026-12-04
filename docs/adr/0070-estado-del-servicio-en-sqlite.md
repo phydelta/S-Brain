@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #24 |
+| Issue | Gitea \#24 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ARQ-007 a ARQ-009 |
 
@@ -32,4 +32,4 @@ El servicio guarda en su **volumen de datos**: los clones de los repositorios; l
 ## Consecuencias
 - **Positivas:** ningún servidor más que desplegar. Reconstruir los índices de un vault es borrar su `.kb/`.
 - **Negativas / costes asumidos:** la copia de seguridad debe tomar la base SQLite en un estado coherente (por ejemplo, con su API de copia en caliente). Varios procesos escribiendo la misma base no están previstos.
-- **Impacto en otras secciones o issues:** §12 (#19: formato de los índices en `.kb/`), §13 (#21) y §14 (#22: copias de seguridad y volumen de datos).
+- **Impacto en otras secciones o issues:** §12 (Gitea \#19 (histórico): formato de los índices en `.kb/`), §13 (Gitea \#21 (histórico)) y §14 (Gitea \#22 (histórico): copias de seguridad y volumen de datos).

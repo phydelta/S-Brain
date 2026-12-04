@@ -7,7 +7,7 @@ Este repositorio es público y contiene ahora la especificación del sistema y s
 ## Estado
 
 - Fase actual: especificación y decisiones de arquitectura.
-- Versión de la especificación: 0.25.1, borrador.
+- Versión de la especificación: 0.25.2, borrador.
 - Proveedor de colaboración y remotos del producto en v1: GitHub, según [ADR-0116](docs/adr/0116-github-como-remoto-de-contenido.md).
 - Idioma de colaboración: castellano.
 

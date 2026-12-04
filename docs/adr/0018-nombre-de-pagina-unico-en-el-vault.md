@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #5 |
+| Issue | Gitea \#5 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | VAULT-011 a VAULT-016 |
 
 ## Contexto
-La issue #5 pide fijar el formato de los nombres de fichero de las páginas (*slugs*) y su ámbito de unicidad: por vault o por carpeta. Con carpetas libres por dominio (ADR-0017), el ámbito decide si un enlace necesita la ruta de la página o le basta su nombre. El borrador usa `[[wikilink]]` sin ruta y `[[vault:pagina]]` entre vaults (§5, §11.5), como Obsidian.
+La issue Gitea \#5 (histórico) pide fijar el formato de los nombres de fichero de las páginas (*slugs*) y su ámbito de unicidad: por vault o por carpeta. Con carpetas libres por dominio (ADR-0017), el ámbito decide si un enlace necesita la ruta de la página o le basta su nombre. El borrador usa `[[wikilink]]` sin ruta y `[[vault:pagina]]` entre vaults (§5, §11.5), como Obsidian.
 
 Además:
 - Los sistemas de ficheros de Windows y macOS no distinguen mayúsculas de minúsculas por defecto, así que `Postgres.md` y `postgres.md` chocan en un clon.
@@ -41,4 +41,4 @@ El slug de una página es **único en su vault**, sea cual sea su carpeta. Su fo
   - Dos páginas homónimas en dominios distintos necesitan slugs calificados (`glosario-redes`, `glosario-backend`). El título visible sí puede repetirse.
   - El slug pierde las tildes (`gestion-de-cambios` para "Gestión de cambios"). El título conserva la forma correcta.
   - Un fichero con un nombre fuera de formato o un slug duplicado que llegue por edición externa es una incoherencia que hay que señalar.
-- **Impacto en otras secciones o issues:** #7 (sintaxis de wikilinks sin ruta y de cite-keys), #6 (relación entre `title` y slug), #11 (nombre de las páginas que crea el ingest), #20 (URL de la web).
+- **Impacto en otras secciones o issues:** Gitea \#7 (histórico) (sintaxis de wikilinks sin ruta y de cite-keys), Gitea \#6 (histórico) (relación entre `title` y slug), Gitea \#11 (histórico) (nombre de las páginas que crea el ingest), Gitea \#20 (histórico) (URL de la web).

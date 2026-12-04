@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #14 |
+| Issue | Gitea \#14 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | FM-025; cambian FM-022 y el esquema de §6.3.7; IDX-004 |
 
@@ -32,4 +32,4 @@ Se añade al frontmatter la clave opcional **`summary`**: un texto de una sola l
 ## Consecuencias
 - **Positivas:** el resumen lo escribe quien conoce la página y sirve también para el catálogo por MCP, los resultados de búsqueda y la web.
 - **Negativas / costes asumidos:** las páginas existentes o escritas a mano pueden no tener resumen. Un resumen puede quedar desfasado respecto al cuerpo; eso lo vigila el lint semántico, no el sistema.
-- **Impacto en otras secciones o issues:** §6.3 (FM-025, orden canónico de FM-022, esquema de §6.3.7), §6.8 (las reglas comunes incluyen la clave), §12 (#19: el resumen es un campo indexable).
+- **Impacto en otras secciones o issues:** §6.3 (FM-025, orden canónico de FM-022, esquema de §6.3.7), §6.8 (las reglas comunes incluyen la clave), §12 (Gitea \#19 (histórico): el resumen es un campo indexable).

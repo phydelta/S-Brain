@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-023 a NFR-029 |
 
@@ -42,4 +42,4 @@ Se adoptan la **opción 1** y la **a**. El servicio degrada solo lo afectado (un
 ## Consecuencias
 - **Positivas:** ningún fallo de recursos deja datos a medias. El estado que no se puede recalcular nunca se pierde en silencio.
 - **Negativas / costes asumidos:** una base dañada deja el sistema parado hasta restaurar una copia (objetivo de recuperación de NFR-034).
-- **Impacto en otras secciones o issues:** MCP-016 y API-006 (nuevo código `storage-full`), UI-003 (nuevos avisos), §11 (#17: escrituras con Gitea caído), §14 (#22: política de reinicio del contenedor).
+- **Impacto en otras secciones o issues:** MCP-016 y API-006 (nuevo código `storage-full`), UI-003 (nuevos avisos), §11 (Gitea \#17 (histórico): escrituras con Gitea caído), §14 (Gitea \#22 (histórico): política de reinicio del contenedor).

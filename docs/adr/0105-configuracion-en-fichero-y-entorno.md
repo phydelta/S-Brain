@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #22 |
+| Issue | Gitea \#22 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DEP-024 a DEP-028 |
 
@@ -42,4 +42,4 @@ Se adoptan la **opción 1** y la **a**. `settings.yaml` tiene versión de format
 ## Consecuencias
 - **Positivas:** un solo sitio documentado para cada valor, validado al arrancar. Añadir o retirar un repositorio no corta el servicio.
 - **Negativas / costes asumidos:** hay que documentar la correspondencia entre claves y variables. Cambiar `settings.yaml` exige reiniciar.
-- **Impacto en otras secciones o issues:** REPO-003 (configuración inválida al recargar, que quedaba pendiente de #22), REPO-011 (se aplica en caliente), §11 (#17: las claves de sincronización se añaden al catálogo).
+- **Impacto en otras secciones o issues:** REPO-003 (configuración inválida al recargar, que quedaba pendiente de Gitea \#22 (histórico)), REPO-011 (se aplica en caliente), §11 (Gitea \#17 (histórico): las claves de sincronización se añaden al catálogo).

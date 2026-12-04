@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-039 a UI-041 |
 
 ## Contexto
-Mientras el propietario edita una página en la web, un agente o la sincronización pueden cambiarla (CU-08, 3b). ADR-0011 exige detectar los conflictos, no perder ninguna versión y que los resuelva el propietario desde la web. Por MCP, las escrituras llevan la versión base del vault (MCP-013). §11 (#17) define cómo se detectan y se guardan los conflictos en general (sincronización, propuestas). En una edición desde la web, el propietario está delante en el momento del choque.
+Mientras el propietario edita una página en la web, un agente o la sincronización pueden cambiarla (CU-08, 3b). ADR-0011 exige detectar los conflictos, no perder ninguna versión y que los resuelva el propietario desde la web. Por MCP, las escrituras llevan la versión base del vault (MCP-013). §11 (Gitea \#17 (histórico)) define cómo se detectan y se guardan los conflictos en general (sincronización, propuestas). En una edición desde la web, el propietario está delante en el momento del choque.
 
 ## Opciones consideradas
 1. **Versión base y resolución en el editor**: el guardado lleva la versión con la que se abrió la página. Si cambió, no se guarda: el editor muestra la versión base, la actual y la propia, y el propietario las combina allí mismo antes de volver a guardar.
@@ -33,4 +33,4 @@ Se adopta la **opción 1**. Cada guardado desde la web lleva la **versión base*
 ## Consecuencias
 - **Positivas:** el choque se resuelve cuando el propietario tiene el contexto en la cabeza, y no se acumula como conflicto pendiente.
 - **Negativas / costes asumidos:** el editor necesita una vista de tres versiones. El borrador en el navegador deja una copia temporal del texto en el equipo del propietario.
-- **Impacto en otras secciones o issues:** §11 (#17: los conflictos de la sincronización y de las propuestas siguen su propio flujo, CU-11), CU-08.
+- **Impacto en otras secciones o issues:** §11 (Gitea \#17 (histórico): los conflictos de la sincronización y de las propuestas siguen su propio flujo, CU-11), CU-08.

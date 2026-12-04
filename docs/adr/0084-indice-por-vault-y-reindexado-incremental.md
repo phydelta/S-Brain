@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #19 |
+| Issue | Gitea \#19 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SRCH-016 a SRCH-023 |
 
 ## Contexto
-Los derivados de cada vault van en su `.kb/`, dentro del clon del servicio (ARQ-008), y se reconstruyen si se borran. El índice se actualiza solo tras cada cambio, también los que llegan del remoto (ALC-036). El borrador (§11.2) propone reindexar por `git diff` desde el último commit indexado. Con el servicio central hay un solo índice por vault (comentario de #19). Una escritura del agente suele ir seguida de una búsqueda que debe encontrarla.
+Los derivados de cada vault van en su `.kb/`, dentro del clon del servicio (ARQ-008), y se reconstruyen si se borran. El índice se actualiza solo tras cada cambio, también los que llegan del remoto (ALC-036). El borrador (§11.2) propone reindexar por `git diff` desde el último commit indexado. Con el servicio central hay un solo índice por vault (comentario de Gitea \#19 (histórico)). Una escritura del agente suele ir seguida de una búsqueda que debe encontrarla.
 
 ## Opciones consideradas
 Cómo se detecta qué reindexar:
@@ -41,4 +41,4 @@ Se adoptan la **opción 1** y la **a**. Cada vault tiene su índice en **`.kb/se
 ## Consecuencias
 - **Positivas:** el agente siempre encuentra lo que acaba de escribir. El coste de actualizar no crece con el vault.
 - **Negativas / costes asumidos:** la primera construcción de un vault deja su búsqueda no disponible unos segundos (error `index-unavailable`). En la Fase 2, los vectores pueden ir por detrás del índice léxico (SRCH-033).
-- **Impacto en otras secciones o issues:** §11 (#17: momento en que se sirve una versión nueva incorporada del remoto), MCP-016 y API-006 (nuevo código `index-unavailable`), §8.3 (#20: reconstruir a petición).
+- **Impacto en otras secciones o issues:** §11 (Gitea \#17 (histórico): momento en que se sirve una versión nueva incorporada del remoto), MCP-016 y API-006 (nuevo código `index-unavailable`), §8.3 (Gitea \#20 (histórico): reconstruir a petición).

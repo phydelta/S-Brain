@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-007 a UI-009 |
 
@@ -31,4 +31,4 @@ Se adopta la **opción 1**. La interfaz está en **castellano e inglés**. El id
 ## Consecuencias
 - **Positivas:** coherente con un sistema bilingüe. Añadir otro idioma solo exige traducir los recursos.
 - **Negativas / costes asumidos:** cada texto nuevo de la interfaz se escribe dos veces, y las pruebas cubren los dos idiomas.
-- **Impacto en otras secciones o issues:** los mensajes de error que llegan del núcleo (validación, lint) tienen que poder mostrarse en el idioma de la interfaz; §13 (#21).
+- **Impacto en otras secciones o issues:** los mensajes de error que llegan del núcleo (validación, lint) tienen que poder mostrarse en el idioma de la interfaz; §13 (Gitea \#21 (histórico)).

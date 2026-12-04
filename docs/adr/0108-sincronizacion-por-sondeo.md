@@ -5,7 +5,7 @@
 | Estado | Sustituida por ADR-0116 |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #17 |
+| Issue | Gitea \#17 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SYNC-008 a SYNC-011 |
 

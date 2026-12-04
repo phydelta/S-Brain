@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #17 |
+| Issue | Gitea \#17 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SYNC-017, SYNC-018, SYNC-023 |
 
 ## Contexto
-NFR-023 obliga a seguir sirviendo las lecturas de un repositorio cuyo remoto no responde, y deja a #17 qué pasa con las escrituras. CU-12 (1b) adelanta que el sistema sigue funcionando con el contenido local y muestra los cambios sin publicar. Los commits que el servicio no ha publicado solo existen en el volumen de datos, cuyo contenido no tiene copia de seguridad (ADR-0099): el RPO de NFR-034 ya asume que se pierden si se pierde el volumen.
+NFR-023 obliga a seguir sirviendo las lecturas de un repositorio cuyo remoto no responde, y deja a Gitea \#17 (histórico) qué pasa con las escrituras. CU-12 (1b) adelanta que el sistema sigue funcionando con el contenido local y muestra los cambios sin publicar. Los commits que el servicio no ha publicado solo existen en el volumen de datos, cuyo contenido no tiene copia de seguridad (ADR-0099): el RPO de NFR-034 ya asume que se pierden si se pierde el volumen.
 
 ## Opciones consideradas
 1. **Escrituras locales**: el servicio confirma en el clon y publica cuando vuelve el remoto, con reintentos.

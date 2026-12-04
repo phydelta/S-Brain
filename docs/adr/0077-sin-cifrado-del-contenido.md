@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-041, SEC-042 |
 
 ## Contexto
-El vault `personal` puede guardar datos personales o sensibles. La issue #18 pregunta si hace falta cifrado en reposo o excluir ficheros. El contenido debe poder usarse sin el sistema (ALC-012), en texto plano (ALC-028), y el sistema busca, valida y renderiza ese contenido. Los datos están en el servidor (clones, `.kb/`, SQLite), en Gitea y en las copias.
+El vault `personal` puede guardar datos personales o sensibles. La issue Gitea \#18 (histórico) pregunta si hace falta cifrado en reposo o excluir ficheros. El contenido debe poder usarse sin el sistema (ALC-012), en texto plano (ALC-028), y el sistema busca, valida y renderiza ese contenido. Los datos están en el servidor (clones, `.kb/`, SQLite), en Gitea y en las copias.
 
 ## Opciones consideradas
 1. **Sin cifrado propio**: la confidencialidad en reposo la da el almacenamiento (cifrado de disco del servidor, de Gitea y de las copias).
@@ -35,7 +35,7 @@ Se adopta la **opción 1**. El sistema **no cifra** el contenido de los reposito
 ## Consecuencias
 - **Positivas:** el contenido sigue siendo markdown legible con cualquier editor, y la búsqueda y el lint funcionan sin claves.
 - **Negativas / costes asumidos:** quien obtenga acceso a Gitea o a una copia sin cifrar lee todo. Un secreto escrito en una página queda en el historial, porque no hay purga (ADR-0027).
-- **Impacto en otras secciones o issues:** §13 y §14 (#21, #22: cifrado de disco y de las copias como recomendación de despliegue).
+- **Impacto en otras secciones o issues:** §13 y §14 (Gitea \#21 (histórico), Gitea \#22 (histórico): cifrado de disco y de las copias como recomendación de despliegue).
 
 ## Notas
 Cifrar un vault concreto podría reconsiderarse con un ADR nuevo si aparece un caso que lo justifique; exigiría decidir qué se indexa y cómo se edita fuera del sistema.

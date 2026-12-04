@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #16 |
+| Issue | Gitea \#16 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | PERM-020, PERM-024 |
 
 ## Contexto
-ING-031 deja a #16 decidir si el propietario puede modificar una propuesta antes de aprobarla. ALC-027 exige que cada commit indique si lo originó el propietario o un agente, y FM-021 cuenta la aprobación como revisión.
+ING-031 deja a Gitea \#16 (histórico) decidir si el propietario puede modificar una propuesta antes de aprobarla. ALC-027 exige que cada commit indique si lo originó el propietario o un agente, y FM-021 cuenta la aprobación como revisión.
 
 ## Opciones consideradas
 1. **Aprobar o rechazar**: la propuesta se aprueba tal cual, con autoría del agente, o se rechaza con un motivo opcional. Para retocarla, se aprueba y después se edita.
@@ -31,4 +31,4 @@ El propietario **aprueba** una propuesta tal cual o la **rechaza**, con un motiv
 ## Consecuencias
 - **Positivas:** cada commit tiene un único autor, y el historial muestra qué propuso el agente y qué corrigió el propietario.
 - **Negativas / costes asumidos:** un retoque menor exige aprobar y luego editar.
-- **Impacto en otras secciones o issues:** §8.3 (#20: pantalla de revisión), §11 (#17: *trailers* de aprobación).
+- **Impacto en otras secciones o issues:** §8.3 (Gitea \#20 (histórico): pantalla de revisión), §11 (Gitea \#17 (histórico): *trailers* de aprobación).

@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #19 |
+| Issue | Gitea \#19 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SRCH-030 a SRCH-033 |
 
@@ -33,4 +33,4 @@ Se adopta la **opción 1**. En la Fase 2, los embeddings se calculan con un **mo
 ## Consecuencias
 - **Positivas:** sin dependencias externas ni coste por uso. El contenido no sale del servidor.
 - **Negativas / costes asumidos:** el servicio carga un modelo de unos cientos de MB y consume CPU al indexar. Hay que versionar y distribuir el fichero del modelo con el servicio o en el volumen.
-- **Impacto en otras secciones o issues:** §13 (#21: memoria y CPU), §14 (#22: dónde va el fichero del modelo). Resuelve el punto pendiente de ADR-0005.
+- **Impacto en otras secciones o issues:** §13 (Gitea \#21 (histórico): memoria y CPU), §14 (Gitea \#22 (histórico): dónde va el fichero del modelo). Resuelve el punto pendiente de ADR-0005.

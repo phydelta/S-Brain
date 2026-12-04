@@ -5,16 +5,16 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-08 |
 | Decisor | phydelta |
-| Issue | #3 |
+| Issue | Gitea \#3 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DEP-001 a DEP-011 |
 
 ## Contexto
-El borrador (§12) dejaba abierto el lenguaje del backend (servidor MCP, indexación, servidor de la web): ¿Python, Node/TypeScript u otro? La elección condiciona el SDK de MCP, el parseo de markdown y frontmatter, SQLite con FTS5 y `sqlite-vec`, los embeddings locales (#19), la validación de diagramas (#9) y la integración de mermaid.js y Excalidraw en la web.
+El borrador (§12) dejaba abierto el lenguaje del backend (servidor MCP, indexación, servidor de la web): ¿Python, Node/TypeScript u otro? La elección condiciona el SDK de MCP, el parseo de markdown y frontmatter, SQLite con FTS5 y `sqlite-vec`, los embeddings locales (Gitea \#19 (histórico)), la validación de diagramas (Gitea \#9 (histórico)) y la integración de mermaid.js y Excalidraw en la web.
 
 El código lo escribirán sobre todo agentes de desarrollo, pero lo revisa y lo mantiene el propietario, cuyo stack habitual es .NET. Además, el propietario dispone de skills de Claude Code para .NET que ayudan a generar código de calidad.
 
-Por el ADR-0005 el servidor no invoca LLM, así que en v1 el backend no necesita frameworks de agentes. Sí puede necesitar, según #19, un modelo local de embeddings.
+Por el ADR-0005 el servidor no invoca LLM, así que en v1 el backend no necesita frameworks de agentes. Sí puede necesitar, según Gitea \#19 (histórico), un modelo local de embeddings.
 
 ## Opciones consideradas
 1. **C# / .NET** para todo el backend.
@@ -55,24 +55,24 @@ El propietario pidió revisarlo porque cambia muy rápido:
 - **Microsoft.Extensions.AI**: abstracciones estables (`IChatClient`, `IEmbeddingGenerator`) sobre las que se construye el resto.
 - **Microsoft Agent Framework**: 1.0 GA desde abril de 2026, sucesor de Semantic Kernel y AutoGen para trabajo nuevo. No hace falta en v1, porque el servidor no invoca LLM (ADR-0005).
 - **Microsoft.Extensions.VectorData** con el proveedor `sqlite-vec` del Community Toolkit: el más actual para SQLite.
-- **Embeddings locales**: ONNX Runtime es sólido. Los envoltorios con modelos preconfigurados que implementan `IEmbeddingGenerator` son paquetes de la comunidad, así que la elección concreta se valida en #19.
+- **Embeddings locales**: ONNX Runtime es sólido. Los envoltorios con modelos preconfigurados que implementan `IEmbeddingGenerator` son paquetes de la comunidad, así que la elección concreta se valida en Gitea \#19 (histórico).
 
 ## Decisión
 - El backend se desarrolla en **C# sobre .NET** (opción 1). Se usa la **última versión GA de .NET disponible al iniciar el desarrollo**: a fecha de este ADR, .NET 11, con publicación prevista el 10 de noviembre de 2026.
-- La web se desarrolla con **Blazor**. El modo de renderizado se decide en #20. mermaid.js y Excalidraw se integran como librerías de terceros mediante interop JS, sin desarrollo propio en React ni TypeScript más allá del código de integración.
-- Se admite un **auxiliar en otro runtime** solo cuando no exista alternativa .NET viable (opción b), aislado detrás de una interfaz .NET y registrado en un ADR. El primer caso previsto es la **validación de Mermaid** con un auxiliar Node, si #9 adopta Mermaid.
+- La web se desarrolla con **Blazor**. El modo de renderizado se decide en Gitea \#20 (histórico). mermaid.js y Excalidraw se integran como librerías de terceros mediante interop JS, sin desarrollo propio en React ni TypeScript más allá del código de integración.
+- Se admite un **auxiliar en otro runtime** solo cuando no exista alternativa .NET viable (opción b), aislado detrás de una interfaz .NET y registrado en un ADR. El primer caso previsto es la **validación de Mermaid** con un auxiliar Node, si Gitea \#9 (histórico) adopta Mermaid.
 - El servidor MCP usa el **SDK oficial de MCP para C#**.
 - La lógica determinista del dominio vive en un **núcleo del vault**: una biblioteca .NET que no depende del canal (web o MCP). Sus límites están en la especificación (§5.2).
 
 ## Consecuencias
 - **Positivas:** el propietario puede revisar y depurar todo el backend y la web. Un solo lenguaje para el dominio, el MCP y la web. Hay SDK de MCP oficial y estable, y las skills .NET están disponibles para los agentes de desarrollo.
 - **Negativas / costes asumidos:**
-  - Si se adopta Mermaid, el despliegue incluye un runtime Node para el auxiliar de validación. Dónde se ejecuta depende de #24.
-  - `sqlite-vec` y los modelos de embeddings tienen en .NET paquetes menos maduros que en Python. El riesgo se evalúa en #19.
+  - Si se adopta Mermaid, el despliegue incluye un runtime Node para el auxiliar de validación. Dónde se ejecuta depende de Gitea \#24 (histórico).
+  - `sqlite-vec` y los modelos de embeddings tienen en .NET paquetes menos maduros que en Python. El riesgo se evalúa en Gitea \#19 (histórico).
   - .NET 11 es STS. Según la política de soporte anunciada en 2025 (24 meses para STS, por confirmar en su publicación), su soporte llegaría a noviembre de 2028. Habrá que migrar de versión con regularidad.
-- **Impacto en otras secciones o issues:** #9 (validación de diagramas), #15 (SDK de MCP), #19 (motor de búsqueda y embeddings), #20 (modo de renderizado de Blazor), #22 (imágenes Docker con .NET y, en su caso, Node), #24 (en qué componentes vive el núcleo del vault).
+- **Impacto en otras secciones o issues:** Gitea \#9 (histórico) (validación de diagramas), Gitea \#15 (histórico) (SDK de MCP), Gitea \#19 (histórico) (motor de búsqueda y embeddings), Gitea \#20 (histórico) (modo de renderizado de Blazor), Gitea \#22 (histórico) (imágenes Docker con .NET y, en su caso, Node), Gitea \#24 (histórico) (en qué componentes vive el núcleo del vault).
 
 ## Notas
-- Para las operaciones git no se fija librería. LibGit2Sharp no soporta Git LFS, así que si #8 adopta LFS habrá que usar el cliente `git`. Se decide en #8 y #17.
+- Para las operaciones git no se fija librería. LibGit2Sharp no soporta Git LFS, así que si Gitea \#8 (histórico) adopta LFS habrá que usar el cliente `git`. Se decide en Gitea \#8 (histórico) y Gitea \#17 (histórico).
 - Los agentes de desarrollo **deberían** usar las skills .NET disponibles (por ejemplo, `dotnet-data`) al implementar.
 - Fuentes de la revisión del ecosistema: notas de versión del SDK de MCP para C# (GitHub `modelcontextprotocol/csharp-sdk`), InfoQ (octubre de 2026), Visual Studio Magazine (abril de 2026) y las páginas de NuGet de los paquetes citados.

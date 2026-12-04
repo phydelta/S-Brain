@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-034 |
 
 ## Contexto
-El frontmatter tiene un esquema cerrado por tipo de página, con un mapa `extra` libre (ADR-0022, §6.3.7), y el sistema lo serializa de forma canónica (FM-022). Sus referencias (`sources`, `based_on`, `source`) tienen que existir (FM-013). La issue #20 pregunta si se edita como formulario validado contra el esquema.
+El frontmatter tiene un esquema cerrado por tipo de página, con un mapa `extra` libre (ADR-0022, §6.3.7), y el sistema lo serializa de forma canónica (FM-022). Sus referencias (`sources`, `based_on`, `source`) tienen que existir (FM-013). La issue Gitea \#20 (histórico) pregunta si se edita como formulario validado contra el esquema.
 
 ## Opciones consideradas
 1. **Formulario generado del esquema**, con un campo por clave según el tipo, y `extra` como texto YAML.

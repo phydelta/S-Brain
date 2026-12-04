@@ -5,7 +5,7 @@
 | Estado | Sustituida por ADR-0116 |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-005, SEC-006, SEC-022 a SEC-025 |
 
@@ -43,7 +43,7 @@ Se adoptan la **opción 2** y la **b**. Las credenciales git están **solo en el
 ## Consecuencias
 - **Positivas:** una credencial filtrada no da acceso al resto de la cuenta del propietario. Los *push* del sistema se distinguen en Gitea.
 - **Negativas / costes asumidos:** hay que crear la cuenta de servicio y darle acceso a cada repositorio nuevo. La autoría de cada cambio no puede salir de quién hace el *push*: va en el commit (§11).
-- **Impacto en otras secciones o issues:** REPO-007 y REPO-009 (protocolos y credencial por defecto), §6.1.6 (procedimiento de añadir un repositorio), §11 (#17: autoría en el commit), §14 (#22: `known_hosts` y alta de la cuenta de servicio).
+- **Impacto en otras secciones o issues:** REPO-007 y REPO-009 (protocolos y credencial por defecto), §6.1.6 (procedimiento de añadir un repositorio), §11 (Gitea \#17 (histórico): autoría en el commit), §14 (Gitea \#22 (histórico): `known_hosts` y alta de la cuenta de servicio).
 
 ## Notas
 Las deploy keys de solo lectura del borrador pierden su sentido: ya no hay clones de solo lectura (ADR-0067).

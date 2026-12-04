@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-015 a NFR-018 |
 
 ## Contexto
-Las operaciones con LLM solo se hacen desde Claude Code (ADR-0005) y su coste lo asume el propietario con su suscripción o su API; el servidor no tiene coste por tokens (comentario de #21). El sistema no ve los tokens que consume Claude Code, pero sí controla lo que le sirve: las instrucciones (SCH-020, SCH-021), el tamaño de cada respuesta (MCP-014), la lectura por partes (ING-016) y el ingest guiado por búsqueda (ING-025). El borrador (§11.4) pide acotar el coste del lint y del ingest.
+Las operaciones con LLM solo se hacen desde Claude Code (ADR-0005) y su coste lo asume el propietario con su suscripción o su API; el servidor no tiene coste por tokens (comentario de Gitea \#21 (histórico)). El sistema no ve los tokens que consume Claude Code, pero sí controla lo que le sirve: las instrucciones (SCH-020, SCH-021), el tamaño de cada respuesta (MCP-014), la lectura por partes (ING-016) y el ingest guiado por búsqueda (ING-025). El borrador (§11.4) pide acotar el coste del lint y del ingest.
 
 ## Opciones consideradas
 1. **Presupuestos de caracteres servidos por MCP**, medidos en escenarios de referencia con un vault de prueba.

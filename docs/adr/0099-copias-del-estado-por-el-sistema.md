@@ -5,7 +5,7 @@
 | Estado | Sustituida por ADR-0116 |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-030 a NFR-035 |
 
@@ -32,4 +32,4 @@ Se adopta la **opción 1**. El sistema copia la base del estado cada día, en ca
 ## Consecuencias
 - **Positivas:** el estado que no se puede recalcular tiene copia sin depender de herramientas externas, y el propietario ve en la web si la última copia funcionó.
 - **Negativas / costes asumidos:** las copias contienen las propuestas (con su contenido) y los hashes de la contraseña y de los tokens: el directorio de copias se protege como el volumen de datos (ADR-0077). Los commits no publicados en Gitea se pierden si se pierde el volumen.
-- **Impacto en otras secciones o issues:** ARQ-007 y ARQ-009 (copias), UI-003 (aviso de copia fallida), §14 (#22: directorio de copias, procedimiento de restauración y copia de Gitea como requisito previo).
+- **Impacto en otras secciones o issues:** ARQ-007 y ARQ-009 (copias), UI-003 (aviso de copia fallida), §14 (Gitea \#22 (histórico): directorio de copias, procedimiento de restauración y copia de Gitea como requisito previo).

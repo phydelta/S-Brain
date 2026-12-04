@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #7 |
+| Issue | Gitea \#7 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LNK-003, LNK-008, LNK-011, LNK-012 |
 
 ## Contexto
-El borrador cita las fuentes con `[@cite-key]` (§5), pero no dice qué es una cite-key, quién la asigna ni a qué apunta: al fichero de `raw/` o a la página `source` que lo resume. La issue #7 lo pregunta.
+El borrador cita las fuentes con `[@cite-key]` (§5), pero no dice qué es una cite-key, quién la asigna ni a qué apunta: al fichero de `raw/` o a la página `source` que lo resume. La issue Gitea \#7 (histórico) lo pregunta.
 
 Ya está decidido que:
 - el nombre de una fuente (su nombre de fichero sin la extensión) es único en el vault (VAULT-023);
@@ -42,4 +42,4 @@ La **cite-key** de una fuente es su **nombre**: el del fichero de `raw/` sin la 
   - Los metadatos bibliográficos no tienen un sitio estructurado en v1. Van en el texto de la página `source` o en su `extra`.
   - El nombre del fichero tiene que ser significativo, porque es lo que se escribe al citar (por ejemplo, `ieee-802-1q`).
   - El sistema no permite renombrar una fuente. Si se renombra por edición externa, sus citas quedan rotas.
-- **Impacto en otras secciones o issues:** #8 (registro de fuentes y nombre de las subidas, sustitución de fuentes), #11 (el ingest cita la fuente por su nombre), #13 (verificación de citas: que el texto citado esté en la fuente), #20 (de una cita a la fuente y a su página de resumen).
+- **Impacto en otras secciones o issues:** Gitea \#8 (histórico) (registro de fuentes y nombre de las subidas, sustitución de fuentes), Gitea \#11 (histórico) (el ingest cita la fuente por su nombre), Gitea \#13 (histórico) (verificación de citas: que el texto citado esté en la fuente), Gitea \#20 (histórico) (de una cita a la fuente y a su página de resumen).

@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-043, NFR-044 |
 
@@ -40,4 +40,4 @@ Se adoptan la **opción 1** y la **a**. El servicio se soporta en Linux x86-64 d
 ## Consecuencias
 - **Positivas:** una sola plataforma de servidor que probar; el proceso MCP funciona donde funcione Claude Code.
 - **Negativas / costes asumidos:** quien tenga un servidor ARM necesita imágenes arm64, que no se garantizan en v1.
-- **Impacto en otras secciones o issues:** §14 (#22: imágenes e instalación del proceso MCP), §13.9 (pruebas del proceso MCP en los tres sistemas).
+- **Impacto en otras secciones o issues:** §14 (Gitea \#22 (histórico): imágenes e instalación del proceso MCP), §13.9 (pruebas del proceso MCP en los tres sistemas).

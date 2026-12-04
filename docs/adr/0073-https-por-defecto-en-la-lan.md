@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-002 a SEC-004 |
 
@@ -35,4 +35,4 @@ Se adopta la **opción 3**. El servicio sirve la web y la API por **HTTPS** con 
 ## Consecuencias
 - **Positivas:** lo seguro es lo que ocurre por defecto, sin cerrar la puerta a un laboratorio en HTTP.
 - **Negativas / costes asumidos:** el propietario tiene que obtener un certificado en el que confíen su navegador y el proceso MCP (por ejemplo, con una CA doméstica).
-- **Impacto en otras secciones o issues:** §14 (#22: ficheros del certificado, opción de HTTP plano y cómo confiar en el certificado desde el proceso MCP). Los remotos git siguen su propia regla (ADR-0074).
+- **Impacto en otras secciones o issues:** §14 (Gitea \#22 (histórico): ficheros del certificado, opción de HTTP plano y cómo confiar en el certificado desde el proceso MCP). Los remotos git siguen su propia regla (ADR-0074).

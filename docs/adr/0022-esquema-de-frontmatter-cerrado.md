@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #6 |
+| Issue | Gitea \#6 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | FM-003, FM-004 |
 
 ## Contexto
-El borrador pide un frontmatter "obligatorio y validado (no libre)" (§5, principio de "formato disciplinado", §2). La issue #6 pregunta qué hacer con las claves que el esquema no conoce: rechazarlas, avisar o conservarlas.
+El borrador pide un frontmatter "obligatorio y validado (no libre)" (§5, principio de "formato disciplinado", §2). La issue Gitea \#6 (histórico) pregunta qué hacer con las claves que el esquema no conoce: rechazarlas, avisar o conservarlas.
 
 Hay que tener en cuenta:
 - Una errata en una clave (`tgas:` en lugar de `tags:`) pasa desapercibida si el esquema la acepta.
@@ -37,4 +37,4 @@ El esquema del frontmatter es **cerrado**: el sistema rechaza al escribir cualqu
 ## Consecuencias
 - **Positivas:** las erratas se detectan. Las claves futuras del esquema no chocan con datos del propietario. Queda una vía para datos propios.
 - **Negativas / costes asumidos:** las claves que añadan otras herramientas, como Obsidian, se señalan hasta que se muevan a `extra`.
-- **Impacto en otras secciones o issues:** #13 (hallazgo "clave desconocida"), #20 (el editor de la web solo ofrece claves válidas), #10 (las reglas del vault pueden documentar convenciones dentro de `extra`).
+- **Impacto en otras secciones o issues:** Gitea \#13 (histórico) (hallazgo "clave desconocida"), Gitea \#20 (histórico) (el editor de la web solo ofrece claves válidas), Gitea \#10 (histórico) (las reglas del vault pueden documentar convenciones dentro de `extra`).

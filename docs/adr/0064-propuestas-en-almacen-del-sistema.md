@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #16 |
+| Issue | Gitea \#16 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | PERM-012 a PERM-015 |
 
 ## Contexto
-El borrador (§10) describe la propuesta como un cambio «no confirmado, sin push». Con varios clones, una propuesta local no la vería nadie. La issue #16 plantea tres opciones: rama y PR en Gitea, carpeta `proposals/` o un almacén fuera de git. El propietario aclaró en #16 que la revisión se hace desde la web (ALC-039, ALC-040) y que las propuestas pueden vivir en el sistema. ADR-0044 ya guarda los hallazgos semánticos en un almacén del sistema, y ALC-016 pide no atarse a Gitea.
+El borrador (§10) describe la propuesta como un cambio «no confirmado, sin push». Con varios clones, una propuesta local no la vería nadie. La issue Gitea \#16 (histórico) plantea tres opciones: rama y PR en Gitea, carpeta `proposals/` o un almacén fuera de git. El propietario aclaró en Gitea \#16 (histórico) que la revisión se hace desde la web (ALC-039, ALC-040) y que las propuestas pueden vivir en el sistema. ADR-0044 ya guarda los hallazgos semánticos en un almacén del sistema, y ALC-016 pide no atarse a Gitea.
 
 ## Opciones consideradas
 1. **Almacén del sistema**: cada propuesta se guarda, con su petición completa, en un almacén del sistema fuera de los repositorios de contenido. Al aprobarla, se confirma un commit normal.
@@ -37,4 +37,4 @@ Las propuestas se guardan en un **almacén del sistema**, fuera de los repositor
 ## Consecuencias
 - **Positivas:** el repositorio solo contiene contenido aprobado. La aprobación reproduce la operación original, con su entrada de `log.md` y su mensaje de commit.
 - **Negativas / costes asumidos:** las propuestas pendientes no se ven sin el sistema, y el almacén tiene que entrar en las copias de seguridad.
-- **Impacto en otras secciones o issues:** #24 (dónde vive el almacén, junto al de hallazgos), §13 (#21) y §14 (#22: copias de seguridad).
+- **Impacto en otras secciones o issues:** Gitea \#24 (histórico) (dónde vive el almacén, junto al de hallazgos), §13 (Gitea \#21 (histórico)) y §14 (Gitea \#22 (histórico): copias de seguridad).

@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-027, UI-028 |
 
@@ -32,4 +32,4 @@ Se adopta la **opción 1**. Cada página ofrece su **grafo local**, de 1 salto p
 ## Consecuencias
 - **Positivas:** el grafo sigue siendo útil al crecer el vault.
 - **Negativas / costes asumidos:** una librería de grafos más que mantener.
-- **Impacto en otras secciones o issues:** §13 (#21: tiempo de dibujo).
+- **Impacto en otras secciones o issues:** §13 (Gitea \#21 (histórico): tiempo de dibujo).

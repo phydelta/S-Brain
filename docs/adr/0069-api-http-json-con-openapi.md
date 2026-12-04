@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #24 |
+| Issue | Gitea \#24 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | API-001 a API-012 |
 
 ## Contexto
-Con ADR-0055 y ADR-0067, el proceso MCP local llega al servicio por LAN/VPN. En #15, el propietario pidió que las herramientas MCP se correspondan 1:1 con operaciones de una API reutilizable por futuros conectores. El contrato MCP (§8.2) ya define entradas, salidas y errores. Los ficheros de la máquina del propietario (`file_path`, `save_to`) solo los puede manejar el proceso local (MCP-034, MCP-035).
+Con ADR-0055 y ADR-0067, el proceso MCP local llega al servicio por LAN/VPN. En Gitea \#15 (histórico), el propietario pidió que las herramientas MCP se correspondan 1:1 con operaciones de una API reutilizable por futuros conectores. El contrato MCP (§8.2) ya define entradas, salidas y errores. Los ficheros de la máquina del propietario (`file_path`, `save_to`) solo los puede manejar el proceso local (MCP-034, MCP-035).
 
 ## Opciones consideradas
 1. **HTTP/JSON con OpenAPI**: una ruta por herramienta, con la misma entrada y salida JSON que el contrato MCP, y descrita con OpenAPI. El proceso MCP traduce y maneja él mismo los ficheros locales.
@@ -35,4 +35,4 @@ El servicio expone una **API HTTP/JSON** descrita con **OpenAPI 3.1**. Cada herr
 ## Consecuencias
 - **Positivas:** el proceso MCP es un traductor mecánico. Un futuro conector o un script usan la misma API sin MCP.
 - **Negativas / costes asumidos:** no se aprovecha la caché de HTTP ni la semántica de `GET`, innecesarias en una LAN mono-usuario. Hay que mantener la API y el contrato MCP alineados (se generan de las mismas definiciones).
-- **Impacto en otras secciones o issues:** §8.2 (el proceso MCP traduce a esta API), §10 (#18: autenticación de la API), §11 (#17: el *webhook* de Gitea es otra ruta del servicio, fuera de esta API).
+- **Impacto en otras secciones o issues:** §8.2 (el proceso MCP traduce a esta API), §10 (Gitea \#18 (histórico): autenticación de la API), §11 (Gitea \#17 (histórico): el *webhook* de Gitea es otra ruta del servicio, fuera de esta API).

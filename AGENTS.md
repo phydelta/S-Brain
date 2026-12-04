@@ -40,7 +40,7 @@ El documento usa versiones 0.x.y durante el análisis: una versión MENOR por ca
 - Un ADR aceptado no se edita salvo para corregir la redacción o marcar su sustitución.
 - Para cambiar una decisión, crea un ADR sucesor con `Sustituye a: ADR-NNNN`; no reescribas la decisión antigua para ocultar el cambio.
 - Actualiza siempre `docs/adr/README.md`.
-- ADR-0116 define la migración propuesta a GitHub como proveedor de repositorios de contenido en v1. Conserva las decisiones mecánicas de sincronización, credenciales, LFS y copias, sustituyendo las partes específicas de Gitea de los ADR 0007, 0010, 0074, 0099 y 0108.
+- ADR-0116 establece GitHub como proveedor de repositorios de contenido en v1. Conserva las decisiones mecánicas de sincronización, credenciales, LFS y copias, sustituyendo las partes específicas de Gitea de los ADR 0007, 0010, 0074, 0099 y 0108.
 
 ## Convenciones normativas
 

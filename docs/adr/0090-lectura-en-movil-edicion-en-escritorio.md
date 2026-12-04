@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-005, UI-006 |
 
 ## Contexto
-La issue #20 pregunta por móvil y diseño adaptable. El propietario accede también por VPN (ADR-0004), y por tanto desde el móvil. El editor tiene vista previa al lado (ADR-0086), y la resolución de cambios concurrentes muestra varias versiones (ADR-0088). El propietario quiere **leer en el móvil y editar en el escritorio**.
+La issue Gitea \#20 (histórico) pregunta por móvil y diseño adaptable. El propietario accede también por VPN (ADR-0004), y por tanto desde el móvil. El editor tiene vista previa al lado (ADR-0086), y la resolución de cambios concurrentes muestra varias versiones (ADR-0088). El propietario quiere **leer en el móvil y editar en el escritorio**.
 
 ## Opciones consideradas
 1. **Lectura adaptable y edición de escritorio**: leer, buscar, ver el log y revisar propuestas funcionan en el móvil; las vistas de edición se diseñan para escritorio, sin bloquearlas en pantallas pequeñas.
@@ -30,4 +30,4 @@ Se adopta la **opción 1**. Las vistas de lectura (página, catálogo, búsqueda
 ## Consecuencias
 - **Positivas:** se cubre el uso real con un esfuerzo contenido.
 - **Negativas / costes asumidos:** editar desde el móvil será incómodo.
-- **Impacto en otras secciones o issues:** §13 (#21: pruebas en móvil).
+- **Impacto en otras secciones o issues:** §13 (Gitea \#21 (histórico): pruebas en móvil).

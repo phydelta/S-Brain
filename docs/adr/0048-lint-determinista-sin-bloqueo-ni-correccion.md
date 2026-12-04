@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #13 |
+| Issue | Gitea \#13 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LINT-001, LINT-008 a LINT-016 |
 
 ## Contexto
-La issue #13 pregunta quién ejecuta el lint periódico y con qué frecuencia, si el lint debe bloquear escrituras (como un *pre-commit*) y qué reglas son auto-corregibles.
+La issue Gitea \#13 (histórico) pregunta quién ejecuta el lint periódico y con qué frecuencia, si el lint debe bloquear escrituras (como un *pre-commit*) y qué reglas son auto-corregibles.
 
 Restricciones: el lint determinista es un proceso automático sin LLM (ADR-0010, ALC-033, ALC-037). Sus hallazgos son estado computado (ALC-025). Toda escritura ya se valida (ALC-026) y se rechaza si no cumple el formato. El sistema no repara por su cuenta los cambios externos (VAULT-020) ni corrige valores (FM-023).
 
@@ -45,4 +45,4 @@ Restricciones: el lint determinista es un proceso automático sin LLM (ADR-0010,
 - **Negativas / costes asumidos:**
   - Un `.gitattributes` incompleto llegado por edición externa hay que corregirlo a mano, aunque la corrección sea obvia.
   - Recalcular tras cada cambio exige saber qué objetos dependen de cada fichero (el grafo de referencias, §12).
-- **Impacto en otras secciones o issues:** §12 (#19: grafo y reindexado), §13 (#21: latencia), §14 (#22: configuración de la periodicidad).
+- **Impacto en otras secciones o issues:** §12 (Gitea \#19 (histórico): grafo y reindexado), §13 (Gitea \#21 (histórico): latencia), §14 (Gitea \#22 (histórico): configuración de la periodicidad).

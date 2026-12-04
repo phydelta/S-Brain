@@ -2,15 +2,15 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta |
+| Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #23 |
+| Issue | Gitea \#23 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ALC-045, ALC-046, ALC-048, ALC-050, ALC-051, ALC-053, ALC-054 |
 
 ## Contexto
-El borrador (§13) proponía cinco versiones (v0 a v4): estructura y ciclo manual, MCP mínimo, una UI de solo lectura, varios repositorios y, al final, búsqueda híbrida, permisos y *webhooks*. Las decisiones posteriores dejan ese roadmap desfasado: la web es de lectura y escritura (ADR-0002), hay un servicio central con API y un proceso MCP que es solo un adaptador (ADR-0067), las propuestas están en v1 (ADR-0009) y la sincronización por sondeo es la definitiva (ADR-0108). Toda la especificación usa «v1» con el sentido de «primera versión del producto»: los requisitos llevan `Versión = v1`, salvo la búsqueda híbrida (`Futuro`), y más de cien ADR hablan de «en v1» o «fuera de v1». El comentario del propietario en #23 pide reordenar el roadmap según #24 y #20.
+El borrador (§13) proponía cinco versiones (v0 a v4): estructura y ciclo manual, MCP mínimo, una UI de solo lectura, varios repositorios y, al final, búsqueda híbrida, permisos y *webhooks*. Las decisiones posteriores dejan ese roadmap desfasado: la web es de lectura y escritura (ADR-0002), hay un servicio central con API y un proceso MCP que es solo un adaptador (ADR-0067), las propuestas están en v1 (ADR-0009) y la sincronización por sondeo es la definitiva (ADR-0108). Toda la especificación usa «v1» con el sentido de «primera versión del producto»: los requisitos llevan `Versión = v1`, salvo la búsqueda híbrida (`Futuro`), y más de cien ADR hablan de «en v1» o «fuera de v1». El comentario del propietario en Gitea \#23 (histórico) pide reordenar el roadmap según Gitea \#24 (histórico) y Gitea \#20 (histórico).
 
 ## Opciones consideradas
 1. **v0 incluida en v1**: un subconjunto de requisitos pasa a `v0`, una primera entrega usable. El resto sigue en `v1`, que es el producto completo. Lo que está fuera de v1 o es `Futuro` no tiene versión comprometida.

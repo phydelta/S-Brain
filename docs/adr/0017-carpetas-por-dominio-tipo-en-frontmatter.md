@@ -5,16 +5,16 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #5 |
+| Issue | Gitea \#5 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | VAULT-008, VAULT-009, VAULT-010, VAULT-022 |
 
 ## Contexto
-El borrador clasifica las páginas por tipo en carpetas fijas (`wiki/entities/`, `wiki/concepts/`, `wiki/sources/`, `wiki/diagrams/`, §5) y más adelante propone subcarpetas por dominio (`wiki/redes/`, `wiki/backend/`, §11.1) para que el vault escale. La issue #5 señala dos problemas:
+El borrador clasifica las páginas por tipo en carpetas fijas (`wiki/entities/`, `wiki/concepts/`, `wiki/sources/`, `wiki/diagrams/`, §5) y más adelante propone subcarpetas por dominio (`wiki/redes/`, `wiki/backend/`, §11.1) para que el vault escale. La issue Gitea \#5 (histórico) señala dos problemas:
 - El enum de tipos incluye `synthesis`, pero no existe `wiki/syntheses/`, y no está claro dónde van las respuestas archivadas de una query (ALC-010).
 - No se dice qué eje manda cuando conviven tipo y dominio: `wiki/<dominio>/<tipo>/` o al revés.
 
-Además, el tipo ya se declara obligatoriamente en el frontmatter (borrador §5, #6). Si también lo indica la carpeta, son dos fuentes de verdad.
+Además, el tipo ya se declara obligatoriamente en el frontmatter (borrador §5, Gitea \#6 (histórico)). Si también lo indica la carpeta, son dos fuentes de verdad.
 
 ## Opciones consideradas
 1. **Dominio libre, tipo en frontmatter**: `wiki/` admite subcarpetas libres (dominios) y el tipo de página va solo en el frontmatter. La carpeta no tiene significado para el sistema.
@@ -42,5 +42,5 @@ Dentro de `wiki/`, las páginas se organizan en **subcarpetas libres**, normalme
   - Combinado con el ADR-0018 (nombre único en el vault), mover una página de carpeta no rompe ningún enlace.
 - **Negativas / costes asumidos:**
   - Sin el sistema, ver "todas las entidades" exige buscar en el frontmatter, no abrir una carpeta.
-  - La organización por dominios depende de la disciplina de quien escribe. Las reglas de cada vault (`schema/AGENTS.md`, #10) pueden recomendar dominios.
-- **Impacto en otras secciones o issues:** #6 (el tipo en el frontmatter es obligatorio y es el único que cuenta), #10 (la plantilla de `AGENTS.md` describe los dominios del vault), #14 (índices jerárquicos por carpeta), #20 (la web ofrece vistas por tipo calculadas a partir del frontmatter).
+  - La organización por dominios depende de la disciplina de quien escribe. Las reglas de cada vault (`schema/AGENTS.md`, Gitea \#10 (histórico)) pueden recomendar dominios.
+- **Impacto en otras secciones o issues:** Gitea \#6 (histórico) (el tipo en el frontmatter es obligatorio y es el único que cuenta), Gitea \#10 (histórico) (la plantilla de `AGENTS.md` describe los dominios del vault), Gitea \#14 (histórico) (índices jerárquicos por carpeta), Gitea \#20 (histórico) (la web ofrece vistas por tipo calculadas a partir del frontmatter).

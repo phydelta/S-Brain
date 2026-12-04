@@ -5,14 +5,14 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #12 |
+| Issue | Gitea \#12 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | QRY-008, QRY-009, QRY-020, QRY-021 |
 
 ## Contexto
-El borrador (§2, §7) pide que «las respuestas buenas se archiven de vuelta en la wiki» como páginas nuevas, para que el conocimiento se acumule (ALC-010). La issue #12 pregunta quién decide que una respuesta es valiosa y si el archivado va siempre como propuesta.
+El borrador (§2, §7) pide que «las respuestas buenas se archiven de vuelta en la wiki» como páginas nuevas, para que el conocimiento se acumule (ALC-010). La issue Gitea \#12 (histórico) pregunta quién decide que una respuesta es valiosa y si el archivado va siempre como propuesta.
 
-En #1 se decidió que las queries con LLM solo se hacen desde Claude Code y que el archivado se hace por MCP (ADR-0005). Para el ingest, la supervisión ocurre en la sesión y la escritura sigue la política de §9 (ADR-0036). Lo que escribe un agente queda como no revisado (FM-021).
+En Gitea \#1 (histórico) se decidió que las queries con LLM solo se hacen desde Claude Code y que el archivado se hace por MCP (ADR-0005). Para el ingest, la supervisión ocurre en la sesión y la escritura sigue la política de §9 (ADR-0036). Lo que escribe un agente queda como no revisado (FM-021).
 
 ## Opciones consideradas
 1. **Decide el propietario; escritura según §9**: solo se archiva cuando el propietario lo pide. El agente puede sugerirlo. La página se escribe directamente o como propuesta según §9.
@@ -35,4 +35,4 @@ En #1 se decidió que las queries con LLM solo se hacen desde Claude Code y que 
 ## Consecuencias
 - **Positivas:** la wiki solo crece con lo que el propietario considera valioso. El flujo es el mismo que el del ingest.
 - **Negativas / costes asumidos:** el sistema no puede comprobar que el archivado lo pidió el propietario. Lo mitigan la política de §9 y el estado «no revisada».
-- **Impacto en otras secciones o issues:** §6.8 (las reglas comunes describen cuándo archivar), §9 (#16).
+- **Impacto en otras secciones o issues:** §6.8 (las reglas comunes describen cuándo archivar), §9 (Gitea \#16 (histórico)).

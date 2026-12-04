@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #10 |
+| Issue | Gitea \#10 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SCH-004 a SCH-013, SCH-019, SCH-021, SCH-022 |
 
@@ -39,4 +39,4 @@ Buena parte de esas reglas son comunes a todos los vaults y las fija esta especi
 - **Negativas / costes asumidos:**
   - Abriendo un vault fuera del sistema (edición externa con un agente) solo se tiene la parte propia. Las reglas comunes están en esta especificación.
   - El sistema tiene que mantener el texto de las reglas comunes en cada idioma admitido.
-- **Impacto en otras secciones o issues:** #15 (herramienta de instrucciones e `instructions` del servidor MCP), #11, #12 y #13 (los flujos de §7 forman parte de las reglas comunes), #14 (reglas de `index.md` y `log.md`).
+- **Impacto en otras secciones o issues:** Gitea \#15 (histórico) (herramienta de instrucciones e `instructions` del servidor MCP), Gitea \#11 (histórico), Gitea \#12 (histórico) y Gitea \#13 (histórico) (los flujos de §7 forman parte de las reglas comunes), Gitea \#14 (histórico) (reglas de `index.md` y `log.md`).

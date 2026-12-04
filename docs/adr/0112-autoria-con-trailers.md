@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #17 |
+| Issue | Gitea \#17 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SYNC-037 a SYNC-045 |
 
 ## Contexto
-Cada commit del sistema tiene que registrar quién originó el cambio (ALC-027), el token del agente (SEC-043) y, si viene de una propuesta, que la aprobó el propietario (PERM-023). El estado de revisión de una página se calcula de git (FM-021, ADR-0020), y marcar una página como revisada tiene que quedar en el historial aunque no cambie el contenido. Las secciones de las operaciones ya fijan mensajes con *trailers* `S-Brain-Operation`, `S-Brain-Vault`, `S-Brain-Source` y `S-Brain-Page` (ING-035, ING-036, QRY-024, IDX-010), y dejan para #17 los de autoría y los mensajes de las demás operaciones. El *push* lo hace la cuenta de servicio (SEC-025). Los commits de la edición externa (ALC-012) no pasan por el sistema.
+Cada commit del sistema tiene que registrar quién originó el cambio (ALC-027), el token del agente (SEC-043) y, si viene de una propuesta, que la aprobó el propietario (PERM-023). El estado de revisión de una página se calcula de git (FM-021, ADR-0020), y marcar una página como revisada tiene que quedar en el historial aunque no cambie el contenido. Las secciones de las operaciones ya fijan mensajes con *trailers* `S-Brain-Operation`, `S-Brain-Vault`, `S-Brain-Source` y `S-Brain-Page` (ING-035, ING-036, QRY-024, IDX-010), y dejan para Gitea \#17 (histórico) los de autoría y los mensajes de las demás operaciones. El *push* lo hace la cuenta de servicio (SEC-025). Los commits de la edición externa (ALC-012) no pasan por el sistema.
 
 ## Opciones consideradas
 1. **Autor por actor y *trailers***: el autor git es el propietario o el agente y el *committer* es el sistema. Los *trailers* `S-Brain-*` llevan el actor, el token, la propuesta y la resolución, y son lo que interpreta el sistema.

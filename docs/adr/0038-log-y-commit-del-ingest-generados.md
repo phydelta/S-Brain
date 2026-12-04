@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #11 |
+| Issue | Gitea \#11 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ING-027, ING-033 a ING-036 |
 
 ## Contexto
-El borrador (§7) pide que cada ingest añada a `log.md` una entrada con un prefijo parseable, `## [YYYY-MM-DD] ingest | <título>`, y que se haga commit y push. La issue #11 pide la gramática completa de esa entrada y del mensaje de commit.
+El borrador (§7) pide que cada ingest añada a `log.md` una entrada con un prefijo parseable, `## [YYYY-MM-DD] ingest | <título>`, y que se haga commit y push. La issue Gitea \#11 (histórico) pide la gramática completa de esa entrada y del mensaje de commit.
 
 Si las escribe el agente, el formato depende de que siga las reglas, y la entrada puede no coincidir con lo que de verdad se confirmó (por ejemplo, listar una página que al final no se escribió). Con el conjunto atómico (ADR-0037), el sistema ya conoce todos los datos: la fuente, las páginas creadas y modificadas, las imágenes añadidas y la fecha.
 
@@ -36,4 +36,4 @@ Si las escribe el agente, el formato depende de que siga las reglas, y la entrad
 ## Consecuencias
 - **Positivas:** `log.md` y el historial de git son fiables y se pueden procesar sin LLM. La web puede construir la cronología a partir de ellos.
 - **Negativas / costes asumidos:** el agente no puede ampliar la entrada del log más allá del resumen. Lo que quiera contar del ingest va en las páginas.
-- **Impacto en otras secciones o issues:** §6.7 (#14: la gramática general de `log.md`, su rotación y si el registro de fuentes también deja entrada), §11 (#17: los *trailers* de autoría, ALC-027).
+- **Impacto en otras secciones o issues:** §6.7 (Gitea \#14 (histórico): la gramática general de `log.md`, su rotación y si el registro de fuentes también deja entrada), §11 (Gitea \#17 (histórico): los *trailers* de autoría, ALC-027).

@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #6 |
+| Issue | Gitea \#6 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | FM-019, FM-020, FM-021 |
 
 ## Contexto
-El frontmatter del borrador (§5) incluye `created` y `updated`, y la issue #6 propone otros campos candidatos: `author` (humano o agente) y `status` (borrador o verificado), este último por el principio de "desconfianza del output del modelo" (borrador §2).
+El frontmatter del borrador (§5) incluye `created` y `updated`, y la issue Gitea \#6 (histórico) propone otros campos candidatos: `author` (humano o agente) y `status` (borrador o verificado), este último por el principio de "desconfianza del output del modelo" (borrador §2).
 
 Todos ellos describen el **historial** de la página, no su contenido, y git ya guarda ese historial: quién cambió el fichero, cuándo, y si fue el propietario o un agente (ALC-027). ALC-025 prohíbe guardar como dato editable un estado que se pueda calcular a partir de los repositorios.
 
@@ -51,4 +51,4 @@ Todos ellos describen el **historial** de la página, no su contenido, y git ya 
   - Calcular estas fechas y estados exige recorrer el historial de git. Se puede cachear como cualquier dato derivado (VAULT-004).
   - Una nota antigua importada figura con la fecha de importación. Si importa la fecha original, se puede guardar en `extra` (ADR-0022) o en el texto.
   - Reescribir el historial (squash, rebase) altera las fechas calculadas. Mover un vault con `git filter-repo --path` (§6.1.6) sí las conserva.
-- **Impacto en otras secciones o issues:** #17 (formato del commit que registra una revisión sin cambiar el contenido, y de la autoría de ALC-027), #19 (caché de los valores calculados), #20 (mostrar fechas y estado de revisión, acción "marcar como revisada"), #13 (el lint puede listar las páginas no revisadas).
+- **Impacto en otras secciones o issues:** Gitea \#17 (histórico) (formato del commit que registra una revisión sin cambiar el contenido, y de la autoría de ALC-027), Gitea \#19 (histórico) (caché de los valores calculados), Gitea \#20 (histórico) (mostrar fechas y estado de revisión, acción "marcar como revisada"), Gitea \#13 (histórico) (el lint puede listar las páginas no revisadas).

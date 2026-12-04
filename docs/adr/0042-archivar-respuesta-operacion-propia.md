@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #12 |
+| Issue | Gitea \#12 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | QRY-010 a QRY-013, QRY-019 |
 
 ## Contexto
-En el borrador (§7, §10), archivar una respuesta era escribir una página con `write_page` o `propose_change`. La issue #12 pregunta qué tipo y qué frontmatter tiene la página archivada, cómo se registra en `log.md` y qué pasa si ya existe una síntesis equivalente.
+En el borrador (§7, §10), archivar una respuesta era escribir una página con `write_page` o `propose_change`. La issue Gitea \#12 (histórico) pregunta qué tipo y qué frontmatter tiene la página archivada, cómo se registra en `log.md` y qué pasa si ya existe una síntesis equivalente.
 
 FM-016 ya fija que una respuesta archivada es una página `synthesis` que referencia en `based_on` las páginas y en `sources` las fuentes que se usaron. El ingest es una operación propia con un conjunto de cambios atómico (ADR-0037), y su entrada de `log.md` la genera el sistema (ADR-0038). Para generar una entrada de log de una query, el sistema necesita saber que una escritura es un archivado y cuál fue la pregunta.
 
@@ -36,4 +36,4 @@ FM-016 ya fija que una respuesta archivada es una página `synthesis` que refere
 ## Consecuencias
 - **Positivas:** cada archivado queda registrado con su pregunta y se puede revisar como una unidad. La respuesta no nace huérfana si el agente la enlaza en el mismo conjunto.
 - **Negativas / costes asumidos:** el servidor MCP tiene una operación más. Una página `synthesis` escrita con la operación genérica no cuenta como respuesta archivada ni deja entrada `query` en el log.
-- **Impacto en otras secciones o issues:** §6.3 (FM-016), §8.2 (#15: la operación), §9 (#16).
+- **Impacto en otras secciones o issues:** §6.3 (FM-016), §8.2 (Gitea \#15 (histórico): la operación), §9 (Gitea \#16 (histórico)).

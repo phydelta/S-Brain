@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #19 |
+| Issue | Gitea \#19 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SRCH-001 a SRCH-005, SRCH-029 |
 
 ## Contexto
-La issue #19 pregunta qué se indexa (`wiki/`, texto de `raw/`, código de los diagramas, frontmatter) y con qué unidad (página completa o fragmentos). El contrato de `search` devuelve páginas, no fuentes: el texto de una fuente se lee con `read_source_text` (§8.2). `index.md` y `log.md` no son páginas (IDX-002, IDX-015). DIAG-022 pide que el texto de los diagramas sea buscable.
+La issue Gitea \#19 (histórico) pregunta qué se indexa (`wiki/`, texto de `raw/`, código de los diagramas, frontmatter) y con qué unidad (página completa o fragmentos). El contrato de `search` devuelve páginas, no fuentes: el texto de una fuente se lee con `read_source_text` (§8.2). `index.md` y `log.md` no son páginas (IDX-002, IDX-015). DIAG-022 pide que el texto de los diagramas sea buscable.
 
 ## Opciones consideradas
 Qué se indexa:

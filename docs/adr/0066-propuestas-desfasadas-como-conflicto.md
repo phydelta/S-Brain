@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #16 |
+| Issue | Gitea \#16 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | PERM-016 a PERM-018, PERM-021, PERM-022 |
 
 ## Contexto
-Entre que un agente hace una propuesta y el propietario la aprueba, el vault puede cambiar: otra escritura, una sincronización o la aprobación de otra propuesta. CU-10 dejaba a #16 y #17 decidir si eso es un conflicto o invalida la propuesta. ADR-0011 y ALC-042 exigen que no se pierda ninguna versión y que los conflictos los resuelva el propietario.
+Entre que un agente hace una propuesta y el propietario la aprueba, el vault puede cambiar: otra escritura, una sincronización o la aprobación de otra propuesta. CU-10 dejaba a Gitea \#16 (histórico) y Gitea \#17 (histórico) decidir si eso es un conflicto o invalida la propuesta. ADR-0011 y ALC-042 exigen que no se pierda ninguna versión y que los conflictos los resuelva el propietario.
 
 ## Opciones consideradas
 1. **Conflicto, sin caducidad**: si ninguno de los ficheros de la propuesta ha cambiado desde su versión base, se aprueba aunque el vault haya cambiado, revalidándola sobre el estado actual. Si alguno ha cambiado, la propuesta pasa a conflicto y la resuelve el propietario. Las propuestas no caducan.
@@ -32,4 +32,4 @@ Al aprobar, el sistema revalida la propuesta sobre el estado actual del vault. S
 ## Consecuencias
 - **Positivas:** ningún trabajo del agente se pierde por un cambio ajeno, y los conflictos se resuelven en un único flujo.
 - **Negativas / costes asumidos:** pueden acumularse propuestas antiguas; la web debe mostrar su antigüedad. Una propuesta antigua tiene más probabilidades de acabar en conflicto.
-- **Impacto en otras secciones o issues:** §11 (#17: cómo se detecta que un fichero cambió desde la versión base y cómo se resuelve), §4.3 (CU-10).
+- **Impacto en otras secciones o issues:** §11 (Gitea \#17 (histórico): cómo se detecta que un fichero cambió desde la versión base y cómo se resuelve), §4.3 (CU-10).

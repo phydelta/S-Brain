@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-08 |
 | Decisor | phydelta |
-| Issue | #1 |
+| Issue | Gitea \#1 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | — |
 

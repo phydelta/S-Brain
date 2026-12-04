@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #14 |
+| Issue | Gitea \#14 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | IDX-003, IDX-009, IDX-010 |
 
@@ -31,4 +31,4 @@ Cuando `index.md` no coincide con lo que generaría el sistema, el lint determin
 ## Consecuencias
 - **Positivas:** ningún proceso automático nuevo escribe en los repositorios. La edición externa no provoca commits del sistema.
 - **Negativas / costes asumidos:** un vault que solo se edita por fuera puede tener el índice desactualizado durante un tiempo. Quien lo use sin el sistema lo ve desactualizado hasta que alguien lo regenere.
-- **Impacto en otras secciones o issues:** §7.3.1 (nueva regla `index-stale`), §8.3 (#20: acción de regenerar), §11 (#17: el commit de regeneración y sus *trailers*).
+- **Impacto en otras secciones o issues:** §7.3.1 (nueva regla `index-stale`), §8.3 (Gitea \#20 (histórico): acción de regenerar), §11 (Gitea \#17 (histórico): el commit de regeneración y sus *trailers*).

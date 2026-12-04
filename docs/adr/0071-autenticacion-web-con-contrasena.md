@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-008 a SEC-015 |
 
@@ -37,7 +37,7 @@ Se adopta la **opción 2**. La web exige una **sesión del propietario**, que se
 ## Consecuencias
 - **Positivas:** no depende de Gitea ni de otras piezas. ASP.NET Core lo resuelve con autenticación por cookies y *antiforgery*.
 - **Negativas / costes asumidos:** sin segundo factor en v1. Si la red no cifra el tráfico y se usa HTTP plano (ADR-0073), la contraseña viaja en claro.
-- **Impacto en otras secciones o issues:** §8.3 (#20: pantallas de inicio de sesión, cambio de contraseña y sesiones), §14 (#22: comando para fijar o restablecer la contraseña y duración de la sesión), ARQ-009 (el hash y las sesiones van en SQLite).
+- **Impacto en otras secciones o issues:** §8.3 (Gitea \#20 (histórico): pantallas de inicio de sesión, cambio de contraseña y sesiones), §14 (Gitea \#22 (histórico): comando para fijar o restablecer la contraseña y duración de la sesión), ARQ-009 (el hash y las sesiones van en SQLite).
 
 ## Notas
 El inicio de sesión con Gitea, un proxy con SSO y las passkeys quedan fuera de v1 sin que nada los impida: serían otra forma de abrir la misma sesión del propietario.

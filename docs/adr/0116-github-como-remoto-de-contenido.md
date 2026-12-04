@@ -2,10 +2,10 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta |
+| Estado | Aceptada |
 | Fecha | 2026-12-04 |
 | Decisor | phydelta |
-| Issue | Migración pública a GitHub |
+| Issue | #2 (auditoría de cierre); aclaración directa de phydelta |
 | Sustituye a | ADR-0007, ADR-0010, ADR-0074, ADR-0099 y ADR-0108 |
 | Requisitos derivados | ALC-015, ALC-033 a ALC-037, BIN-010, SEC-005, SEC-006, SEC-022 a SEC-025, NFR-030 a NFR-035, SYNC-008 a SYNC-011, DEP-051 |
 

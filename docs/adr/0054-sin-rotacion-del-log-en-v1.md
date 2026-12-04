@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #14 |
+| Issue | Gitea \#14 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | IDX-019, IDX-027 |
 
@@ -32,4 +32,4 @@ En v1 cada vault tiene **un único `log.md`**, sin rotación. El nombre `log/` e
 ## Consecuencias
 - **Positivas:** un solo fichero que escribir, leer y comprobar. Ningún commit mueve entradas.
 - **Negativas / costes asumidos:** en un vault muy activo, `log.md` crece sin límite. Se mitiga con la lectura filtrada por MCP y en la web. Con unas pocas entradas al día, el fichero sigue siendo manejable durante años.
-- **Impacto en otras secciones o issues:** §6.7.7 (fuera de alcance), §13 (#21: tamaño de los ficheros de un vault).
+- **Impacto en otras secciones o issues:** §6.7.7 (fuera de alcance), §13 (Gitea \#21 (histórico): tamaño de los ficheros de un vault).

@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #15 |
+| Issue | Gitea \#15 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | MCP-010 |
 
 ## Contexto
-El borrador (§10) habla de un «vault activo». La issue #15 pregunta si es estado de sesión o parámetro de cada llamada, lo que afecta a la concurrencia y a las búsquedas en varios vaults (borrador §11.5). Claude Code puede trabajar con varios vaults en la misma sesión, y las consultas pueden cruzar vaults (QRY-004).
+El borrador (§10) habla de un «vault activo». La issue Gitea \#15 (histórico) pregunta si es estado de sesión o parámetro de cada llamada, lo que afecta a la concurrencia y a las búsquedas en varios vaults (borrador §11.5). Claude Code puede trabajar con varios vaults en la misma sesión, y las consultas pueden cruzar vaults (QRY-004).
 
 ## Opciones consideradas
 1. **Parámetro explícito**: cada herramienta que actúa sobre un vault recibe `vault`. Las de lectura que admiten varios aceptan una lista, y si se omite se refieren a todos.
@@ -32,4 +32,4 @@ Toda herramienta que actúa sobre un vault recibe el parámetro **`vault`**. Las
 ## Consecuencias
 - **Positivas:** cada llamada se entiende sola, en el registro de Claude Code y en la auditoría. No hay escrituras en el vault equivocado por un estado olvidado.
 - **Negativas / costes asumidos:** el agente repite el nombre del vault en cada llamada.
-- **Impacto en otras secciones o issues:** §12 (#19: búsqueda en varios vaults con el vault de cada resultado).
+- **Impacto en otras secciones o issues:** §12 (Gitea \#19 (histórico): búsqueda en varios vaults con el vault de cada resultado).

@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #24 |
+| Issue | Gitea \#24 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ARQ-002, ARQ-003, ARQ-010 |
 
@@ -32,4 +32,4 @@ El servicio es **un solo proceso** ASP.NET Core que aloja la web Blazor, la API 
 ## Consecuencias
 - **Positivas:** despliegue mínimo, sin coordinación entre procesos y con un único escritor.
 - **Negativas / costes asumidos:** un fallo del proceso deja sin web y sin MCP a la vez. La API no se ejercita desde la web, así que necesita sus propias pruebas.
-- **Impacto en otras secciones o issues:** §14 (#22: un contenedor más los auxiliares), §13 (#21: disponibilidad).
+- **Impacto en otras secciones o issues:** §14 (Gitea \#22 (histórico): un contenedor más los auxiliares), §13 (Gitea \#21 (histórico): disponibilidad).

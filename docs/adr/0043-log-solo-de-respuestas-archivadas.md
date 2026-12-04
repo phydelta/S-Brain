@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #12 |
+| Issue | Gitea \#12 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | QRY-002, QRY-022 a QRY-024 |
 
 ## Contexto
-La issue #12 pregunta si `log.md` registra todas las queries o solo las archivadas. `log.md` es un registro cronológico en git (borrador §5) y su entrada de ingest la genera el sistema (ADR-0038). Cada entrada nueva es un commit en el repositorio de contenido.
+La issue Gitea \#12 (histórico) pregunta si `log.md` registra todas las queries o solo las archivadas. `log.md` es un registro cronológico en git (borrador §5) y su entrada de ingest la genera el sistema (ADR-0038). Cada entrada nueva es un commit en el repositorio de contenido.
 
 ## Opciones consideradas
 1. **Solo las archivadas**: el sistema añade una entrada `query`, con la pregunta, al confirmar un archivado. Las consultas que no se archivan no dejan rastro en el repositorio.
@@ -33,4 +33,4 @@ La issue #12 pregunta si `log.md` registra todas las queries o solo las archivad
 ## Consecuencias
 - **Positivas:** `log.md` muestra lo que se incorporó a la wiki y por qué pregunta. Consultar es gratis para el repositorio.
 - **Negativas / costes asumidos:** no queda registro de las preguntas sin archivar. Si se quiere un historial de consultas, sería un dato fuera de los repositorios de contenido (fuera de v1).
-- **Impacto en otras secciones o issues:** §6.7 (#14: integra la entrada `query` en la gramática de `log.md`), §8.3 (#20: cronología).
+- **Impacto en otras secciones o issues:** §6.7 (Gitea \#14 (histórico): integra la entrada `query` en la gramática de `log.md`), §8.3 (Gitea \#20 (histórico): cronología).

@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #22 |
+| Issue | Gitea \#22 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DEP-012 a DEP-020 |
 
 ## Contexto
-El servicio es un solo proceso ASP.NET Core (ARQ-002) que corre en Linux x86-64 dentro de un contenedor (NFR-043). Necesita git y git-lfs para sus clones (ARQ-005, §6.5) y un auxiliar Node que valide Mermaid con `mermaid.parse()` (DEP-008), que puede ser un proceso aparte lanzado por el servicio (ARQ-002, DEP-007). En el servidor del propietario conviven Gitea y el servicio (comentario de #22). El borrador (§8) plantea la UI «100 % Docker».
+El servicio es un solo proceso ASP.NET Core (ARQ-002) que corre en Linux x86-64 dentro de un contenedor (NFR-043). Necesita git y git-lfs para sus clones (ARQ-005, §6.5) y un auxiliar Node que valide Mermaid con `mermaid.parse()` (DEP-008), que puede ser un proceso aparte lanzado por el servicio (ARQ-002, DEP-007). En el servidor del propietario conviven Gitea y el servicio (comentario de Gitea \#22 (histórico)). El borrador (§8) plantea la UI «100 % Docker».
 
 ## Opciones consideradas
 1. **Imagen única**: .NET, git, git-lfs, Node y el auxiliar en la misma imagen; el auxiliar es un proceso hijo del servicio. Un *compose* de referencia con un solo servicio.

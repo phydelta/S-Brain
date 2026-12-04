@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-031 a SEC-039 |
 
@@ -34,4 +34,4 @@ Se adopta la **opción 2**. Todo el contenido de los vaults se trata como **no c
 ## Consecuencias
 - **Positivas:** los límites más importantes (qué ficheros locales salen, qué se ejecuta en el navegador, qué se borra) no dependen de que el modelo obedezca.
 - **Negativas / costes asumidos:** las reglas no impiden que el agente se equivoque. Queda fuera del sistema lo que Claude Code haga con sus otras herramientas (web, ficheros, terminal): eso lo controlan los permisos de Claude Code.
-- **Impacto en otras secciones o issues:** SCH-004 (nuevo tema en las reglas comunes), MCP-008 y MCP-034 (descripciones y rutas locales), §8.3 (#20: render), §14 (#22: lista de carpetas del proceso MCP).
+- **Impacto en otras secciones o issues:** SCH-004 (nuevo tema en las reglas comunes), MCP-008 y MCP-034 (descripciones y rutas locales), §8.3 (Gitea \#20 (histórico): render), §14 (Gitea \#22 (histórico): lista de carpetas del proceso MCP).

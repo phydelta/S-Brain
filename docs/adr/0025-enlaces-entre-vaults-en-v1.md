@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #7 |
+| Issue | Gitea \#7 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LNK-010 |
 
@@ -34,8 +34,8 @@ Desde entonces:
 Los **enlaces y citas entre vaults** se admiten **desde v1**, con un prefijo con el nombre del vault: `[[vault:slug]]`, `![[vault:imagen.png]]`, `[@vault:clave]`, y las mismas formas sin corchetes en `based_on`, `sources` y `source`. Una referencia sin prefijo se resuelve en el vault de la página que la contiene. Si el vault destino no existe en la instalación, la referencia es una **referencia rota** más (ALC-025), sin otro tratamiento especial.
 
 ## Consecuencias
-- **Positivas:** dividir un vault no pierde conexiones. La búsqueda federada (#19) y el grafo pueden cruzar vaults desde v1.
+- **Positivas:** dividir un vault no pierde conexiones. La búsqueda federada (Gitea \#19 (histórico)) y el grafo pueden cruzar vaults desde v1.
 - **Negativas / costes asumidos:**
   - Los enlaces entre vaults no los resuelve Obsidian (ADR-0023).
   - Una referencia de otro vault puede romperse por cambios en ese vault, y se detecta igual que las demás.
-- **Impacto en otras secciones o issues:** #19 (grafo y backlinks entre vaults, búsqueda federada), #20 (presentación de enlaces entre vaults), #13 (comprobación de referencias entre vaults), y una futura vista por consumidor (ADR-0016): si un consumidor no ve un vault, sus enlaces a él se mostrarían como no resolubles sin revelar si el vault existe.
+- **Impacto en otras secciones o issues:** Gitea \#19 (histórico) (grafo y backlinks entre vaults, búsqueda federada), Gitea \#20 (histórico) (presentación de enlaces entre vaults), Gitea \#13 (histórico) (comprobación de referencias entre vaults), y una futura vista por consumidor (ADR-0016): si un consumidor no ve un vault, sus enlaces a él se mostrarían como no resolubles sin revelar si el vault existe.

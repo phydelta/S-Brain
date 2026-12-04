@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-001 a NFR-003 |
 
@@ -46,4 +46,4 @@ Se adoptan la **opción 2** y la **a**. Los volúmenes objetivo son los mismos p
 ## Consecuencias
 - **Positivas:** SRCH-026, UI-012 y UI-028 pasan a ser verificables. Las pruebas de rendimiento tienen un escenario fijo.
 - **Negativas / costes asumidos:** hay que generar vaults sintéticos del tamaño objetivo para las pruebas (NFR-050). Superar los volúmenes no está prohibido, pero los tiempos dejan de estar garantizados.
-- **Impacto en otras secciones o issues:** §12.5 (SRCH-026), §8.3 (UI-012), §13.4 (señales de escala), §14 (#22: arquitectura de las imágenes, x86-64).
+- **Impacto en otras secciones o issues:** §12.5 (SRCH-026), §8.3 (UI-012), §13.4 (señales de escala), §14 (Gitea \#22 (histórico): arquitectura de las imágenes, x86-64).

@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-001 |
 
 ## Contexto
-DEP-004 fija Blazor y deja a #20 el modo de renderizado. La web corre en el mismo proceso que el núcleo (ARQ-002) y lo invoca en proceso, sin la API HTTP (ARQ-003). La sesión del propietario va en una cookie que se fija en una respuesta HTTP (SEC-012). Hay un solo usuario, en la LAN o la VPN (ADR-0004, ADR-0006).
+DEP-004 fija Blazor y deja a Gitea \#20 (histórico) el modo de renderizado. La web corre en el mismo proceso que el núcleo (ARQ-002) y lo invoca en proceso, sin la API HTTP (ARQ-003). La sesión del propietario va en una cookie que se fija en una respuesta HTTP (SEC-012). Hay un solo usuario, en la LAN o la VPN (ADR-0004, ADR-0006).
 
 ## Opciones consideradas
 1. **Servidor interactivo** (Interactive Server): la interfaz se ejecuta en el servidor y se actualiza por una conexión en tiempo real.

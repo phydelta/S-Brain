@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #11 |
+| Issue | Gitea \#11 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ING-026 a ING-032 |
 
 ## Contexto
-Un ingest toca varias páginas (la página `source`, entidades, conceptos, síntesis, diagramas), además de `index.md` y `log.md` (borrador §7). La issue #11 pregunta si se confirma en un único commit y qué pasa si falla a mitad.
+Un ingest toca varias páginas (la página `source`, entidades, conceptos, síntesis, diagramas), además de `index.md` y `log.md` (borrador §7). La issue Gitea \#11 (histórico) pregunta si se confirma en un único commit y qué pasa si falla a mitad.
 
 En el borrador, el agente escribía cada página con `write_page` y cada escritura hacía commit y push (§10). Un ingest a medias deja la wiki en un estado que nadie ha decidido: páginas nuevas sin su entrada en el log, o la página `source` sin las páginas que la desarrollan. Además, la política de §9 puede exigir propuesta para unas páginas y no para otras.
 
@@ -40,4 +40,4 @@ En el borrador, el agente escribía cada página con `write_page` y cada escritu
 - **Negativas / costes asumidos:**
   - El agente tiene que preparar todo el ingest antes de enviarlo. Si la fuente es muy grande, el conjunto también.
   - Una sola página que requiera propuesta convierte en propuesta todo el ingest.
-- **Impacto en otras secciones o issues:** §8.2 (#15: forma de la petición de ingest), §9 (#16: propuestas con varios ficheros; si el propietario puede editar la propuesta antes de aprobarla), §11 (#17: versión base y cambios concurrentes).
+- **Impacto en otras secciones o issues:** §8.2 (Gitea \#15 (histórico): forma de la petición de ingest), §9 (Gitea \#16 (histórico): propuestas con varios ficheros; si el propietario puede editar la propuesta antes de aprobarla), §11 (Gitea \#17 (histórico): versión base y cambios concurrentes).

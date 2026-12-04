@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-036 a NFR-042 |
 
@@ -32,4 +32,4 @@ Se adopta la **opción 1**. El servicio y el proceso MCP escriben registros estr
 ## Consecuencias
 - **Positivas:** el propietario diagnostica sin herramientas externas; las trazas alimentan las señales de escala (ADR-0096) y la medida de los presupuestos (ADR-0097).
 - **Negativas / costes asumidos:** hay que guardar 30 días de trazas en la base del estado.
-- **Impacto en otras secciones o issues:** API-010 (el estado sin credencial no se amplía), §8.3.5 (página de estado), §14 (#22: destino y rotación de los registros).
+- **Impacto en otras secciones o issues:** API-010 (el estado sin credencial no se amplía), §8.3.5 (página de estado), §14 (Gitea \#22 (histórico): destino y rotación de los registros).

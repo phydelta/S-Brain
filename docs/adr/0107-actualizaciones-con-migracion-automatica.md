@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #22 |
+| Issue | Gitea \#22 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DEP-045 a DEP-050 |
 
@@ -40,4 +40,4 @@ Se adoptan la **opción 1** y la **a**. Al arrancar con una versión que necesit
 ## Consecuencias
 - **Positivas:** actualizar es cambiar la etiqueta de la imagen y reiniciar. Ningún commit de migración llega a los repositorios sin el propietario.
 - **Negativas / costes asumidos:** hasta aplicar una migración de contenido, las páginas afectadas aparecen como no válidas. No hay vuelta atrás sin perder lo hecho después de la actualización.
-- **Impacto en otras secciones o issues:** FM-024 (quién lanza la migración), NFR-031 (copia antes de migrar), #23 (roadmap y versiones).
+- **Impacto en otras secciones o issues:** FM-024 (quién lanza la migración), NFR-031 (copia antes de migrar), Gitea \#23 (histórico) (roadmap y versiones).

@@ -5,14 +5,14 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #11 |
+| Issue | Gitea \#11 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ING-004, ING-018, ING-021, ING-022 |
 
 ## Contexto
-El borrador (§7) fija el **ingest supervisado** como modo por defecto: una fuente cada vez, y el humano revisa antes de continuar. La issue #11 pregunta cómo se materializa esa revisión con un agente que opera por MCP.
+El borrador (§7) fija el **ingest supervisado** como modo por defecto: una fuente cada vez, y el humano revisa antes de continuar. La issue Gitea \#11 (histórico) pregunta cómo se materializa esa revisión con un agente que opera por MCP.
 
-En #1 se decidió que el ingest lo ejecuta solo Claude Code vía MCP (ADR-0005): el propietario sube la fuente desde la web, queda pendiente y Claude Code la descubre y la ingiere. Claude Code corre en local y el propietario está en la sesión (ADR-0003). Además, todo lo que escribe un agente queda como **no revisado** hasta que el propietario lo revisa (FM-021), y la política de escritura directa o propuesta se decide en §9 (#16).
+En Gitea \#1 (histórico) se decidió que el ingest lo ejecuta solo Claude Code vía MCP (ADR-0005): el propietario sube la fuente desde la web, queda pendiente y Claude Code la descubre y la ingiere. Claude Code corre en local y el propietario está en la sesión (ADR-0003). Además, todo lo que escribe un agente queda como **no revisado** hasta que el propietario lo revisa (FM-021), y la política de escritura directa o propuesta se decide en §9 (Gitea \#16 (histórico)).
 
 ## Opciones consideradas
 1. **Supervisión en la sesión y política de §9**: el propietario supervisa en la conversación con Claude Code. El agente presenta el plan y el resultado de cada fuente y no pasa a la siguiente sin indicación. El sistema solo aplica la política de §9 y el estado «no revisada».
@@ -40,7 +40,7 @@ En #1 se decidió que el ingest lo ejecuta solo Claude Code vía MCP (ADR-0005):
 - **Negativas / costes asumidos:**
   - El sistema no puede comprobar que hubo supervisión: un agente que no siga las reglas puede encadenar ingests. Lo mitigan §9 y el estado «no revisada».
   - La nota de ingest solo existe en el historial de git. Si se hace un *squash* del historial, se pierde.
-- **Impacto en otras secciones o issues:** §6.8 (las reglas comunes describen el flujo supervisado), §8.2 (#15: lista de pendientes con la nota), §8.3 (#20: campo de nota al subir), §9 (#16).
+- **Impacto en otras secciones o issues:** §6.8 (las reglas comunes describen el flujo supervisado), §8.2 (Gitea \#15 (histórico): lista de pendientes con la nota), §8.3 (Gitea \#20 (histórico): campo de nota al subir), §9 (Gitea \#16 (histórico)).
 
 ## Notas
-Condiciones para habilitar un ingest en lote más adelante, en un ADR que sustituya a este: que exista el lint semántico (#13); que la política de §9 obligue a entregar como propuesta lo ingerido en lote; y que haya experiencia suficiente con el ingest supervisado para saber qué tipos de fuente no necesitan supervisión.
+Condiciones para habilitar un ingest en lote más adelante, en un ADR que sustituya a este: que exista el lint semántico (Gitea \#13 (histórico)); que la política de §9 obligue a entregar como propuesta lo ingerido en lote; y que haya experiencia suficiente con el ingest supervisado para saber qué tipos de fuente no necesitan supervisión.

@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #15 |
+| Issue | Gitea \#15 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | MCP-021, MCP-022 |
 
 ## Contexto
-El borrador (§10) separa `write_page` (escritura directa) y `propose_change` (propuesta). ADR-0009 introduce las propuestas en v1 y §9 (#16) define cuándo un cambio de un agente se escribe directamente y cuándo queda como propuesta. ING-031 y QRY-021 ya establecen que es el sistema quien guarda el conjunto como propuesta si la política lo exige.
+El borrador (§10) separa `write_page` (escritura directa) y `propose_change` (propuesta). ADR-0009 introduce las propuestas en v1 y §9 (Gitea \#16 (histórico)) define cuándo un cambio de un agente se escribe directamente y cuándo queda como propuesta. ING-031 y QRY-021 ya establecen que es el sistema quien guarda el conjunto como propuesta si la política lo exige.
 
 ## Opciones consideradas
 1. **Una sola herramienta por operación**: cada operación de escritura aplica la política y responde si quedó confirmada o como propuesta. Un parámetro opcional `propose` fuerza la propuesta.
@@ -31,4 +31,4 @@ Cada operación de escritura tiene **una sola herramienta**. El sistema valida l
 ## Consecuencias
 - **Positivas:** menos herramientas y un único punto donde se aplica la política. El agente no tiene que reintentar.
 - **Negativas / costes asumidos:** el agente solo sabe el resultado al recibir la respuesta. Las reglas comunes deben explicarle que un cambio propuesto no está aún en el vault.
-- **Impacto en otras secciones o issues:** §9 (#16: la política no necesita una herramienta propia), §8.3 (#20: revisión de propuestas).
+- **Impacto en otras secciones o issues:** §9 (Gitea \#16 (histórico): la política no necesita una herramienta propia), §8.3 (Gitea \#20 (histórico): revisión de propuestas).

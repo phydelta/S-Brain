@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-040 |
 
 ## Contexto
-La issue #18 plantea la fuga entre vaults: que contenido de un vault privado acabe en uno compartido, al archivar una query de varios vaults (QRY-004, QRY-015) o al citar entre vaults (ADR-0025). En v1 no hay vaults compartidos desde el sistema: todos los repositorios están en el Gitea del propietario (ADR-0007), todos los canales ven todos los vaults (ADR-0016) y no hay restricciones de lectura por vault (PERM-003). Aun así, el propietario puede compartir un repositorio con otras personas en Gitea, fuera del sistema, y el sistema no lo sabe.
+La issue Gitea \#18 (histórico) plantea la fuga entre vaults: que contenido de un vault privado acabe en uno compartido, al archivar una query de varios vaults (QRY-004, QRY-015) o al citar entre vaults (ADR-0025). En v1 no hay vaults compartidos desde el sistema: todos los repositorios están en el Gitea del propietario (ADR-0007), todos los canales ven todos los vaults (ADR-0016) y no hay restricciones de lectura por vault (PERM-003). Aun así, el propietario puede compartir un repositorio con otras personas en Gitea, fuera del sistema, y el sistema no lo sabe.
 
 ## Opciones consideradas
 1. **Sin clasificación en v1**: todos los vaults tienen el mismo nivel de confianza. Las reglas comunes piden al agente avisar cuando lleva contenido de un repositorio a otro.

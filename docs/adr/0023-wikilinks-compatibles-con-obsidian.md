@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #7 |
+| Issue | Gitea \#7 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LNK-002, LNK-004, LNK-006, LNK-007, LNK-009, LNK-013, LNK-019 |
 
 ## Contexto
-El borrador usa `[[wikilink]]` para los enlaces internos (§5) y se inspira en Obsidian sin depender de él (§3, ALC-013). La issue #7 pregunta si la compatibilidad con Obsidian es un objetivo, cómo se resuelve un enlace (por slug, por título o por alias, y con qué tratamiento de mayúsculas y tildes) y si hay embeds (`![[...]]`) de imágenes, diagramas o páginas.
+El borrador usa `[[wikilink]]` para los enlaces internos (§5) y se inspira en Obsidian sin depender de él (§3, ALC-013). La issue Gitea \#7 (histórico) pregunta si la compatibilidad con Obsidian es un objetivo, cómo se resuelve un enlace (por slug, por título o por alias, y con qué tratamiento de mayúsculas y tildes) y si hay embeds (`![[...]]`) de imágenes, diagramas o páginas.
 
 Ya está decidido que:
 - el slug es único en el vault y los enlaces no dependen de la carpeta (ADR-0018);
@@ -56,4 +56,4 @@ Ya está decidido que:
   - Al ver un fichero directamente en Gitea, los wikilinks aparecen como texto.
   - Quien escriba a mano tiene que usar el slug y no el título: `[[gestion-de-cambios|Gestión de cambios]]`.
   - Un enlace escrito en Obsidian con el título (`[[Gestión de cambios]]`) es un error de sintaxis hasta que se corrija.
-- **Impacto en otras secciones o issues:** #9 (cómo se enlazan los diagramas, que son páginas), #20 (render de wikilinks, enlaces rotos e imágenes; ayuda para elegir el slug en el editor), #13 (hallazgos de sintaxis y de enlaces rotos), #19 (grafo y backlinks).
+- **Impacto en otras secciones o issues:** Gitea \#9 (histórico) (cómo se enlazan los diagramas, que son páginas), Gitea \#20 (histórico) (render de wikilinks, enlaces rotos e imágenes; ayuda para elegir el slug en el editor), Gitea \#13 (histórico) (hallazgos de sintaxis y de enlaces rotos), Gitea \#19 (histórico) (grafo y backlinks).

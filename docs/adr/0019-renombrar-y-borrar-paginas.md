@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #5 |
+| Issue | Gitea \#5 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | VAULT-017 a VAULT-020 |
 
 ## Contexto
-La issue #5 pregunta qué pasa con los enlaces entrantes cuando una página se renombra o se mueve, y si se permite borrar páginas. Con el ADR-0018, mover una página de carpeta ya no afecta a los enlaces: solo importa el cambio de slug. Los enlaces rotos son estado computado (ALC-025) y los detecta el lint.
+La issue Gitea \#5 (histórico) pregunta qué pasa con los enlaces entrantes cuando una página se renombra o se mueve, y si se permite borrar páginas. Con el ADR-0018, mover una página de carpeta ya no afecta a los enlaces: solo importa el cambio de slug. Los enlaces rotos son estado computado (ALC-025) y los detecta el lint.
 
 ## Opciones consideradas
 **Renombrar:**
@@ -45,7 +45,7 @@ La issue #5 pregunta qué pasa con los enlaces entrantes cuando una página se r
 ## Consecuencias
 - **Positivas:** la wiki no acumula alias ni páginas archivadas. Los enlaces se mantienen correctos sin intervención y sin LLM (ALC-037 no se ve afectado).
 - **Negativas / costes asumidos:**
-  - Un renombrado toca varias páginas: si alguna está en conflicto o pendiente de propuesta, la operación es más delicada (#16, #17).
+  - Un renombrado toca varias páginas: si alguna está en conflicto o pendiente de propuesta, la operación es más delicada (Gitea \#16 (histórico), Gitea \#17 (histórico)).
   - Los enlaces desde fuera del sistema (marcadores del navegador, notas externas) se rompen al renombrar.
   - Si los enlaces entrantes están en vaults de otro repositorio, hace falta un commit por repositorio y la operación no es atómica entre repositorios.
-- **Impacto en otras secciones o issues:** #7 (qué cuenta como enlace que se reescribe: wikilinks, enlaces entre vaults, citas a páginas), #15 (operaciones de renombrar y borrar en MCP y confirmación explícita), #16 (si un agente puede renombrar o borrar directamente o solo proponerlo), #17 (renombrado concurrente con otras escrituras), #20 (pantallas de renombrar y borrar).
+- **Impacto en otras secciones o issues:** Gitea \#7 (histórico) (qué cuenta como enlace que se reescribe: wikilinks, enlaces entre vaults, citas a páginas), Gitea \#15 (histórico) (operaciones de renombrar y borrar en MCP y confirmación explícita), Gitea \#16 (histórico) (si un agente puede renombrar o borrar directamente o solo proponerlo), Gitea \#17 (histórico) (renombrado concurrente con otras escrituras), Gitea \#20 (histórico) (pantallas de renombrar y borrar).

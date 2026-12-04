@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #14 |
+| Issue | Gitea \#14 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | IDX-012 a IDX-014 |
 
@@ -33,4 +33,4 @@ En v1 el sistema genera **un único `index.md`** por vault, agrupado por carpeta
 ## Consecuencias
 - **Positivas:** sin umbral, sin migración y sin ficheros generados dentro de `wiki/`. El agente obtiene solo la parte del catálogo que necesita.
 - **Negativas / costes asumidos:** sin el sistema, un vault grande tiene un `index.md` largo. Se puede navegar igualmente por las carpetas del repositorio.
-- **Impacto en otras secciones o issues:** §8.2 (#15: herramienta de catálogo con filtros), §8.3 (#20: navegación por carpetas), §7.2 (QRY-003: orientarse con el catálogo).
+- **Impacto en otras secciones o issues:** §8.2 (Gitea \#15 (histórico): herramienta de catálogo con filtros), §8.3 (Gitea \#20 (histórico): navegación por carpetas), §7.2 (QRY-003: orientarse con el catálogo).

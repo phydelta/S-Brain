@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #17 |
+| Issue | Gitea \#17 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SYNC-005 a SYNC-007, SYNC-024 a SYNC-036 |
 
 ## Contexto
-ADR-0011 fija que el propietario resuelve los conflictos desde la web. Deja para #17 qué cuenta como «misma página» y «concurrente», y si los cambios sin solape se combinan solos. Las operaciones del sistema son atómicas: un ingest o un renombrado tocan varios ficheros en un solo commit (ING-029, VAULT-018). `index.md` lo genera el sistema (ADR-0049) y `log.md` solo crece por el final (ADR-0053). Un conflicto puede aparecer en tres puntos: una escritura de un agente sobre una versión superada (ING-032, MCP-021), la aprobación de una propuesta desfasada (PERM-022) y la reaplicación de commits sin publicar (ADR-0109). En la web, el editor ya resuelve el choque antes de guardar (UI-040).
+ADR-0011 fija que el propietario resuelve los conflictos desde la web. Deja para Gitea \#17 (histórico) qué cuenta como «misma página» y «concurrente», y si los cambios sin solape se combinan solos. Las operaciones del sistema son atómicas: un ingest o un renombrado tocan varios ficheros en un solo commit (ING-029, VAULT-018). `index.md` lo genera el sistema (ADR-0049) y `log.md` solo crece por el final (ADR-0053). Un conflicto puede aparecer en tres puntos: una escritura de un agente sobre una versión superada (ING-032, MCP-021), la aprobación de una propuesta desfasada (PERM-022) y la reaplicación de commits sin publicar (ADR-0109). En la web, el editor ya resuelve el choque antes de guardar (UI-040).
 
 ## Opciones consideradas
 Granularidad:

@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #24 |
+| Issue | Gitea \#24 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ARQ-001, ARQ-004, ARQ-005, ARQ-006, ARQ-011, ARQ-012 |
 
 ## Contexto
-El borrador (§4.3, §4.4) da a cada consumidor su propio clon, con un único escritor: el MCP. ADR-0002 hace la web de escritura, así que habría dos escritores. La issue #24 plantea tres opciones: un servicio central único (A), clones independientes con dos escritores (B) o un híbrido con clon de lectura en el MCP (C). ADR-0055 ya establece que el servidor MCP corre en la máquina del propietario sin clon ni lógica propios y accede al sistema por LAN/VPN. DEP-010 exige un núcleo común a todos los canales.
+El borrador (§4.3, §4.4) da a cada consumidor su propio clon, con un único escritor: el MCP. ADR-0002 hace la web de escritura, así que habría dos escritores. La issue Gitea \#24 (histórico) plantea tres opciones: un servicio central único (A), clones independientes con dos escritores (B) o un híbrido con clon de lectura en el MCP (C). ADR-0055 ya establece que el servidor MCP corre en la máquina del propietario sin clon ni lógica propios y accede al sistema por LAN/VPN. DEP-010 exige un núcleo común a todos los canales.
 
 ## Opciones consideradas
 1. **A. Servicio central único**: un servicio en el servidor con un único clon por repositorio y una API. La web y el MCP pasan por él.
@@ -36,4 +36,4 @@ Se adopta la **opción A**. Cada instalación tiene **un único servicio** que m
 ## Consecuencias
 - **Positivas:** no hay conflictos entre la web y el MCP. Los índices y la validación existen una sola vez. Las credenciales de Gitea solo están en el servidor.
 - **Negativas / costes asumidos:** sin conexión con el servidor, Claude Code no puede usar S-Brain. El servicio es un punto único de fallo, aceptable para un sistema mono-usuario (ADR-0006).
-- **Impacto en otras secciones o issues:** §8.1 (API), §11 (#17: la sincronización se reduce a servicio ↔ Gitea más los commits externos), §10 (#18), §12 (#19), §14 (#22).
+- **Impacto en otras secciones o issues:** §8.1 (API), §11 (Gitea \#17 (histórico): la sincronización se reduce a servicio ↔ Gitea más los commits externos), §10 (Gitea \#18 (histórico)), §12 (Gitea \#19 (histórico)), §14 (Gitea \#22 (histórico)).

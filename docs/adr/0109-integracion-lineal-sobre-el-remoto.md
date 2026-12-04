@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #17 |
+| Issue | Gitea \#17 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SYNC-012 a SYNC-016, SYNC-019 a SYNC-022 |
 

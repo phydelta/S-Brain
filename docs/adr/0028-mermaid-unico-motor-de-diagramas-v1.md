@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #9 |
+| Issue | Gitea \#9 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DIAG-001, DIAG-008 a DIAG-014 |
 
@@ -54,7 +54,7 @@ Sobre qué significa que un bloque Mermaid es válido:
   - Un bloque que `parse()` acepta puede, en casos raros, fallar al dibujarse. La web lo muestra como error (DIAG-017).
   - Actualizar Mermaid puede dejar inválidos diagramas existentes, que hay que corregir a mano.
   - Si el auxiliar Node cae, no se pueden guardar páginas con bloques Mermaid hasta que vuelva.
-- **Impacto en otras secciones o issues:** #13 (lint de diagramas), #15 (errores de validación por MCP), #19 (texto de los diagramas en la búsqueda), #20 (render, vista previa y seguridad), #21 (límites de tamaño y tiempo), #22 (Node en el despliegue), #24 (dónde vive el auxiliar).
+- **Impacto en otras secciones o issues:** Gitea \#13 (histórico) (lint de diagramas), Gitea \#15 (histórico) (errores de validación por MCP), Gitea \#19 (histórico) (texto de los diagramas en la búsqueda), Gitea \#20 (histórico) (render, vista previa y seguridad), Gitea \#21 (histórico) (límites de tamaño y tiempo), Gitea \#22 (histórico) (Node en el despliegue), Gitea \#24 (histórico) (dónde vive el auxiliar).
 
 ## Notas
 - La versión de Mermaid usada en la prueba de concepto de ADR-0013 fue la 12.3.0. La versión concreta se fija al iniciar el desarrollo.

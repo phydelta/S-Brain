@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-08 |
 | Decisor | phydelta |
-| Issue | #2 |
+| Issue | Gitea \#2 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ALC-041, ALC-042, ALC-043 |
 
 ## Contexto
-El borrador (§4.4) evitaba los conflictos porque "solo el MCP escribe". El ADR-0002 (web de lectura y escritura) invalida esa premisa: el propietario desde la web, Claude Code vía MCP y cualquier cambio hecho directamente en Gitea pueden modificar la misma página a la vez. El comentario del propietario en #2 pide el caso de uso "resolver conflicto web ↔ agente".
+El borrador (§4.4) evitaba los conflictos porque "solo el MCP escribe". El ADR-0002 (web de lectura y escritura) invalida esa premisa: el propietario desde la web, Claude Code vía MCP y cualquier cambio hecho directamente en Gitea pueden modificar la misma página a la vez. El comentario del propietario en Gitea \#2 (histórico) pide el caso de uso "resolver conflicto web ↔ agente".
 
 ## Opciones consideradas
 1. **Resolución humana**: el sistema detecta el conflicto, no pierde ninguna de las versiones y el propietario elige o combina desde la web.
@@ -27,9 +27,9 @@ El borrador (§4.4) evitaba los conflictos porque "solo el MCP escribe". El ADR-
 | Coste de implementación | Mayor (pantalla de resolución) | Menor |
 
 ## Decisión
-Cuando dos cambios concurrentes afectan a la misma página, el sistema **detecta** el conflicto, **no pierde** ninguna de las versiones y el **propietario lo resuelve desde la web**, eligiendo una versión o combinándolas. La mecánica concreta (detección, granularidad, combinación automática cuando no hay solape) se decide en #17.
+Cuando dos cambios concurrentes afectan a la misma página, el sistema **detecta** el conflicto, **no pierde** ninguna de las versiones y el **propietario lo resuelve desde la web**, eligiendo una versión o combinándolas. La mecánica concreta (detección, granularidad, combinación automática cuando no hay solape) se decide en Gitea \#17 (histórico).
 
 ## Consecuencias
 - **Positivas:** ningún cambio se pierde en silencio, venga de donde venga.
-- **Negativas / costes asumidos:** hay que construir una vista de resolución en la web (#20). Un conflicto puede dejar una página bloqueada o pendiente hasta que el propietario intervenga.
-- **Impacto en otras secciones o issues:** #17, #20, #24. Nada impide que #17 añada medidas para *reducir* conflictos, siempre que no sustituyan a la resolución.
+- **Negativas / costes asumidos:** hay que construir una vista de resolución en la web (Gitea \#20 (histórico)). Un conflicto puede dejar una página bloqueada o pendiente hasta que el propietario intervenga.
+- **Impacto en otras secciones o issues:** Gitea \#17 (histórico), Gitea \#20 (histórico), Gitea \#24 (histórico). Nada impide que Gitea \#17 (histórico) añada medidas para *reducir* conflictos, siempre que no sustituyan a la resolución.

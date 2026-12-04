@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-016 a SEC-021, SEC-043 |
 
@@ -35,7 +35,7 @@ Se adopta la **opción 1**. El propietario emite desde la web **tokens de API co
 ## Consecuencias
 - **Positivas:** mínimo coste para el propietario. Se sabe desde qué máquina se hizo cada cambio y se puede cortar una sola máquina.
 - **Negativas / costes asumidos:** el token queda en la máquina del propietario, donde el propio agente podría leerlo con sus herramientas de ficheros. Lo mitigan la revocación y que un token nunca da las funciones del propietario (MCP-037).
-- **Impacto en otras secciones o issues:** §8.3 (#20: gestión de tokens), §11 (#17: el nombre del token en los *trailers* de autoría), §14 (#22: dónde guarda el token el proceso MCP).
+- **Impacto en otras secciones o issues:** §8.3 (Gitea \#20 (histórico): gestión de tokens), §11 (Gitea \#17 (histórico): el nombre del token en los *trailers* de autoría), §14 (Gitea \#22 (histórico): dónde guarda el token el proceso MCP).
 
 ## Notas
 El nombre del token no es una identidad con permisos propios: ADR-0063 sigue vigente. Si llegan los permisos por cliente, el token será la forma natural de asociarlos.

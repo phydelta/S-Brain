@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #19 |
+| Issue | Gitea \#19 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SRCH-012 |
 
@@ -32,4 +32,4 @@ Se adopta la **opción 1**. Una búsqueda sobre varios vaults devuelve **una sol
 ## Consecuencias
 - **Positivas:** el agente busca en todo con una llamada. QRY-004 sigue valiendo: las reglas comunes pueden pedir que empiece por un vault.
 - **Negativas / costes asumidos:** el orden entre vaults de tamaños muy distintos puede no ser perfecto. El conjunto de consultas de prueba incluye consultas sobre varios vaults para vigilarlo.
-- **Impacto en otras secciones o issues:** QRY-004 (nota resuelta), §8.3 (#20: la web usa la misma búsqueda).
+- **Impacto en otras secciones o issues:** QRY-004 (nota resuelta), §8.3 (Gitea \#20 (histórico): la web usa la misma búsqueda).

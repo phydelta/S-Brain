@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #15 |
+| Issue | Gitea \#15 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | MCP-038, MCP-039 |
 
 ## Contexto
-La issue #15 pide versionar el contrato MCP. En v1 el cliente es Claude Code, que descubre las herramientas al conectarse y no fija una versión. Las reglas comunes (SCH-004) y los prompts se apoyan en los nombres de las herramientas, y un futuro conector remoto (ADR-0003) podría depender del contrato.
+La issue Gitea \#15 (histórico) pide versionar el contrato MCP. En v1 el cliente es Claude Code, que descubre las herramientas al conectarse y no fija una versión. Las reglas comunes (SCH-004) y los prompts se apoyan en los nombres de las herramientas, y un futuro conector remoto (ADR-0003) podría depender del contrato.
 
 ## Opciones consideradas
 1. **Versión `MAYOR.MENOR` del contrato**: dentro de una versión mayor solo hay cambios compatibles (herramientas nuevas, parámetros opcionales nuevos, campos de salida nuevos). Un cambio incompatible sube la versión mayor y se registra en un ADR.
@@ -32,4 +32,4 @@ El contrato MCP tiene una versión **`MAYOR.MENOR`**, independiente de la del si
 ## Consecuencias
 - **Positivas:** las reglas comunes y los clientes pueden confiar en el contrato mientras no cambie la versión mayor.
 - **Negativas / costes asumidos:** un cambio incompatible exige ADR, y no conviven dos versiones mayores en v1.
-- **Impacto en otras secciones o issues:** §8.1 (#24: si hay API, su versionado puede seguir la misma regla), §15 (#23).
+- **Impacto en otras secciones o issues:** §8.1 (Gitea \#24 (histórico): si hay API, su versionado puede seguir la misma regla), §15 (Gitea \#23 (histórico)).

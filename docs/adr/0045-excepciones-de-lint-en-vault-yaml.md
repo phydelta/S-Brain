@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #13 |
+| Issue | Gitea \#13 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LINT-017 a LINT-020; amplía REPO-018 |
 
 ## Contexto
-Algunas reglas deterministas dan falsos positivos legítimos: una página de entrada que nadie enlaza (`orphan-page`), o un enlace a una página que todavía no existe a propósito (`broken-link`). La issue #13 pregunta cómo aceptar un hallazgo sin que sea un «flag manual» que contradiga el estado computado (borrador §2, ALC-025).
+Algunas reglas deterministas dan falsos positivos legítimos: una página de entrada que nadie enlaza (`orphan-page`), o un enlace a una página que todavía no existe a propósito (`broken-link`). La issue Gitea \#13 (histórico) pregunta cómo aceptar un hallazgo sin que sea un «flag manual» que contradiga el estado computado (borrador §2, ALC-025).
 
 Las reglas que aplica el sistema en un vault se declaran en `vault.yaml` (ADR-0032), y un agente solo puede proponer cambios a ese fichero (ADR-0034).
 
@@ -38,4 +38,4 @@ Las reglas que aplica el sistema en un vault se declaran en `vault.yaml` (ADR-00
 ## Consecuencias
 - **Positivas:** las excepciones son explícitas, con motivo, en el historial de git y junto al vault. El estado computado sigue intacto.
 - **Negativas / costes asumidos:** aceptar un hallazgo es un commit en `vault.yaml`. Desde Claude Code solo se puede proponer.
-- **Impacto en otras secciones o issues:** §6.1.3 (REPO-018: el esquema de `vault.yaml` incluye `lint`), §8.3 (#20: aceptar un hallazgo desde la web edita `vault.yaml`), §9 (#16).
+- **Impacto en otras secciones o issues:** §6.1.3 (REPO-018: el esquema de `vault.yaml` incluye `lint`), §8.3 (Gitea \#20 (histórico): aceptar un hallazgo desde la web edita `vault.yaml`), §9 (Gitea \#16 (histórico)).

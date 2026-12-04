@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #11 |
+| Issue | Gitea \#11 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ING-005, ING-006 |
 
 ## Contexto
-La issue #11 pregunta cómo llega al sistema una fuente web: como contenido subido, como URL que el sistema descarga o como ruta ya existente en `raw/`. §6.5.5 dejó para #11 el registro de una fuente a partir de una URL.
+La issue Gitea \#11 (histórico) pregunta cómo llega al sistema una fuente web: como contenido subido, como URL que el sistema descarga o como ruta ya existente en `raw/`. §6.5.5 dejó para Gitea \#11 (histórico) el registro de una fuente a partir de una URL.
 
 El sistema solo es accesible por LAN o VPN (ADR-0004). Un servidor que descarga URLs arbitrarias necesita salida a internet y controles para no hacer peticiones a la red interna. Claude Code, en cambio, ya sabe obtener páginas web y convertirlas a texto, y corre en el equipo del propietario.
 
@@ -38,4 +38,4 @@ El sistema solo es accesible por LAN o VPN (ADR-0004). Un servidor que descarga 
 - **Negativas / costes asumidos:**
   - Desde la web no se puede registrar una URL: el propietario guarda antes la página como fichero o pide a Claude Code que la registre.
   - La captura depende de la herramienta del agente. Si convierte la página a markdown, la fuente no es el HTML original.
-- **Impacto en otras secciones o issues:** §6.5.5 (queda resuelto), §8.3 (#20: la subida solo acepta ficheros), §10 (#18: sin tráfico saliente por esta causa).
+- **Impacto en otras secciones o issues:** §6.5.5 (queda resuelto), §8.3 (Gitea \#20 (histórico): la subida solo acepta ficheros), §10 (Gitea \#18 (histórico): sin tráfico saliente por esta causa).

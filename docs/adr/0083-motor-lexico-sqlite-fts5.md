@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #19 |
+| Issue | Gitea \#19 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SRCH-006 a SRCH-010 |
 

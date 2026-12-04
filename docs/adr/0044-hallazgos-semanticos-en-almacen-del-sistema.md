@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #13 |
+| Issue | Gitea \#13 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LINT-002, LINT-025, LINT-027 a LINT-030 |
 
 ## Contexto
-En #1 se decidió separar el lint en reglas deterministas, que ejecuta el sistema, y semánticas (contradicciones, afirmaciones obsoletas, conceptos sin página, verificación de citas), que solo ejecuta Claude Code (ADR-0005). Falta decidir cómo se publican los hallazgos semánticos para que la web los muestre.
+En Gitea \#1 (histórico) se decidió separar el lint en reglas deterministas, que ejecuta el sistema, y semánticas (contradicciones, afirmaciones obsoletas, conceptos sin página, verificación de citas), que solo ejecuta Claude Code (ADR-0005). Falta decidir cómo se publican los hallazgos semánticos para que la web los muestre.
 
 Los hallazgos deterministas son estado computado (ALC-025): se recalculan del contenido. Los semánticos no: recalcularlos exige un LLM, y cada ejecución puede dar un resultado distinto. Necesitan además un estado (resuelto, descartado) para no repetir falsos positivos.
 
@@ -39,4 +39,4 @@ Los hallazgos deterministas son estado computado (ALC-025): se recalculan del co
 - **Negativas / costes asumidos:**
   - Es el primer dato de la instalación que no se puede reconstruir a partir de los repositorios. Tiene que entrar en las copias de seguridad.
   - Si se edita un vault desde otra instalación (por ejemplo, para pruebas), sus hallazgos semánticos no viajan con él.
-- **Impacto en otras secciones o issues:** §5 (#24: dónde vive el almacén), §8.2 (#15: herramientas de registro y cierre), §8.3 (#20: panel), §13 (#21: copias de seguridad).
+- **Impacto en otras secciones o issues:** §5 (Gitea \#24 (histórico): dónde vive el almacén), §8.2 (Gitea \#15 (histórico): herramientas de registro y cierre), §8.3 (Gitea \#20 (histórico): panel), §13 (Gitea \#21 (histórico): copias de seguridad).

@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #13 |
+| Issue | Gitea \#13 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | LINT-023, LINT-024, LINT-026 |
 
 ## Contexto
-Detectar contradicciones comparando todas las páginas entre sí crece de forma cuadrática. El borrador (§11.4) propone un **lint incremental**: las páginas cambiadas desde el último lint más sus vecinas en el grafo, con un lint completo de vez en cuando. La issue #13 pide definir «páginas cambiadas + vecinos» y dónde se guarda el último commit revisado.
+Detectar contradicciones comparando todas las páginas entre sí crece de forma cuadrática. El borrador (§11.4) propone un **lint incremental**: las páginas cambiadas desde el último lint más sus vecinas en el grafo, con un lint completo de vez en cuando. La issue Gitea \#13 (histórico) pide definir «páginas cambiadas + vecinos» y dónde se guarda el último commit revisado.
 
 El lint semántico lo ejecuta Claude Code a petición del propietario (ADR-0005). Sus hallazgos se guardan en un almacén del sistema (ADR-0044).
 
@@ -38,4 +38,4 @@ El lint semántico lo ejecuta Claude Code a petición del propietario (ADR-0005)
 - **Negativas / costes asumidos:**
   - Una contradicción entre dos páginas que no han cambiado ni son vecinas solo aparece en un lint completo. Conviene hacer uno de vez en cuando.
   - Si la sesión se corta antes de cerrar el lint, el siguiente repite el alcance.
-- **Impacto en otras secciones o issues:** §8.2 (#15: herramientas de alcance y cierre), §12 (#19: el grafo de enlaces sale del mismo índice).
+- **Impacto en otras secciones o issues:** §8.2 (Gitea \#15 (histórico): herramientas de alcance y cierre), §12 (Gitea \#19 (histórico): el grafo de enlaces sale del mismo índice).

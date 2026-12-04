@@ -7,14 +7,14 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #8 |
+| Issue | Gitea \#8 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | BIN-001 a BIN-013 |
 
 ## Contexto
 Las fuentes de `raw/` incluyen binarios (PDF, imágenes, audio). En un repositorio git normal, cada versión de un binario se guarda para siempre y cada clon la descarga entera. El borrador propone Git LFS desde el primer commit (§5.1) y deja abierta la alternativa de un almacenamiento de objetos externo como MinIO (§11.3, §12). La decisión hay que tomarla **antes del primer commit de contenido**: pasar a LFS después obliga a reescribir el historial.
 
-El borrador decide qué va a LFS con una lista cerrada de extensiones binarias (`*/raw/**/*.pdf`...). La issue #8 señala que un binario con una extensión no listada (o en mayúsculas, `.PDF`) entraría en el historial normal sin que nadie lo note.
+El borrador decide qué va a LFS con una lista cerrada de extensiones binarias (`*/raw/**/*.pdf`...). La issue Gitea \#8 (histórico) señala que un binario con una extensión no listada (o en mayúsculas, `.PDF`) entraría en el historial normal sin que nadie lo note.
 
 Restricciones que pesan:
 - ADR-0007: en v1 todos los repositorios de contenido están en el Gitea del propietario, que admite LFS de forma nativa. No hay cuotas de GitHub de las que preocuparse en v1.
@@ -68,4 +68,4 @@ Restricciones que pesan:
   - Gitea tiene que tener LFS habilitado: es un requisito previo del despliegue.
   - Un formato de texto que no esté en la lista va a LFS y pierde el diff hasta que se añada.
   - Mover un vault (§6.1.6) exige copiar sus objetos LFS.
-- **Impacto en otras secciones o issues:** #14 y #22 (prerrequisito de Gitea, `git-lfs` en las imágenes, configuración del límite de tamaño, procedimiento de purga), #24 (clones con o sin binarios descargados), #15 (cómo pide un agente el contenido de una fuente), #21 (crecimiento del almacenamiento LFS y copias de seguridad), #13 (hallazgos: binarios fuera de LFS, `.gitattributes` incorrecto).
+- **Impacto en otras secciones o issues:** Gitea \#14 (histórico) y Gitea \#22 (histórico) (prerrequisito de Gitea, `git-lfs` en las imágenes, configuración del límite de tamaño, procedimiento de purga), Gitea \#24 (histórico) (clones con o sin binarios descargados), Gitea \#15 (histórico) (cómo pide un agente el contenido de una fuente), Gitea \#21 (histórico) (crecimiento del almacenamiento LFS y copias de seguridad), Gitea \#13 (histórico) (hallazgos: binarios fuera de LFS, `.gitattributes` incorrecto).

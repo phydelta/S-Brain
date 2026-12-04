@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-019 a NFR-022 |
 
@@ -32,4 +32,4 @@ Se adopta la **opción 1**. El sistema calcula cada día las señales de la tabl
 ## Consecuencias
 - **Positivas:** las señales del borrador quedan medibles y visibles. Ninguna palanca se aplica sin decisión del propietario.
 - **Negativas / costes asumidos:** los umbrales no se pueden ajustar por instalación en v1. Hay que guardar un histórico corto de tiempos por operación (NFR-038).
-- **Impacto en otras secciones o issues:** §12.6 (umbral de la Fase 2, que se reutiliza), §8.3.5 (página de estado), §6.1.6 (procedimientos de mover un vault), #23 (roadmap).
+- **Impacto en otras secciones o issues:** §12.6 (umbral de la Fase 2, que se reutiliza), §8.3.5 (página de estado), §6.1.6 (procedimientos de mover un vault), Gitea \#23 (histórico) (roadmap).

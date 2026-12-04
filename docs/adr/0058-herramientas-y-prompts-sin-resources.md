@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #15 |
+| Issue | Gitea \#15 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | MCP-008, MCP-036 |
 
 ## Contexto
-MCP ofrece tres primitivas de servidor: herramientas (*tools*), que invoca el modelo; *resources*, que el cliente adjunta al contexto; y *prompts*, plantillas que el usuario elige (en Claude Code, como comandos `/mcp__<servidor>__<prompt>`). La issue #15 pregunta si exponer `AGENTS.md` o `index.md` como resources y los flujos como prompts. En #1, el propietario pidió valorar prompts con los flujos de ingest, query y lint.
+MCP ofrece tres primitivas de servidor: herramientas (*tools*), que invoca el modelo; *resources*, que el cliente adjunta al contexto; y *prompts*, plantillas que el usuario elige (en Claude Code, como comandos `/mcp__<servidor>__<prompt>`). La issue Gitea \#15 (histórico) pregunta si exponer `AGENTS.md` o `index.md` como resources y los flujos como prompts. En Gitea \#1 (histórico), el propietario pidió valorar prompts con los flujos de ingest, query y lint.
 
 ## Opciones consideradas
 1. **Herramientas y prompts**: todo el acceso a datos por herramientas; prompts para los flujos de ingest, query y lint.

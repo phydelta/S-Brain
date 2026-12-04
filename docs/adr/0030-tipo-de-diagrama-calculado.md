@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #9 |
+| Issue | Gitea \#9 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DIAG-021; cambios en FM-018 y FM-022 |
 
 ## Contexto
-El borrador (§6.1, §6.2) proponía `diagram_type` con valores como `architecture`, `network`, `sequence`, `er` o `flowchart`, y sugería usar `diagram_type` o `engine` indistintamente para indicar el motor. FM-018 dejó para #9 si `diagram_type` es obligatoria, opcional o no se admite.
+El borrador (§6.1, §6.2) proponía `diagram_type` con valores como `architecture`, `network`, `sequence`, `er` o `flowchart`, y sugería usar `diagram_type` o `engine` indistintamente para indicar el motor. FM-018 dejó para Gitea \#9 (histórico) si `diagram_type` es obligatoria, opcional o no se admite.
 
 Esos valores mezclan dos cosas:
 - El **tipo sintáctico** del diagrama (`flowchart`, `sequence`, `er`...). Lo determina la primera palabra del bloque Mermaid, y `mermaid.parse()` lo devuelve (ADR-0028).
@@ -40,7 +40,7 @@ ADR-0020 ya estableció el criterio de no guardar en el frontmatter lo que se pu
 ## Consecuencias
 - **Positivas:** un campo menos que mantener coherente. Los filtros por tipo siempre coinciden con lo que se dibuja, también en páginas que no son `diagram` y en páginas con varios bloques.
 - **Negativas / costes asumidos:** los diagramas importados con `diagram_type` en el frontmatter se rechazan hasta que se quite o se pase a `extra` (FM-004). No hay vocabulario cerrado de categorías temáticas.
-- **Impacto en otras secciones o issues:** FM-018, FM-022 y el esquema de §6.3.7 (se eliminan `diagram_type` y `file`, este por ADR-0029), #19 (filtro por tipo de diagrama), #20 (vistas por tipo).
+- **Impacto en otras secciones o issues:** FM-018, FM-022 y el esquema de §6.3.7 (se eliminan `diagram_type` y `file`, este por ADR-0029), Gitea \#19 (histórico) (filtro por tipo de diagrama), Gitea \#20 (histórico) (vistas por tipo).
 
 ## Notas
 Eliminar `diagram_type` del esquema de §6.3.7 no requiere la migración de FM-024: el esquema todavía no está aprobado y no hay páginas escritas con él.

@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #20 |
+| Issue | Gitea \#20 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | UI-032, UI-033 |
 
 ## Contexto
-La web escribe (ADR-0002) y ALC-007 deja a #20 el tipo de editor. El borrador (§8) tenía la edición en la UI como no-objetivo. El contenido debe poder editarse fuera del sistema (ALC-012) y ser compatible en parte con Obsidian (LNK-019). Tiene sintaxis propia: wikilinks, embeds, citas Pandoc y bloques Mermaid (§6.4, §6.6). Los diagramas ya tienen vista previa en vivo (ADR-0031). El propietario prefiere un editor de markdown con vista previa.
+La web escribe (ADR-0002) y ALC-007 deja a Gitea \#20 (histórico) el tipo de editor. El borrador (§8) tenía la edición en la UI como no-objetivo. El contenido debe poder editarse fuera del sistema (ALC-012) y ser compatible en parte con Obsidian (LNK-019). Tiene sintaxis propia: wikilinks, embeds, citas Pandoc y bloques Mermaid (§6.4, §6.6). Los diagramas ya tienen vista previa en vivo (ADR-0031). El propietario prefiere un editor de markdown con vista previa.
 
 ## Opciones consideradas
 1. **Editor de texto markdown** con resaltado, autocompletado y vista previa renderizada al lado.

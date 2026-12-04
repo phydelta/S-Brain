@@ -4,10 +4,10 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta |
+| Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #23 |
+| Issue | Gitea \#23 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | ALC-047, ALC-049, ALC-052; versión de los requisitos (Anexo B) |
 
@@ -16,7 +16,7 @@ ADR-0114 crea una versión v0 incluida en v1. Falta decidir qué requisitos entr
 - **Lo que se escribe en v0 es contenido real** que tiene que seguir valiendo en v1. Si cambiara el formato del frontmatter, de los enlaces, de `index.md`, de `log.md` o de los mensajes de commit, habría que migrar el contenido (FM-024).
 - **Los datos solo están a salvo si se publican en Gitea.** Sin sincronización, conflictos, autenticación y copias del estado, v0 no se podría usar con contenido real.
 
-El borrador (§13) dejaba los diagramas fuera de v0 y preguntaba cómo se supervisa el ingest sin propuestas (#23).
+El borrador (§13) dejaba los diagramas fuera de v0 y preguntaba cómo se supervisa el ingest sin propuestas (Gitea \#23 (histórico)).
 
 ## Opciones consideradas
 1. **Ciclo completo con formatos definitivos**: v0 contiene todos los formatos, la validación, la sincronización, los conflictos, la seguridad y el flujo registrar → ingest → consultar → archivar, por MCP y por la web. Quedan para v1 las funciones que no cambian ningún formato ni ponen en riesgo los datos.

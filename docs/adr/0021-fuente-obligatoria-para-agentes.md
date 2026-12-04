@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #6 |
+| Issue | Gitea \#6 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | FM-011 a FM-016 |
 
 ## Contexto
-El borrador establece que "ninguna página se genera sin al menos una fuente citada" (§5), para evitar contenido no citable. Pero también dice que una respuesta valiosa se archiva "con fuente = la consulta/síntesis misma" (§7 Query), lo que contradice la regla. La issue #6 pide resolverlo.
+El borrador establece que "ninguna página se genera sin al menos una fuente citada" (§5), para evitar contenido no citable. Pero también dice que una respuesta valiosa se archiva "con fuente = la consulta/síntesis misma" (§7 Query), lo que contradice la regla. La issue Gitea \#6 (histórico) pide resolverlo.
 
 Desde entonces la web es de escritura (ADR-0002), y el propietario puede escribir conocimiento propio que no procede de ninguna fuente registrada. La desconfianza hacia el output del modelo (borrador §2) se refiere al contenido de los agentes, no al del propietario.
 
@@ -37,6 +37,6 @@ Desde entonces la web es de escritura (ADR-0002), y el propietario puede escribi
 ## Consecuencias
 - **Positivas:** todo lo que escribe un agente es trazable hasta fuentes o páginas existentes. El propietario no tiene trabas para escribir conocimiento propio, y ese contenido sigue siendo identificable.
 - **Negativas / costes asumidos:**
-  - Una síntesis basada solo en páginas hereda la fiabilidad de esas páginas. El lint semántico (#13) puede comprobar la cadena hasta las fuentes.
+  - Una síntesis basada solo en páginas hereda la fiabilidad de esas páginas. El lint semántico (Gitea \#13 (histórico)) puede comprobar la cadena hasta las fuentes.
   - Para que una referencia valga, tiene que existir al escribir. Si luego se borra, queda rota (estado calculado).
-- **Impacto en otras secciones o issues:** #7 (sintaxis de las cite-keys en `sources` y de las referencias entre vaults en `based_on`), #11 (el ingest siempre cita la fuente que ingiere), #12 (el archivado de respuestas usa `based_on`), #13 (hallazgos de páginas sin fuente y de referencias rotas), #16 (identificar si una escritura viene de un agente).
+- **Impacto en otras secciones o issues:** Gitea \#7 (histórico) (sintaxis de las cite-keys en `sources` y de las referencias entre vaults en `based_on`), Gitea \#11 (histórico) (el ingest siempre cita la fuente que ingiere), Gitea \#12 (histórico) (el archivado de respuestas usa `based_on`), Gitea \#13 (histórico) (hallazgos de páginas sin fuente y de referencias rotas), Gitea \#16 (histórico) (identificar si una escritura viene de un agente).

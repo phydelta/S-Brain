@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-09 |
 | Decisor | phydelta |
-| Issue | #9 |
+| Issue | Gitea \#9 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | DIAG-006 |
 
@@ -36,7 +36,7 @@ Excalidraw queda **fuera de v1** (opción 3). En v1 no hay ficheros asociados a 
 ## Consecuencias
 - **Positivas:** el modelo de una página de diagrama es un único fichero. No hay escrituras de varios ficheros ni validación de JSON de escenas en v1.
 - **Negativas / costes asumidos:** los bocetos libres no tienen soporte propio en v1. Se pueden guardar como imagen en `raw/assets/` e incrustar con `![[...]]` (LNK-004), sin edición ni búsqueda por su texto.
-- **Impacto en otras secciones o issues:** VAULT-010 (sin ficheros asociados en v1), FM-018 y el esquema de §6.3.7 (sin `file`), #20 (sin editor ni visor de Excalidraw).
+- **Impacto en otras secciones o issues:** VAULT-010 (sin ficheros asociados en v1), FM-018 y el esquema de §6.3.7 (sin `file`), Gitea \#20 (histórico) (sin editor ni visor de Excalidraw).
 
 ## Notas
-Si más adelante se incorpora, quedan por decidir los puntos de la issue #9 que esta decisión aplaza: versión de formato soportada, atomicidad de página y escena, extracción de texto, imágenes incrustadas y editor en la web. El comentario de #9 que pedía reconsiderar el editor embebido queda respondido con esta decisión.
+Si más adelante se incorpora, quedan por decidir los puntos de la issue Gitea \#9 (histórico) que esta decisión aplaza: versión de formato soportada, atomicidad de página y escena, extracción de texto, imágenes incrustadas y editor en la web. El comentario de Gitea \#9 (histórico) que pedía reconsiderar el editor embebido queda respondido con esta decisión.

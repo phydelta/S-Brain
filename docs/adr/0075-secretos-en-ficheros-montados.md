@@ -5,7 +5,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #18 |
+| Issue | Gitea \#18 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SEC-026 a SEC-030 |
 
@@ -34,4 +34,4 @@ Se adopta la **opción 1**. Todos los secretos se leen de **ficheros de un direc
 ## Consecuencias
 - **Positivas:** encaja con Docker sin piezas nuevas. Las copias del volumen de datos no llevan secretos.
 - **Negativas / costes asumidos:** los secretos no se gestionan desde la web: hay que tener acceso al servidor. Las copias de los secretos son cosa del propietario, aparte.
-- **Impacto en otras secciones o issues:** §14 (#22: ruta del directorio, nombres de los ficheros y permisos). El hash de la contraseña y los hashes de los tokens no son secretos sino verificadores, y van en SQLite (ARQ-009).
+- **Impacto en otras secciones o issues:** §14 (Gitea \#22 (histórico): ruta del directorio, nombres de los ficheros y permisos). El hash de la contraseña y los hashes de los tokens no son secretos sino verificadores, y van en SQLite (ARQ-009).

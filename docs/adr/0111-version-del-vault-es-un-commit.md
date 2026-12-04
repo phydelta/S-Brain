@@ -7,12 +7,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #17 |
+| Issue | Gitea \#17 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | SYNC-001 a SYNC-004 |
 
 ## Contexto
-MCP-013 exige que las lecturas devuelvan la `version` del vault como texto opaco y que las escrituras la reciban como `base`, y deja a #17 qué contiene. La web hace lo mismo al guardar (UI-039). Con la versión base, el sistema decide qué ficheros han cambiado desde que se preparó una escritura (ADR-0110). Al reaplicar commits sin publicar (ADR-0109), sus identificadores cambian. NFR-035 ya pide tratar como desfasadas las referencias a commits que dejan de existir tras restaurar el estado.
+MCP-013 exige que las lecturas devuelvan la `version` del vault como texto opaco y que las escrituras la reciban como `base`, y deja a Gitea \#17 (histórico) qué contiene. La web hace lo mismo al guardar (UI-039). Con la versión base, el sistema decide qué ficheros han cambiado desde que se preparó una escritura (ADR-0110). Al reaplicar commits sin publicar (ADR-0109), sus identificadores cambian. NFR-035 ya pide tratar como desfasadas las referencias a commits que dejan de existir tras restaurar el estado.
 
 ## Opciones consideradas
 1. **Commit**: la versión es el identificador del commit del clon en el momento de la lectura. Los cambios desde la base se calculan con git.

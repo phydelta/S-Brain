@@ -5,12 +5,12 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #14 |
+| Issue | Gitea \#14 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | IDX-015 a IDX-029 |
 
 ## Contexto
-El borrador (§5, §7) describe `log.md` como un registro cronológico *append-only* con un prefijo parseable. ADR-0038 y ADR-0043 ya decidieron que las entradas de ingest y de archivado las genera el sistema, en el mismo commit. La issue #14 pregunta qué otras operaciones dejan entrada y si el log es redundante con `git log`, que ya registra todos los cambios con *trailers* que identifican la operación (ING-035, QRY-024). Los nombres que aparecen en el log son texto y no se reescriben al renombrar (ING-034).
+El borrador (§5, §7) describe `log.md` como un registro cronológico *append-only* con un prefijo parseable. ADR-0038 y ADR-0043 ya decidieron que las entradas de ingest y de archivado las genera el sistema, en el mismo commit. La issue Gitea \#14 (histórico) pregunta qué otras operaciones dejan entrada y si el log es redundante con `git log`, que ya registra todos los cambios con *trailers* que identifican la operación (ING-035, QRY-024). Los nombres que aparecen en el log son texto y no se reescriben al renombrar (ING-034).
 
 ## Opciones consideradas
 1. **Operaciones de conocimiento y de estructura**: ingest, archivado de una respuesta, registro y retirada de fuentes, renombrado y borrado de páginas.
@@ -34,4 +34,4 @@ El borrador (§5, §7) describe `log.md` como un registro cronológico *append-o
 ## Consecuencias
 - **Positivas:** el log responde a qué se ha incorporado, qué fuentes hay y cómo se llaman ahora las páginas, sin consultar git. Las entradas `rename` permiten seguir los slugs de entradas antiguas.
 - **Negativas / costes asumidos:** las ediciones normales solo se ven en git. Una edición externa del log no se repara (la señala el lint).
-- **Impacto en otras secciones o issues:** §6.2 (VAULT-018, VAULT-019), §6.5 (BIN-014) y §7.1 (ING-036) generan entrada; §11 (#17: *trailers* de las operaciones nuevas); §8.2 (#15) y §8.3 (#20: lectura y cronología).
+- **Impacto en otras secciones o issues:** §6.2 (VAULT-018, VAULT-019), §6.5 (BIN-014) y §7.1 (ING-036) generan entrada; §11 (Gitea \#17 (histórico): *trailers* de las operaciones nuevas); §8.2 (Gitea \#15 (histórico)) y §8.3 (Gitea \#20 (histórico): lectura y cronología).

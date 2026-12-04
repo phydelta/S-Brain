@@ -7,7 +7,7 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
-| Issue | #21 |
+| Issue | Gitea \#21 (histórico) |
 | Sustituye a | — |
 | Requisitos derivados | NFR-045 a NFR-051 |
 
@@ -33,4 +33,4 @@ Se adopta la **opción 1**. Las pruebas se versionan con el código, se ejecutan
 ## Consecuencias
 - **Positivas:** la matriz de requisitos (Anexo B) se puede contrastar con las pruebas. Los validadores tienen casos válidos e inválidos compartidos.
 - **Negativas / costes asumidos:** generar vaults sintéticos y mantener los de ejemplo tiene coste. Las pruebas que necesitan Gitea usan un Gitea local de pruebas.
-- **Impacto en otras secciones o issues:** §12.5 (SRCH-024), §14 (#22: entorno de pruebas), #23 (criterios de aceptación por versión).
+- **Impacto en otras secciones o issues:** §12.5 (SRCH-024), §14 (Gitea \#22 (histórico): entorno de pruebas), Gitea \#23 (histórico) (criterios de aceptación por versión).

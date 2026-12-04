@@ -5,9 +5,9 @@
 | Estado | Aceptada |
 | Fecha | 2026-11-08 |
 | Decisor | phydelta |
-| Issue | #1, #15 |
+| Issue | Gitea \#1 (histórico), Gitea \#15 (histórico) |
 | Sustituye a | — |
-| Requisitos derivados | — (se derivarán en #15) |
+| Requisitos derivados | — (se derivarán en Gitea \#15 (histórico)) |
 
 ## Contexto
 El sistema tiene que poder consumirse desde agentes. Las opciones de conexión van desde un MCP local por stdio hasta conectores remotos (claude.ai, otros LLMs, API REST/OpenAPI). Estos últimos exigen exposición de red y autenticación (OAuth).
@@ -23,5 +23,5 @@ En v1 el único cliente agente soportado es **Claude Code ejecutándose en local
 
 ## Consecuencias
 - El transporte stdio es suficiente para v1. No hacen falta OAuth ni un endpoint MCP público.
-- El contrato de herramientas MCP conviene diseñarlo sobre una capa (API o núcleo) reutilizable por futuros conectores (#24).
+- El contrato de herramientas MCP conviene diseñarlo sobre una capa (API o núcleo) reutilizable por futuros conectores (Gitea \#24 (histórico)).
 - "Dónde corre el MCP" (borrador §12) queda resuelto en parte: en la máquina del usuario, junto a Claude Code.
