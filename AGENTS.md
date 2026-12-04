@@ -1,8 +1,8 @@
 # S-Brain
 
-Repositorio público de especificación y, cuando se apruebe la fase de desarrollo, del producto de conocimiento personal ("second brain") versionado en git.
+Repositorio público del producto de conocimiento personal ("second brain") versionado en git. La especificación 1.0.0 está aprobada y gobierna el desarrollo de v0 y v1.
 
-**Fase actual: análisis.** Solo se trabaja la especificación. No se escribe código del producto ni se configura la factoría multiagente hasta que `docs/especificacion.md` llegue a la versión 1.0.0 (Aprobado).
+**Fase actual: preparación de v0.** El desarrollo está autorizado, pero solo se inicia desde una issue técnica preparada y asignada. No implementes código ni configures una factoría multiagente sin una solicitud o issue explícita.
 
 ## Idioma
 
@@ -27,12 +27,19 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 
 ## Proceso de cambio de la especificación
 
-1. Vincular el trabajo con una issue de GitHub, normalmente hija de la meta #1.
+1. Vincular el trabajo con una issue de GitHub. La antigua meta #1 está cerrada; los cambios posteriores usan issues nuevas.
 2. Trabajar en una rama `spec/<número-issue>-<tema>` cuando se vaya a publicar la propuesta.
 3. Actualizar, cuando aplique, la sección afectada, los ADR, el historial de versiones (§0.1), la trazabilidad (Anexo A) y la matriz de requisitos (Anexo B).
 4. Validar con búsquedas cruzadas que no queden requisitos, ADR o ejemplos contradictorios.
 
-El documento usa versiones 0.x.y durante el análisis: una versión MENOR por cada sección o decisión consolidada y un PARCHE para cambios de redacción.
+La especificación 1.0.0 está aprobada. A partir de ahora, MAYOR cambia requisitos incompatibles, MENOR amplía requisitos y PARCHE corrige redacción sin cambiar significado.
+
+## Desarrollo
+
+- Antes de implementar, lee la issue y su alcance, dependencias, criterios y validación.
+- Una sesión de desarrollo trabaja en una sola issue técnica y no amplía su alcance sin decisión.
+- Sigue el orden de construcción de `docs/especificacion.md` §15.5: núcleo del vault primero, luego servicio, API/MCP/web y operaciones de despliegue.
+- Añade pruebas junto al cambio que introducen o corrigen comportamiento; no sustituyas la evidencia técnica por la aprobación documental.
 
 ## ADR
 

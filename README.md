@@ -2,12 +2,12 @@
 
 S-Brain es un sistema de conocimiento personal ("second brain") diseñado para conservar fuentes, páginas de una wiki y diagramas como markdown versionado en git, con uso humano desde una web y uso por agentes mediante MCP.
 
-Este repositorio es público y contiene ahora la especificación del sistema y su gobierno de colaboración. **Está en fase de análisis:** el desarrollo del producto y la configuración de una factoría multiagente no empiezan hasta que `docs/especificacion.md` alcance la versión **1.0.0 (Aprobado)**.
+Este repositorio es público y contiene la especificación aprobada del sistema, su gobierno de colaboración y el desarrollo que se irá realizando por issues. La especificación alcanzó la versión **1.0.0 (Aprobado)** y autoriza empezar v0; todavía no se ha empezado a implementar código.
 
 ## Estado
 
-- Fase actual: especificación y decisiones de arquitectura.
-- Versión de la especificación: 0.25.2, borrador.
+- Fase actual: preparación del primer tramo técnico de v0.
+- Versión de la especificación: 1.0.0, aprobada.
 - Proveedor de colaboración y remotos del producto en v1: GitHub, según [ADR-0116](docs/adr/0116-github-como-remoto-de-contenido.md).
 - Idioma de colaboración: castellano.
 
