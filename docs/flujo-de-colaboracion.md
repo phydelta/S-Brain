@@ -29,10 +29,17 @@ Los milestones agrupan incrementos funcionales, no fechas:
 ## Flujo orquestador → desarrollo → tests
 
 1. **Orquestador:** selecciona una issue `Ready`, comprueba dependencias y asigna un agente. Mueve la issue a `In progress`. No mantiene más de una issue activa por agente.
-2. **Desarrollo:** implementa solo el alcance aceptado, mantiene las dependencias explícitas y valida el cambio con los criterios de la issue. No abre una PR salvo petición expresa ni fusiona.
-3. **Tests:** ejecutan la validación indicada en la issue, distinguen entre fallos del cambio y limitaciones del entorno, y dejan evidencia revisable.
+2. **Desarrollo:** antes de implementar, compilar, depurar, revisar MSBuild o analizar rendimiento en .NET, consulta, carga y usa el skill aplicable publicado en [`dotnet/skills`](https://github.com/dotnet/skills). Implementa solo el alcance aceptado, mantiene las dependencias explícitas y valida el cambio con los criterios de la issue. No abre una PR salvo petición expresa ni fusiona.
+3. **Tests:** antes de diseñar, generar, ejecutar, depurar o auditar pruebas .NET, consulta, carga y usa el skill aplicable de pruebas/testing publicado en [`dotnet/skills`](https://github.com/dotnet/skills). Ejecuta la validación indicada, distingue entre fallos del cambio y limitaciones del entorno, y deja evidencia revisable.
 4. **Revisión:** el propietario revisa el diff, los resultados y los efectos sobre la especificación. Si es necesario un ADR sucesor, se crea antes de fusionar.
 5. **Cierre:** al aceptar el cambio, se mueve a `Done` y se cierra la issue. El propietario es quien fusiona una PR.
+
+## Skills oficiales de .NET
+
+- La fuente obligatoria es el repositorio oficial [`dotnet/skills`](https://github.com/dotnet/skills). La obligación se hereda en toda sesión de desarrollo, compilación, MSBuild, diagnóstico o tests de C#/.NET.
+- Se consulta, carga y usa el skill más específico publicado allí antes de ejecutar un flujo genérico equivalente. Invocar un skill no elimina las pruebas, el build ni la revisión del diff.
+- El flujo genérico solo procede cuando `dotnet/skills` no incluye un skill pertinente o no cubre el paso requerido. El agente lo deja registrado brevemente en la issue o en su entrega («sin skill aplicable en dotnet/skills; flujo genérico») con el motivo.
+- `AGENTS.md` es la fuente común de esta regla. `.github/copilot-instructions.md` la hereda como instrucción específica del repositorio, sin duplicarla.
 
 ## Regla de gobierno
 

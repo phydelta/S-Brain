@@ -40,6 +40,8 @@ La especificación 1.0.0 está aprobada. A partir de ahora, MAYOR cambia requisi
 - Una sesión de desarrollo trabaja en una sola issue técnica y no amplía su alcance sin decisión.
 - Sigue el orden de construcción de `docs/especificacion.md` §15.5: núcleo del vault primero, luego servicio, API/MCP/web y operaciones de despliegue.
 - Añade pruebas junto al cambio que introducen o corrigen comportamiento; no sustituyas la evidencia técnica por la aprobación documental.
+- En toda tarea de C#/.NET, los agentes de desarrollo y de tests **DEBEN consultar, cargar y usar primero** los skills aplicables publicados en el repositorio oficial [`dotnet/skills`](https://github.com/dotnet/skills): diseño e implementación, compilación, diagnóstico y depuración, MSBuild, revisión, generación de pruebas, ejecución de tests, cobertura o rendimiento.
+- Solo si `dotnet/skills` no incluye un skill pertinente o no cubre el paso requerido, el agente **PUEDE** recurrir al flujo genérico y **DEBE** indicarlo brevemente en la issue, entrega o handoff, con el motivo. Usar un skill no sustituye compilar, probar, revisar el diff ni cumplir la especificación.
 
 ## ADR
 
