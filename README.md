@@ -7,7 +7,7 @@ Este repositorio es público y contiene ahora la especificación del sistema y s
 ## Estado
 
 - Fase actual: especificación y decisiones de arquitectura.
-- Versión de la especificación: 0.25.0, borrador.
+- Versión de la especificación: 0.25.1, borrador.
 - Proveedor de colaboración y remotos del producto en v1: GitHub, según [ADR-0116](docs/adr/0116-github-como-remoto-de-contenido.md).
 - Idioma de colaboración: castellano.
 
@@ -17,7 +17,8 @@ Este repositorio es público y contiene ahora la especificación del sistema y s
 - [Registro de ADR](docs/adr/README.md): decisiones aceptadas, propuestas y sustituciones.
 - [Borrador histórico de arquitectura](docs/arquitectura-knowledge-base.md): referencia v0.6; no prevalece sobre la especificación.
 - [Flujo ligero de colaboración](docs/flujo-de-colaboracion.md): issues, Project, labels, milestones y trabajo orquestador → desarrollo → tests.
-- [Instrucciones para agentes](CLAUDE.md) e [instrucciones de Copilot](.github/copilot-instructions.md): reglas para trabajar en este repositorio.
+- [Instrucciones compartidas para agentes](AGENTS.md): fuente común para trabajar en este repositorio.
+- [Instrucciones específicas de Copilot](.github/copilot-instructions.md): solo contexto propio de la integración; no duplica las reglas comunes.
 
 ## Colaboración en GitHub
 
