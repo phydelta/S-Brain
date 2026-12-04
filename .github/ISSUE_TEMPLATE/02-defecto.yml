@@ -1,0 +1,56 @@
+name: Defecto
+description: Registrar un comportamiento incorrecto y cómo comprobar su corrección
+title: "[Defecto] "
+labels:
+  - "type:bug"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Elimina tokens, credenciales, rutas privadas y datos sensibles de cualquier registro o captura.
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: Qué comportamiento correcto debe recuperarse.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduccion
+    attributes:
+      label: Alcance y reproducción
+      description: Comportamiento afectado, pasos, frecuencia y entorno pertinente.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Comportamiento esperado frente al observado
+      description: Distingue el resultado esperado del actual con la evidencia disponible.
+    validations:
+      required: true
+  - type: textarea
+    id: aceptacion
+    attributes:
+      label: Criterios de aceptación
+      description: Condiciones para considerar corregido el defecto.
+      placeholder: |
+        - [ ] La reproducción deja de fallar.
+        - [ ] No hay regresión en …
+    validations:
+      required: true
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependencias / Blocked by
+      description: Indica issues previas con `#número`. Escribe "Ninguna" si no aplica.
+      placeholder: "Blocked by #123"
+    validations:
+      required: true
+  - type: textarea
+    id: validacion
+    attributes:
+      label: Validación
+      description: Prueba de regresión, comandos y evidencia esperada.
+    validations:
+      required: true

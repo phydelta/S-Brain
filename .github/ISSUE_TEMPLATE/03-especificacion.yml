@@ -1,0 +1,47 @@
+name: Especificación
+description: Proponer un cambio de requisitos, ADR, trazabilidad o documentación
+title: "[Especificación] "
+labels:
+  - "type:spec"
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: Qué decisión o sección se quiere completar o corregir.
+    validations:
+      required: true
+  - type: textarea
+    id: alcance
+    attributes:
+      label: Alcance
+      description: Documentos, requisitos, anexos y ADR afectados.
+      placeholder: Secciones, requisitos o ADR que cambian y lo que queda fuera.
+    validations:
+      required: true
+  - type: textarea
+    id: aceptacion
+    attributes:
+      label: Criterios de aceptación
+      description: Incluye coherencia, trazabilidad y requisitos normativos necesarios.
+      placeholder: |
+        - [ ] Se actualiza la sección.
+        - [ ] Se crean o sustituyen ADR cuando corresponde.
+        - [ ] Historial, Anexo A y Anexo B quedan coherentes.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependencias / Blocked by
+      description: Indica issues o decisiones previas con `#número`. Escribe "Ninguna" si no aplica.
+      placeholder: "Blocked by #123"
+    validations:
+      required: true
+  - type: textarea
+    id: validacion
+    attributes:
+      label: Validación
+      description: Búsquedas, enlaces, matriz, decisiones o revisión que deben comprobarse.
+    validations:
+      required: true

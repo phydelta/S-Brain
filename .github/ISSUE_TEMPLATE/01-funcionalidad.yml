@@ -1,0 +1,50 @@
+name: Funcionalidad
+description: Proponer o especificar una mejora acotada
+title: "[Funcionalidad] "
+labels:
+  - "type:feature"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una issue debe poder asignarse a una sola persona o agente y terminarse con un cambio verificable. No incluyas secretos ni contenido privado.
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: Qué necesidad debe resolver esta issue.
+      placeholder: Como propietario, quiero…
+    validations:
+      required: true
+  - type: textarea
+    id: alcance
+    attributes:
+      label: Alcance
+      description: Qué entra y qué queda fuera.
+    validations:
+      required: true
+  - type: textarea
+    id: aceptacion
+    attributes:
+      label: Criterios de aceptación
+      description: Resultados observables que permiten cerrar la issue.
+      placeholder: |
+        - [ ] …
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependencias / Blocked by
+      description: Indica issues previas con `#número`. Escribe "Ninguna" si no aplica.
+      placeholder: "Blocked by #123"
+    validations:
+      required: true
+  - type: textarea
+    id: validacion
+    attributes:
+      label: Validación
+      description: Comandos, pruebas, búsquedas o revisión requerida.
+    validations:
+      required: true
