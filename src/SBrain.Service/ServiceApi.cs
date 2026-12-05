@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.OpenApi;
@@ -24,10 +25,9 @@ internal static partial class ServiceApi
             options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter<PageType>(
                 JsonNamingPolicy.SnakeCaseLower, allowIntegerValues: false));
         });
-        services.AddAuthentication(AgentAuthentication.SchemeName)
+        services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, AgentAuthentication>(AgentAuthentication.SchemeName, null);
         services.AddAuthorization();
-        services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddSingleton<ApiCursor>();
         services.AddSingleton<ApiResponses>();
         services.AddSingleton<ServiceTransfers>();
@@ -79,11 +79,13 @@ internal static partial class ServiceApi
             };
             await result.ExecuteAsync(context);
         }));
-        var routes = app.MapGroup(prefix).RequireAuthorization();
+        var routes = app.MapGroup(prefix).RequireAuthorization(
+            new AuthorizationPolicyBuilder(AgentAuthentication.SchemeName).RequireAuthenticatedUser().Build());
         routes.MapGet("/status", (VaultInstallation installation) =>
                 new PublicStatus(ServiceVersion.System, apiVersion, contractVersion, installation.Ready))
             .AllowAnonymous().WithName("status").WithSummary("Versiones y disponibilidad del servicio");
-        app.MapOpenApi(prefix + "/openapi.json").RequireAuthorization();
+        app.MapOpenApi(prefix + "/openapi.json").RequireAuthorization(
+            new AuthorizationPolicyBuilder(AgentAuthentication.SchemeName).RequireAuthenticatedUser().Build());
 
         Describe<InstructionsResponse>(routes.MapPost("/ops/get_instructions",
                 (VaultRequest request, VaultInstallation installation) =>

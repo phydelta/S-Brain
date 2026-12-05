@@ -88,7 +88,7 @@ public static class VaultOperationChanges
     /// <summary>Prepara <c>write_page</c> (§8.2.5): modifica la página con ese slug si existe en
     /// <paramref name="current"/> o la crea en <paramref name="folder"/>. No escribe entrada de log (IDX-017).</summary>
     public static VaultChangeSet WritePage(string repositoryPath, string vault, string current, string @base,
-        string content, string? slug, string? folder, string token, out string? path)
+        string content, string? slug, string? folder, string token, out string? path, bool owner = false)
     {
         var errors = new List<string>();
         path = null;
@@ -135,7 +135,9 @@ public static class VaultOperationChanges
 
         var target = path ?? $"wiki/{Placeholder}.md";
         var commit = new VaultSyncCommit(VaultSyncOperation.WritePage, vault,
-            Page: path is null ? Placeholder : path[(path.LastIndexOf('/') + 1)..^3], Actor: VaultSyncActor.Agent, Token: token);
+            Page: path is null ? Placeholder : path[(path.LastIndexOf('/') + 1)..^3],
+            Actor: owner ? VaultSyncActor.Owner : VaultSyncActor.Agent,
+            Token: owner ? null : token);
         return new(new(@base, commit, [new($"{vault}/{target}", Encoding.UTF8.GetBytes(content))], []), errors.AsReadOnly());
     }
 

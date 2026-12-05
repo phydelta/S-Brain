@@ -11,6 +11,10 @@ internal sealed class ServiceContent(VaultInstallation installation, Installatio
     private readonly ConcurrentDictionary<string, SourceTextInfo> _texts = new(StringComparer.Ordinal);
     private ContentSnapshot? _last;
 
+    internal IReadOnlyList<VaultRevision> Vaults => Read().Vaults;
+    internal IReadOnlyDictionary<string, SourceCatalog> Catalogs => Read().Catalogs;
+    internal VaultPageCatalog Catalog(VaultRevision target) => Read().Catalog(target);
+
     internal ContentSnapshot Read()
     {
         var vaults = installation.ReadVaults();

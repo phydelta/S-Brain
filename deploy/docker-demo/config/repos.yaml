@@ -1,0 +1,6 @@
+version: 1
+repos:
+  - id: demo
+    provider: github
+    remote: https://example.invalid/demo-vault.git
+    branch: main

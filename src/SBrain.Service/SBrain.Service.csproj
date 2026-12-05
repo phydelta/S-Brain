@@ -19,4 +19,16 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
   </ItemGroup>
 
+  <Target Name="PrepareMermaidWebAssets" BeforeTargets="Build"
+          Condition="Exists('..\SBrain.Vault\Diagrams\Engine\package.json') And !Exists('..\SBrain.Vault\Diagrams\Engine\node_modules')">
+    <Exec Command="npm ci --ignore-scripts" WorkingDirectory="..\SBrain.Vault\Diagrams\Engine" />
+    <MakeDir Directories="wwwroot\mermaid\mermaid" />
+    <ItemGroup>
+      <MermaidDist Include="..\SBrain.Vault\Diagrams\Engine\node_modules\mermaid\dist\**\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(MermaidDist)"
+          DestinationFiles="@(MermaidDist->'wwwroot\mermaid\mermaid\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

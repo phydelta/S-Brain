@@ -1,0 +1,14 @@
+services:
+  s-brain:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8443:8443"
+    volumes:
+      - sbrain-data:/data
+      - ./deploy/docker-demo/config:/config:ro
+    restart: unless-stopped
+
+volumes:
+  sbrain-data:
