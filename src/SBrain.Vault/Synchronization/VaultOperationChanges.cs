@@ -85,6 +85,60 @@ public static class VaultOperationChanges
             errors.AsReadOnly(), answer.Slug);
     }
 
+    /// <summary>Prepara <c>write_page</c> (§8.2.5): modifica la página con ese slug si existe en
+    /// <paramref name="current"/> o la crea en <paramref name="folder"/>. No escribe entrada de log (IDX-017).</summary>
+    public static VaultChangeSet WritePage(string repositoryPath, string vault, string current, string @base,
+        string content, string? slug, string? folder, string token, out string? path)
+    {
+        var errors = new List<string>();
+        path = null;
+        var title = PageDocument.Parse("wiki/pagina.md", content, vault).Frontmatter.Title;
+        if (slug is not null && !PageNames.IsValid(slug))
+        {
+            errors.Add($"slug: '{Single(slug)}' no es un slug válido.");
+            slug = null;
+        }
+        var existing = slug is null ? [] : new SourceGit(repositoryPath)
+            .Text("ls-tree", "-r", "-z", "--name-only", current, "--", $"{vault}/wiki")
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(file => file.EndsWith($"/{slug}.md", StringComparison.Ordinal))
+            .Select(file => file[(vault.Length + 1)..]).ToArray();
+        if (existing.Length > 1)
+        {
+            errors.Add($"slug: el slug '{slug}' es ambiguo en el vault.");
+        }
+        else if (existing.Length == 1)
+        {
+            if (folder is not null)
+            {
+                errors.Add("folder: solo se admite al crear una página; mover una página es rename_page.");
+            }
+            path = existing[0];
+        }
+        else
+        {
+            folder ??= "wiki";
+            slug ??= title is null ? null : PageNames.DeriveSlug(title);
+            if (!VaultPages.IsWikiFolder(folder))
+            {
+                errors.Add($"folder: '{Single(folder)}' no es una carpeta válida de wiki/.");
+            }
+            else if (slug is null || !PageNames.IsValid(slug))
+            {
+                errors.Add("slug: no se puede derivar un slug válido del título de la página.");
+            }
+            else
+            {
+                path = $"{folder}/{slug}.md";
+            }
+        }
+
+        var target = path ?? $"wiki/{Placeholder}.md";
+        var commit = new VaultSyncCommit(VaultSyncOperation.WritePage, vault,
+            Page: path is null ? Placeholder : path[(path.LastIndexOf('/') + 1)..^3], Actor: VaultSyncActor.Agent, Token: token);
+        return new(new(@base, commit, [new($"{vault}/{target}", Encoding.UTF8.GetBytes(content))], []), errors.AsReadOnly());
+    }
+
     private static List<VaultSyncEdit> Collect(string repositoryPath, string vault, string current,
         IReadOnlyList<VaultChange> changes, bool allowAssets, List<string> errors, out List<string> created,
         out List<string> modified, out List<string> assets, out List<(string Slug, PageDocument Document)> documents)

@@ -8,9 +8,25 @@ El lint determinista fija los checkouts durante la evaluación para mantener coh
 
 El host se enlaza por HTTPS a loopback en el puerto 8443. `GET /api/v1/status` informa solo de disponibilidad y versiones. Las demás rutas y OpenAPI requieren un token Bearer de agente; las claves no forman parte de la configuración. La emisión y revocación desde la web, las credenciales GitHub y el despliegue LAN quedan en [#21](https://github.com/phydelta/S-Brain/issues/21). El estado por repositorio, la sincronización manual, la resolución de conflictos y la reconstrucción de índice son operaciones internas para el propietario, no rutas de agente.
 
-| Implementado y publicado | Pendiente, sin ruta anunciada |
+Rutas de agente publicadas (todas bajo `/api/v1/`, con token Bearer salvo `status`):
+
+| Grupo | Rutas |
 |---|---|
-| Estado y documento OpenAPI 3.1 | Adaptador MCP, catálogo restante de contexto/lectura (`list_vaults`, `read_page`, `get_links`, `get_log`) y prompts: [#17](https://github.com/phydelta/S-Brain/issues/17) |
-| `get_instructions`, `list_index`, `search` | `list_sources`, `read_source_text`, `get_source_file`, `register_source`, `submit_ingest`, `archive_answer`, subida y descarga: [#18](https://github.com/phydelta/S-Brain/issues/18) |
-| `run_lint`, `get_lint_findings` (determinista) | `write_page` de agente (contrato de entrada, autoría e idempotencia HTTP): [#17](https://github.com/phydelta/S-Brain/issues/17). La web del propietario ([#20](https://github.com/phydelta/S-Brain/issues/20)) usa el escritor y el validador en proceso. |
-|  | Propuestas y política v1: [#22](https://github.com/phydelta/S-Brain/issues/22) |
+| Contexto y lectura | `ops/list_vaults`, `ops/get_instructions`, `ops/search`, `ops/read_page`, `ops/list_index`, `ops/get_links`, `ops/get_log` |
+| Fuentes | `ops/list_sources`, `ops/read_source_text`, `ops/get_source_file` y `files/{id}` (descarga de un solo uso), `uploads` (subida previa a `register_source` o `add_asset`) |
+| Escritura | `ops/register_source`, `ops/write_page`, `ops/submit_ingest`, `ops/archive_answer` |
+| Lint | `ops/run_lint`, `ops/get_lint_findings` |
+| Prompts MCP | `prompts/ingest`, `prompts/query` |
+
+Las lecturas se anclan al commit servido: la respuesta incluye `version` y los cursores (HMAC efímero) quedan ligados al vault, los filtros y ese commit; un cursor ajeno, manipulado o de antes de un reinicio devuelve `invalid-arguments`. Si el índice no está disponible, `search` devuelve `index-unavailable` sin resultados parciales. Las propuestas y la política v1 siguen pendientes en [#22](https://github.com/phydelta/S-Brain/issues/22); la web del propietario ([#20](https://github.com/phydelta/S-Brain/issues/20)) usa el escritor y el validador en proceso.
+
+## Escrituras e idempotencia
+
+Toda escritura devuelve en cuanto el commit está confirmado en el clon local, sin esperar al remoto: `outcome` (`committed` o `conflict`), `commit`, `version` y `published`, que se recalcula en cada respuesta según el estado de publicación.
+
+`request_id` es opcional (1..64 caracteres imprimibles). La clave es el SHA-256 de herramienta, token y `request_id`; el recibo se guarda en `state.db` en el mismo turno del escritor que confirma el commit y se conserva 24 horas, también tras reiniciar:
+
+- Un reintento con la misma clave devuelve el resultado registrado (mismo commit o mismo conflicto) sin volver a validar, confirmar, abrir conflicto ni añadir al log.
+- Las llamadas concurrentes con la misma clave esperan al primer resultado; nunca generan dos commits.
+- Commit y recibo no forman una transacción atómica entre Git y SQLite. Antes de mover la rama, el escritor registra en ``state.db`` la transición planificada junto con su recibo. Si el proceso se interrumpe entre mover la rama y cerrar la transición, al reabrir el repositorio se completa la transición con su recibo, y el reintento devuelve ese commit sin crear un segundo commit.
+- `validation-failed` no se guarda y no escribe nada: el reintento con el mismo `request_id` se evalúa de nuevo, de modo que el agente puede corregir el contenido y reutilizarlo.

@@ -318,7 +318,7 @@ public sealed partial class VaultInstallationTests
         {
             connection.Open();
             using var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO api_agents(name, hash, issued_at) VALUES ('prueba', $hash, 0)";
+            command.CommandText = "INSERT OR REPLACE INTO api_agents(name, hash, issued_at) VALUES ('prueba', $hash, 0)";
             command.Parameters.AddWithValue("$hash", SHA256.HashData(Encoding.UTF8.GetBytes(TokenApi)));
             Assert.AreEqual(1, command.ExecuteNonQuery());
         }

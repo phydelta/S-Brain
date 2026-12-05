@@ -13,7 +13,8 @@ public sealed partial class VaultPages
         foreach (var vault in _vaults.Values.OrderBy(item => item.Name, StringComparer.Ordinal))
         {
             var reader = vault == _vault ? this :
-                new VaultPages(vault, _sourceExists, _vaults.Values.Where(item => item.Name != vault.Name), _mermaidValidator);
+                new VaultPages(vault, _sourceExists, _vaults.Values.Where(item => item.Name != vault.Name), _mermaidValidator,
+                    _revisions);
             var catalog = reader.Inspect(scans, (page, document, pageReferences, validFrontmatter) =>
             {
                 pages.Add(page);

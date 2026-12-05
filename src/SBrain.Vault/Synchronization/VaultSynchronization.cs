@@ -26,6 +26,8 @@ public sealed partial class VaultSynchronization
     private readonly string _bundles;
     private readonly Action<VaultSyncRevisionChange>? _prepareRevision;
     private readonly RepositoryGate _gate;
+    // Solo se usa dentro del turno exclusivo de escritura.
+    private VaultSyncRequest? _pending;
 
     public VaultSynchronization(string repositoryPath, string stateDatabase, VaultSyncOptions options,
         Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null,
@@ -451,7 +453,7 @@ public sealed partial class VaultSynchronization
 
     private void Activate(string previous, string current, SyncState state,
         IReadOnlyDictionary<string, string>? remaps = null, IReadOnlyList<VaultSyncConflict>? conflicts = null,
-        bool worktreePrepared = false)
+        bool worktreePrepared = false, VaultSyncReceipt? receipt = null)
     {
         if (!worktreePrepared)
         {
@@ -459,7 +461,8 @@ public sealed partial class VaultSynchronization
         }
 
         Prepare(previous, current);
-        var transition = new SyncTransition(previous, current, state, remaps ?? new Dictionary<string, string>(), conflicts ?? []);
+        var transition = new SyncTransition(previous, current, state, remaps ?? new Dictionary<string, string>(),
+            conflicts ?? [], receipt);
         _store.Plan(transition);
         if (worktreePrepared && previous != current)
         {

@@ -8,7 +8,13 @@ internal sealed record SyncState(string Upstream, string? Published = null, stri
     string? Error = null, int Failures = 0, string? LastBundle = null);
 
 internal sealed record SyncTransition(string Old, string New, SyncState State,
-    IReadOnlyDictionary<string, string> Remaps, IReadOnlyList<VaultSyncConflict> Conflicts);
+    IReadOnlyDictionary<string, string> Remaps, IReadOnlyList<VaultSyncConflict> Conflicts,
+    VaultSyncReceipt? Receipt = null);
+
+/// <summary>Resultado durable de una escritura con <c>request_id</c> (MCP-018). Se guarda en la misma transacción
+/// SQLite que cierra el movimiento de la rama o que registra el conflicto.</summary>
+internal sealed record VaultSyncReceipt(string Key, VaultSyncWriteOutcome Outcome, string Revision, string? Conflict,
+    string? Payload, DateTimeOffset Created);
 
 internal sealed class VaultSyncStore
 {
@@ -33,6 +39,10 @@ internal sealed class VaultSyncStore
                 repository TEXT NOT NULL, id TEXT NOT NULL, created TEXT NOT NULL,
                 batch TEXT, sequence INTEGER NOT NULL, opened INTEGER NOT NULL, value TEXT NOT NULL,
                 PRIMARY KEY (repository, id)
+            );
+            CREATE TABLE IF NOT EXISTS vault_sync_receipt (
+                repository TEXT NOT NULL, key TEXT NOT NULL, created TEXT NOT NULL, value TEXT NOT NULL,
+                PRIMARY KEY (repository, key)
             );
             """);
         var target = Scalar(connection, "SELECT remote || '/' || branch FROM vault_sync_state WHERE repository=$repo");
@@ -109,7 +119,38 @@ internal sealed class VaultSyncStore
             PutConflict(connection, transaction, conflict);
         }
 
+        if (change.Receipt is { } receipt)
+        {
+            PutReceipt(connection, transaction, receipt);
+        }
+
         transaction.Commit();
+    }
+
+    internal VaultSyncReceipt? Receipt(string key, DateTimeOffset notBefore)
+    {
+        using var connection = Open();
+        var receipt = Deserialize<VaultSyncReceipt>(Scalar(connection,
+            "SELECT value FROM vault_sync_receipt WHERE repository=$repo AND key=$key", ("$key", key)));
+        return receipt is not null && receipt.Created >= notBefore ? receipt : null;
+    }
+
+    private void PutReceipt(SqliteConnection connection, SqliteTransaction transaction, VaultSyncReceipt receipt)
+    {
+        using (var purge = Command(connection, "DELETE FROM vault_sync_receipt WHERE repository=$repo AND created<$cutoff",
+            ("$cutoff", receipt.Created.AddHours(-24).UtcDateTime.ToString("O"))))
+        {
+            purge.Transaction = transaction;
+            purge.ExecuteNonQuery();
+        }
+
+        using var command = Command(connection, """
+            INSERT INTO vault_sync_receipt (repository,key,created,value) VALUES ($repo,$key,$created,$value)
+            ON CONFLICT(repository,key) DO UPDATE SET created=excluded.created,value=excluded.value
+            """, ("$key", receipt.Key), ("$created", receipt.Created.UtcDateTime.ToString("O")),
+            ("$value", JsonSerializer.Serialize(receipt)));
+        command.Transaction = transaction;
+        command.ExecuteNonQuery();
     }
 
     internal string ResolveRemap(string revision)
@@ -154,10 +195,17 @@ internal sealed class VaultSyncStore
         return ids;
     }
 
-    internal void Save(VaultSyncConflict conflict)
+    internal void Save(VaultSyncConflict conflict, VaultSyncReceipt? receipt = null)
     {
         using var connection = Open();
-        PutConflict(connection, null, conflict);
+        using var transaction = connection.BeginTransaction();
+        PutConflict(connection, transaction, conflict);
+        if (receipt is not null)
+        {
+            PutReceipt(connection, transaction, receipt);
+        }
+
+        transaction.Commit();
     }
 
     private void PutConflict(SqliteConnection connection, SqliteTransaction? transaction, VaultSyncConflict conflict)

@@ -59,12 +59,22 @@ internal sealed class VaultInstallation : BackgroundService
     /// <summary>Acumula los errores previos del conjunto con los del candidato: cualquier error deja la escritura
     /// como no válida, sin commit ni conflicto (ING-028).</summary>
     internal Task<VaultSyncWriteResult> WriteAsync(string repositoryId, VaultChangeSet set,
+        CancellationToken cancellationToken) => WriteAsync(repositoryId, set, null, cancellationToken);
+
+    /// <param name="request">Clave de <c>request_id</c> (MCP-018): la idempotencia vive en el estado SQLite del
+    /// repositorio, junto al commit que confirma, y no en el adaptador MCP.</param>
+    internal Task<VaultSyncWriteResult> WriteAsync(string repositoryId, VaultChangeSet set, VaultSyncRequest? request,
         CancellationToken cancellationToken)
     {
         var validate = Validator(repositoryId);
         return GetWriter(repositoryId).WriteAsync(set.Write, set.Errors.Count == 0 ? validate
-            : (operation, candidate, paths) => [.. set.Errors, .. validate(operation, candidate, paths)], cancellationToken);
+            : (operation, candidate, paths) => [.. set.Errors, .. validate(operation, candidate, paths)], request,
+            cancellationToken);
     }
+
+    internal Task<SourceRegistrationResult> RegisterSourceAsync(string repositoryId, DiscoveredVault vault,
+        SourceRegistration registration, VaultSyncRequest? request, long maxBytes, CancellationToken cancellationToken) =>
+        GetWriter(repositoryId).RegisterSourceAsync(vault, registration, request, maxBytes, cancellationToken);
 
     internal Task<VaultSyncWriteResult> ResolveAsync(string repositoryId, string conflictId, string openedAt,
         IReadOnlyList<VaultSyncChoice> choices, bool confirmDiscard, CancellationToken cancellationToken) =>

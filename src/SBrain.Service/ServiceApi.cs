@@ -10,7 +10,7 @@ using SBrain.Vault;
 
 namespace SBrain.Service;
 
-internal static class ServiceApi
+internal static partial class ServiceApi
 {
     internal static void Add(IServiceCollection services, string apiVersion)
     {
@@ -30,6 +30,8 @@ internal static class ServiceApi
         services.AddDataProtection().UseEphemeralDataProtectionProvider();
         services.AddSingleton<ApiCursor>();
         services.AddSingleton<ApiResponses>();
+        services.AddSingleton<ServiceTransfers>();
+        services.AddSingleton<ServiceContent>();
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddOpenApi(options =>
         {
@@ -225,27 +227,41 @@ internal static class ServiceApi
 
         Describe<OperationResponse>(routes.MapPost("/ops/submit_ingest", (IngestRequest request,
                 HttpContext context, VaultInstallation installation, TimeProvider clock, CancellationToken cancellationToken) =>
-            SubmitAsync(request.Vault, request.Base, request.Changes, context, installation, cancellationToken,
-                (root, current, changes, token) => VaultOperationChanges.Ingest(root, request.Vault, current, request.Base,
-                    request.Source, request.Summary, changes, token, Today(clock)))),
+            SubmitAsync("submit_ingest", request.Vault, request.Base, request.Changes, request.RequestId, context,
+                installation, cancellationToken,
+                (root, current, changes, token) => Answer(VaultOperationChanges.Ingest(root, request.Vault, current,
+                    request.Base, request.Source, request.Summary, changes, token, Today(clock))), WithAnswer)),
             "submit_ingest", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
             StatusCodes.Status503ServiceUnavailable);
 
         Describe<OperationResponse>(routes.MapPost("/ops/archive_answer", (ArchiveRequest request,
                 HttpContext context, VaultInstallation installation, TimeProvider clock, CancellationToken cancellationToken) =>
-            SubmitAsync(request.Vault, request.Base, request.Changes, context, installation, cancellationToken,
-                (root, current, changes, token) => VaultOperationChanges.Query(root, request.Vault, current, request.Base,
-                    request.Question, changes, token, Today(clock)))),
+            SubmitAsync("archive_answer", request.Vault, request.Base, request.Changes, request.RequestId, context,
+                installation, cancellationToken,
+                (root, current, changes, token) => Answer(VaultOperationChanges.Query(root, request.Vault, current,
+                    request.Base, request.Question, changes, token, Today(clock))), WithAnswer)),
             "archive_answer", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
             StatusCodes.Status503ServiceUnavailable);
+
+        MapContent(routes, contractVersion);
     }
+
+    private static (VaultChangeSet, string?) Answer(VaultChangeSet set) => (set, set.Answer);
+
+    private static OperationResponse WithAnswer(string? answer, OperationResponse response) =>
+        response.Outcome == "committed" ? response with { Answer = answer } : response;
 
     private static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
-    /// <summary>Envía un conjunto atómico por el escritor único del repositorio del vault (MCP-020, MCP-021).</summary>
-    private static async Task<IResult> SubmitAsync(string vault, string @base, IReadOnlyList<ChangeRequest> requested,
-        HttpContext context, VaultInstallation installation, CancellationToken cancellationToken,
-        Func<string, string, IReadOnlyList<VaultChange>, string, VaultChangeSet> prepare)
+    /// <summary>Envía un conjunto atómico por el escritor único del repositorio del vault (MCP-020, MCP-021). Con
+    /// <c>request_id</c>, el servicio guarda el resultado en SQLite junto a la activación del commit y lo repite sin
+    /// volver a escribir (MCP-018); <paramref name="prepare"/> devuelve el dato propio de la herramienta que se
+    /// conserva para el reintento.</summary>
+    private static async Task<IResult> SubmitAsync(string tool, string vault, string @base,
+        IReadOnlyList<ChangeRequest>? requested, string? requestId, HttpContext context, VaultInstallation installation,
+        CancellationToken cancellationToken,
+        Func<string, string, IReadOnlyList<VaultChange>, string, (VaultChangeSet Set, string? Payload)> prepare,
+        Func<string?, OperationResponse, OperationResponse>? complete = null)
     {
         var candidates = installation.Repositories.SelectMany(repository => repository.ReadRevision()?.Vaults
                 .Where(item => item.Vault.Name == vault).Select(_ => repository) ?? [])
@@ -254,17 +270,24 @@ internal static class ServiceApi
         {
             return MissingVault(candidates.Length);
         }
-        var changes = new List<VaultChange>(requested.Count);
-        foreach (var change in requested)
+        if (!ValidRequestId(requestId))
         {
-            if (Decode(change) is not { } decoded)
+            return ApiErrors.Result("invalid-arguments", "request_id debe tener de 1 a 64 caracteres.");
+        }
+        var token = Token(context);
+        var transfers = context.RequestServices.GetRequiredService<ServiceTransfers>();
+        var changes = new List<VaultChange>(requested?.Count ?? 0);
+        foreach (var change in requested ?? [])
+        {
+            if (Decode(change, token, transfers) is not { } decoded)
             {
                 return ApiErrors.Result("invalid-arguments",
                     $"El cambio de '{change.Path}' no tiene una acción conocida o exactamente un contenido válido.");
             }
             changes.Add(decoded);
         }
-        if (changes.Count == 0 || @base is not { Length: 40 or 64 } || !@base.All(char.IsAsciiHexDigitLower))
+        if (requested is not null && changes.Count == 0 || @base is not { Length: 40 or 64 } ||
+            !@base.All(char.IsAsciiHexDigitLower))
         {
             return ApiErrors.Result("invalid-arguments", "La operación necesita una versión base y al menos un cambio.");
         }
@@ -273,18 +296,22 @@ internal static class ServiceApi
         {
             return ApiErrors.Result("vault-unavailable", "El repositorio del vault todavía no está disponible.");
         }
-        var token = context.User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "agente";
-        var set = prepare(repository.Root, writer.Revision, changes, token);
-        var result = await installation.WriteAsync(repository.Id, set, cancellationToken);
+        var (set, payload) = prepare(repository.Root, writer.Revision, changes, token);
+        var request = requestId is null ? null : new VaultSyncRequest(RequestKey(tool, token, requestId), payload);
+        var result = await installation.WriteAsync(repository.Id, set, request, cancellationToken);
+        if (result.Replayed)
+        {
+            payload = result.Payload;
+        }
+        complete ??= (_, response) => response;
         switch (result.Outcome)
         {
             case VaultSyncWriteOutcome.Confirmed:
-                var status = await writer.GetStatusAsync(cancellationToken);
-                return Results.Ok(new OperationResponse("committed", result.Revision, result.Revision,
-                    !status.Unpublished.Contains(result.Revision, StringComparer.Ordinal), null, null, set.Answer));
+                return Results.Ok(complete(payload, new OperationResponse("committed", result.Revision, result.Revision,
+                    await PublishedAsync(writer, result.Revision, cancellationToken), null, null, null)));
             case VaultSyncWriteOutcome.Conflict:
-                return Results.Ok(new OperationResponse("conflict", result.Revision, result.Revision, false,
-                    result.ConflictId, result.Files?.Select(file => file.Path).ToArray(), null));
+                return Results.Ok(complete(payload, new OperationResponse("conflict", result.Revision, result.Revision,
+                    false, result.ConflictId, result.Files?.Select(file => file.Path).ToArray(), null)));
             case VaultSyncWriteOutcome.Invalid:
                 return ApiErrors.Result("validation-failed", "El conjunto no supera la validación; no se ha escrito nada.",
                     result.Errors);
@@ -293,7 +320,25 @@ internal static class ServiceApi
         }
     }
 
-    private static VaultChange? Decode(ChangeRequest change)
+    /// <summary>Se recalcula en cada respuesta, también al repetir un <c>request_id</c>: la publicación no espera al
+    /// remoto (MCP-021).</summary>
+    private static async Task<bool> PublishedAsync(VaultSynchronization writer, string revision,
+        CancellationToken cancellationToken)
+    {
+        var status = await writer.GetStatusAsync(cancellationToken);
+        return !status.Unpublished.Contains(revision, StringComparer.Ordinal);
+    }
+
+    private static bool ValidRequestId(string? requestId) => requestId is null or { Length: >= 1 and <= 64 };
+
+    /// <summary>Clave de idempotencia por herramienta, token y <c>request_id</c> (MCP-018).</summary>
+    internal static string RequestKey(string tool, string token, string requestId) =>
+        Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{tool}\n{token}\n{requestId}")));
+
+    private static string Token(HttpContext context) =>
+        context.User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "agente";
+
+    private static VaultChange? Decode(ChangeRequest change, string token, ServiceTransfers transfers)
     {
         var action = change.Action switch
         {
@@ -301,13 +346,27 @@ internal static class ServiceApi
             "add_asset" => VaultChangeAction.AddAsset,
             _ => (VaultChangeAction?)null
         };
-        if (action is null || (change.Content is null) == (change.ContentBase64 is null))
+        var contents = (change.Content is null ? 0 : 1) + (change.ContentBase64 is null ? 0 : 1) +
+            (change.UploadId is null ? 0 : 1);
+        if (action is null || contents != 1 || change.UploadId is not null && action != VaultChangeAction.AddAsset)
         {
             return null;
         }
         if (change.Content is { } text)
         {
             return new(action.Value, change.Path, System.Text.Encoding.UTF8.GetBytes(text));
+        }
+        if (change.UploadId is { } id)
+        {
+            using var upload = transfers.Take(id, token);
+            if (upload is null)
+            {
+                return null;
+            }
+            using var stream = upload.Open();
+            var bytes = new byte[upload.Size];
+            stream.ReadExactly(bytes);
+            return new(action.Value, change.Path, bytes);
         }
         var buffer = new byte[(change.ContentBase64!.Length + 3) / 4 * 3];
         return Convert.TryFromBase64String(change.ContentBase64, buffer, out var written)
@@ -357,12 +416,21 @@ internal static class ServiceApi
         IReadOnlyCollection<string>? Pages = null, IReadOnlyCollection<string>? States = null,
         bool IncludeAccepted = false, bool IncludeOutdated = true, int Limit = 50, string? Cursor = null);
     private sealed record LintFindingsResponse(IReadOnlyList<LintFinding> Findings, string? NextCursor);
-    private sealed record ChangeRequest(string Action, string Path, string? Content = null, string? ContentBase64 = null);
+    private sealed record ChangeRequest(string Action, string Path, string? Content = null, string? ContentBase64 = null,
+        string? UploadId = null);
     private sealed record IngestRequest(string Vault, string Base, string Source, IReadOnlyList<ChangeRequest> Changes,
-        string? Summary = null);
-    private sealed record ArchiveRequest(string Vault, string Base, string Question, IReadOnlyList<ChangeRequest> Changes);
+        string? Summary = null, string? RequestId = null);
+    private sealed record ArchiveRequest(string Vault, string Base, string Question, IReadOnlyList<ChangeRequest> Changes,
+        string? RequestId = null);
     private sealed record OperationResponse(string Outcome, string Commit, string Version, bool Published,
-        string? Conflict, IReadOnlyList<string>? ConflictFiles, string? Answer);
+        string? Conflict, IReadOnlyList<string>? ConflictFiles, string? Answer)
+    {
+        public string? Slug { get; init; }
+        public string? Path { get; init; }
+        public string? CiteKey { get; init; }
+        public long? Size { get; init; }
+        public string? Sha256 { get; init; }
+    }
 }
 
 internal sealed class ApiResponses(InstallationOptions limits, IOptions<JsonOptions> json)

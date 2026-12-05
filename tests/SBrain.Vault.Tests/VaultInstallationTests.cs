@@ -355,7 +355,7 @@ public sealed partial class VaultInstallationTests
         internal string ShaB { get; private set; } = "";
         private string Datos => Path.Combine(_raiz, "data");
         private string Semilla(string id) => Path.Combine(_raiz, $"semilla-{id}");
-        private string Remoto(string id) => Path.Combine(_raiz, $"{id}.git");
+        internal string Remoto(string id) => Path.Combine(_raiz, $"{id}.git");
         internal string Clon(string id) => Path.Combine(Datos, "repos", id);
 
         internal async Task SembrarAsync(bool publicarA = true, bool comun = false, bool mermaid = false, bool fuentes = false)
@@ -440,6 +440,9 @@ public sealed partial class VaultInstallationTests
 
         internal async Task<string> GitClonAsync(string id, params string[] argumentos) =>
             (await GitAsync(Clon(id), argumentos)).TrimEnd();
+
+        internal async Task<string> GitRemotoAsync(string id, params string[] argumentos) =>
+            (await GitAsync(Remoto(id), argumentos)).TrimEnd();
 
         internal Task<string> BlobAsync(string id, string sha, string ruta) =>
             GitAsync(Clon(id), "show", $"{sha}:{ruta}");
