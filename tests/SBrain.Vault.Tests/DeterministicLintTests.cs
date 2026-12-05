@@ -171,6 +171,7 @@ public sealed class DeterministicLintTests
         fixture.Write("cuaderno/raw/sintetico.pdf", "No es un PDF válido");
         fixture.Commit();
         fixture.Git("config", "filter.lfs.process", "git-lfs filter-process --skip");
+        fixture.Write("cuaderno/raw/sintetico.pdf", fixture.Git("show", "HEAD:cuaderno/raw/sintetico.pdf"));
         Assert.ThrowsExactly<InvalidOperationException>(() => new SourceRepository(fixture.Repo));
 
         var lint = new DeterministicLint([new("contenido", fixture.Repo)], fixture.State);
