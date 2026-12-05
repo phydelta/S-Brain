@@ -4,3 +4,6 @@ obj/
 
 # Visual Studio
 .vs/
+
+# Claude Code (configuración local de cada colaborador)
+.claude/settings.local.json
