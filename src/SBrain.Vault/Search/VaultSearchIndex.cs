@@ -49,7 +49,7 @@ public sealed class VaultSearchIndex
             try
             {
                 var path = DatabasePath();
-                _revision.ProtectDerivedFiles("search.db");
+                _revision.ProtectDerivedFiles("search.db", commit);
                 var language = _revision.Language(commit);
                 previous = _repair ? null : ReadExisting(path);
                 if (!rebuild && previous?.Commit == commit)
@@ -79,7 +79,7 @@ public sealed class VaultSearchIndex
 
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 var tempName = $"search-{Guid.NewGuid():N}.tmp.db";
-                _revision.ProtectDerivedFiles(tempName);
+                _revision.ProtectDerivedFiles(tempName, commit);
                 var temporary = Path.Combine(Path.GetDirectoryName(path)!, tempName);
                 try
                 {

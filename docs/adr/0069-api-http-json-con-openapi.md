@@ -1,5 +1,7 @@
 ﻿# ADR-0069 — API HTTP/JSON con OpenAPI, con una operación por herramienta MCP
 
+> [ADR-0118](0118-versionado-independiente-de-la-api-http.md) sustituye el acoplamiento de versiones y precisa el momento de publicación de las rutas. El resto de la decisión sigue vigente.
+
 > **Nota de trazabilidad de la migración (2026-12-04):** las referencias a Gitea en este ADR describen el contexto histórico de su aceptación. ADR-0116 fija GitHub como proveedor vigente para v1; el resto de esta decisión se mantiene salvo sustitución expresa.
 
 | Campo | Valor |

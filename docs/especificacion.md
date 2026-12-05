@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 1.0.1 |
+| Versión | 2.0.0 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -48,6 +48,7 @@
 | 0.25.2 | 2026-12-04 | Cierre documental de los hallazgos de auditoría de #2: ADR 0114–0116 quedan aceptados por su adopción inequívoca en el contenido vigente; las referencias a issues/PR de Gitea pasan a trazabilidad histórica no enlazable; cinco notas remiten a las decisiones ya tomadas. Los 706 requisitos permanecen `Propuesto` hasta la aprobación del propietario. | — (corrección conservadora, sin PR) |
 | 1.0.0 | 2026-12-04 | Aprobación formal de la especificación tras el cierre de #1 y #2. Todos los ADR quedan en estado final; los 700 requisitos comprometidos de v0 y v1 pasan a `Aprobado`; los 6 requisitos `Futuro` conservan estado `Propuesto`. Anexo A y Anexo B verificados, sin pendientes ni desalineaciones. Queda autorizado iniciar el desarrollo por issues técnicas. | #1, #2 |
 | 1.0.1 | 2026-12-05 | Aclara cómo truncar la primera línea de un mensaje de commit cuando un ámbito válido no deja espacio para el resumen (SYNC-037, ADR-0117). | #15 |
+| 2.0.0 | 2026-12-05 | Sustituye la igualdad de versiones mayores HTTP y MCP por versiones independientes; el estado público distingue ambas. Las entregas incrementales solo publican las rutas operativas, sin reducir el catálogo comprometido del hito (API-002, API-003, API-005, API-010, DEP-037, ADR-0118). | #16 |
 
 ### 0.2 Versionado
 
@@ -5240,9 +5241,10 @@ Decisiones que acotan esta sección:
 [ADR-0004](adr/0004-acceso-solo-lan-vpn.md) (acceso solo por LAN/VPN),
 [ADR-0060](adr/0060-versionado-del-contrato-mcp.md) (versionado del contrato MCP),
 [ADR-0067](adr/0067-servicio-central-unico.md) (servicio central único),
-[ADR-0069](adr/0069-api-http-json-con-openapi.md) (API HTTP/JSON con OpenAPI, una operación por herramienta MCP).
+[ADR-0069](adr/0069-api-http-json-con-openapi.md) (API HTTP/JSON con OpenAPI, una operación por herramienta MCP) y
+[ADR-0118](adr/0118-versionado-independiente-de-la-api-http.md) (versionado HTTP independiente y entrega incremental).
 
-La API es la vía por la que el proceso MCP, y en el futuro otros clientes, llegan al servicio. Es una API de **operaciones**: cada herramienta del contrato MCP (§8.2) tiene una ruta con su misma entrada y salida. La web no la usa (ARQ-003).
+La API es la vía por la que el proceso MCP, y en el futuro otros clientes, llegan al servicio. Es una API de **operaciones**: cada herramienta implementada del contrato MCP (§8.2) tiene una ruta con su misma entrada y salida. La web no la usa (ARQ-003).
 
 | Ruta | Método | Para qué | Requisito |
 |---|---|---|---|
@@ -5267,9 +5269,9 @@ El servicio **DEBE** ofrecer una API sobre HTTP con cuerpos JSON (UTF-8), con la
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | Gitea \#15 (histórico); ADR-0069; MCP-019; Gitea \#24 (histórico) | Test | Aprobado |
+| DEBE | v0 | Gitea \#15 (histórico); ADR-0069; ADR-0118; ALC-049; MCP-019; Gitea \#24 (histórico) | Test | Aprobado |
 
-Para cada herramienta de MCP-019, la API **DEBE** ofrecer `POST /api/v1/ops/<herramienta>`, cuyo cuerpo es la entrada de la herramienta y cuya respuesta correcta es su contenido estructurado (§8.2.4 a §8.2.6), con los mismos nombres. Las únicas diferencias admitidas son:
+Para cada herramienta implementada del catálogo aplicable (ALC-049 en v0 y MCP-019 en v1), la API **DEBE** ofrecer `POST /api/v1/ops/<herramienta>`, cuyo cuerpo es la entrada de la herramienta y cuya respuesta correcta es su contenido estructurado (§8.2.4 a §8.2.6), con los mismos nombres. Las entregas incrementales **NO DEBEN** publicar ni anunciar rutas para operaciones aún no implementadas. El catálogo completo sigue siendo requisito del hito, no de cada entrega intermedia. Las únicas diferencias de entrada y salida admitidas son:
 - en lugar de `file_path`, la API recibe `upload_id` (API-008);
 - `get_source_file` no admite `save_to`: devuelve los metadatos del fichero y un `download_id` para API-009.
 
@@ -5279,9 +5281,9 @@ Para cada herramienta de MCP-019, la API **DEBE** ofrecer `POST /api/v1/ops/<her
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | MCP-036; ADR-0069; Gitea \#24 (histórico) | Test | Aprobado |
+| DEBE | v0 | MCP-036; ADR-0069; ADR-0118; ALC-049; Gitea \#24 (histórico) | Test | Aprobado |
 
-Para cada prompt de MCP-036, la API **DEBE** ofrecer `POST /api/v1/prompts/<prompt>`, que recibe sus argumentos y devuelve el texto del mensaje.
+Para cada prompt implementado del catálogo aplicable (ALC-049 en v0 y MCP-036 en v1), la API **DEBE** ofrecer `POST /api/v1/prompts/<prompt>`, que recibe sus argumentos y devuelve el texto del mensaje. La entrega incremental sigue la misma regla de publicación que API-002.
 
 #### API-004 — Descripción OpenAPI
 
@@ -5297,9 +5299,9 @@ El servicio **DEBE** publicar en `/api/v1/openapi.json` una descripción OpenAPI
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0060; ADR-0069; Gitea \#24 (histórico) | Inspección | Aprobado |
+| DEBE | v0 | ADR-0060; ADR-0069; ADR-0118; Gitea \#24 (histórico) | Inspección | Aprobado |
 
-La versión mayor de la API **DEBE** ir en la ruta (`/api/v1/`) y coincidir con la versión mayor del contrato MCP (MCP-038). Los cambios de la API **DEBEN** seguir las reglas de compatibilidad de MCP-039. La versión completa se publica en `info.version` de la descripción OpenAPI y en `/api/v1/status`.
+La versión mayor de la API HTTP **DEBE** ir en la ruta (`/api/v1/` para la versión `1.N`) y es independiente de la versión del contrato MCP (MCP-038). Los cambios de la API **DEBEN** aplicar a su propia versión las reglas de compatibilidad de MCP-039. La versión HTTP completa se publica en `info.version` de la descripción OpenAPI y en `api_version` de `/api/v1/status`.
 
 #### API-006 — Errores
 
@@ -5361,9 +5363,9 @@ Toda petición a la API, salvo `/api/v1/status`, **DEBE** llevar una credencial 
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | MCP-005; MCP-038; Gitea \#24 (histórico) | Test | Aprobado |
+| DEBE | v0 | MCP-005; MCP-038; ADR-0118; Gitea \#24 (histórico) | Test | Aprobado |
 
-`GET /api/v1/status` **DEBE** responder sin credencial con la versión del sistema, la versión del contrato (MCP-038) y si el servicio está listo para atender peticiones, sin ningún otro dato.
+`GET /api/v1/status` **DEBE** responder sin credencial con `system_version` (versión del sistema), `api_version` (versión HTTP), `contract_version` (versión del contrato MCP, MCP-038) y `ready` (si el servicio está listo para atender peticiones), sin ningún otro dato.
 
 *Notas:* el proceso MCP lo usa al iniciar la sesión para las instrucciones de MCP-005, y el despliegue, como comprobación de salud (DEP-018).
 
@@ -9290,9 +9292,9 @@ Al emitir un token de API (SEC-016), la web **DEBE** mostrar los pasos para inst
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | API-005; MCP-038; ADR-0106; Gitea \#22 (histórico) | Test | Aprobado |
+| DEBE | v0 | API-005; MCP-038; ADR-0106; ADR-0118; Gitea \#22 (histórico) | Test | Aprobado |
 
-Al iniciar la sesión, el proceso MCP **DEBE** comparar su versión con la del servicio (API-010). Si la versión mayor de la API no coincide, **DEBE** devolver en cada herramienta `service-unavailable` indicando las dos versiones. Si coincide pero la versión del sistema es distinta, **DEBE** indicarlo en las instrucciones de inicio (MCP-005) y en su registro.
+Al iniciar la sesión, el proceso MCP **DEBE** comparar la versión mayor HTTP que soporta con `api_version` del servicio (API-010), sin inferirla de `contract_version`. Si la versión mayor HTTP no coincide, **DEBE** devolver en cada herramienta `service-unavailable` indicando las dos versiones HTTP. Si coincide pero la versión del sistema es distinta, **DEBE** indicarlo en las instrucciones de inicio (MCP-005) y en su registro.
 
 ### 14.7 Arranque
 
@@ -9932,7 +9934,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | DEP-034 | Configuración del proceso MCP | DEBE | v0 | §14.6 | ADR-0106; SEC-004; SEC-021; SEC-035; Gitea \#22 (histórico) | Aprobado |
 | DEP-035 | Registro en Claude Code | DEBE | v0 | §14.6 | MCP-001; ADR-0106; Gitea \#22 (histórico) | Aprobado |
 | DEP-036 | Comprobación de la instalación | DEBE | v0 | §14.6 | ADR-0106; SEC-004; SEC-016; Gitea \#22 (histórico) | Aprobado |
-| DEP-037 | Versiones compatibles | DEBE | v0 | §14.6 | API-005; MCP-038; ADR-0106; Gitea \#22 (histórico) | Aprobado |
+| DEP-037 | Versiones compatibles | DEBE | v0 | §14.6 | API-005; MCP-038; ADR-0106; ADR-0118; Gitea \#22 (histórico) | Aprobado |
 | DEP-038 | Comprobaciones que impiden arrancar | DEBE | v0 | §14.7 | ARQ-012; NFR-028; SEC-003; DEP-027; Gitea \#22 (histórico) | Aprobado |
 | DEP-039 | Comprobaciones que no impiden arrancar | DEBE | v0 | §14.7 | REPO-013; SEC-026; SEC-030; BIN-010; DIAG-011; Gitea \#22 (histórico) | Aprobado |
 | DEP-040 | Primer arranque | DEBE | v0 | §14.7 | SEC-010; REPO-014; Gitea \#22 (histórico) | Aprobado |
@@ -10227,15 +10229,15 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | LINT-034 | Panel de lint en la web | DEBE | v1 | §7.3.7 | Borrador §8; Gitea \#1 (histórico); Gitea \#13 (histórico) | Aprobado |
 | LINT-035 | Resumen por vault | DEBERÍA | v1 | §7.3.7 | Gitea \#13 (histórico) | Aprobado |
 | API-001 | API HTTP/JSON | DEBE | v0 | §8.1.1 | ADR-0067; ADR-0069; Gitea \#24 (histórico) | Aprobado |
-| API-002 | Una ruta por herramienta | DEBE | v0 | §8.1.1 | Gitea \#15 (histórico); ADR-0069; MCP-019; Gitea \#24 (histórico) | Aprobado |
-| API-003 | Prompts | DEBE | v0 | §8.1.1 | MCP-036; ADR-0069; Gitea \#24 (histórico) | Aprobado |
+| API-002 | Una ruta por herramienta | DEBE | v0 | §8.1.1 | Gitea \#15 (histórico); ADR-0069; ADR-0118; ALC-049; MCP-019; Gitea \#24 (histórico) | Aprobado |
+| API-003 | Prompts | DEBE | v0 | §8.1.1 | MCP-036; ADR-0069; ADR-0118; ALC-049; Gitea \#24 (histórico) | Aprobado |
 | API-004 | Descripción OpenAPI | DEBE | v0 | §8.1.1 | ADR-0069; Gitea \#24 (histórico) | Aprobado |
-| API-005 | Versionado | DEBE | v0 | §8.1.1 | ADR-0060; ADR-0069; Gitea \#24 (histórico) | Aprobado |
+| API-005 | Versionado | DEBE | v0 | §8.1.1 | ADR-0060; ADR-0069; ADR-0118; Gitea \#24 (histórico) | Aprobado |
 | API-006 | Errores | DEBE | v0 | §8.1.1 | MCP-016; ADR-0069; Gitea \#24 (histórico) | Aprobado |
 | API-007 | Autenticación | DEBE | v0 | §8.1.1 | ADR-0004; PERM-001; Gitea \#24 (histórico) | Aprobado |
 | API-008 | Subida de ficheros | DEBE | v0 | §8.1.2 | ING-001; MCP-034; ADR-0069; Gitea \#24 (histórico) | Aprobado |
 | API-009 | Descarga de ficheros | DEBE | v0 | §8.1.2 | ING-015; BIN-008; MCP-035; ADR-0069; Gitea \#24 (histórico) | Aprobado |
-| API-010 | Estado y versiones | DEBE | v0 | §8.1.3 | MCP-005; MCP-038; Gitea \#24 (histórico) | Aprobado |
+| API-010 | Estado y versiones | DEBE | v0 | §8.1.3 | MCP-005; MCP-038; ADR-0118; Gitea \#24 (histórico) | Aprobado |
 | API-011 | Mismas reglas que el contrato MCP | DEBE | v0 | §8.1.3 | MCP-010; MCP-013 a MCP-018; Gitea \#24 (histórico) | Aprobado |
 | API-012 | Solo en la red local | NO DEBE | v0 | §8.1.3 | ADR-0004; Gitea \#24 (histórico) | Aprobado |
 | MCP-001 | Proceso local por stdio | DEBE | v0 | §8.2.1 | Borrador §12; ADR-0003; ADR-0055; Gitea \#15 (histórico) | Aprobado |

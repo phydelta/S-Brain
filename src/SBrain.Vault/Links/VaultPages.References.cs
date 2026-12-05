@@ -174,8 +174,15 @@ public sealed partial class VaultPages
         return document;
     }
 
-    private static bool ImageExists(DiscoveredVault vault, string path)
+    private bool ImageExists(DiscoveredVault vault, string path)
     {
+        if (_revisions?.GetValueOrDefault(vault.Name) is { } revision)
+        {
+            var git = new SourceGit(vault.RepositoryPath);
+            var treeEntry = git.Text("ls-tree", "-z", revision, "--", $"{vault.Name}/{path}");
+            return treeEntry.StartsWith("100644 ", StringComparison.Ordinal) ||
+                treeEntry.StartsWith("100755 ", StringComparison.Ordinal);
+        }
         var root = new DirectoryInfo(vault.FolderPath);
         if (!root.Exists || IsLink(root))
         {

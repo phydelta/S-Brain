@@ -74,6 +74,8 @@ public sealed partial class SourceRepository
 
     public SourceCatalog ReadCatalog(DiscoveredVault vault) => ReadCatalog(VaultPrefix(vault), Head());
 
+    internal SourceCatalog ReadCatalog(DiscoveredVault vault, string commit) => ReadCatalog(VaultPrefix(vault), commit);
+
     public Stream OpenOriginal(DiscoveredVault vault, string citeKey)
     {
         var catalog = ReadCatalog(vault);

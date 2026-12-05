@@ -146,20 +146,41 @@ public sealed class VaultRepository
     }
 
     public string ReadInstructions(DiscoveredVault vault, string systemVersion, IEnumerable<string> availableVaults)
+        => ReadInstructions(vault, systemVersion, availableVaults, RequiredHead());
+
+    public string ReadInstructions(DiscoveredVault vault, string systemVersion, IEnumerable<string> availableVaults,
+        string revision)
     {
         CheckVault(vault);
-        var revision = RequiredHead();
+        CheckRevision(revision);
         var specific = _files.Read(revision, $"{vault.Name}/{VaultFiles.Rules}", out var nonRegular);
         return VaultRules.Compose(_files.WithConfig(vault, revision), systemVersion, revision, availableVaults, specific, nonRegular);
     }
 
-    public VaultLogSnapshot ReadLog(DiscoveredVault vault)
+    public VaultLogSnapshot ReadLog(DiscoveredVault vault) => ReadLog(vault, RequiredHead());
+
+    public VaultLogSnapshot ReadLog(DiscoveredVault vault, string revision)
     {
         CheckVault(vault);
-        var revision = RequiredHead();
+        CheckRevision(revision);
         var content = _files.Read(revision, $"{vault.Name}/{VaultFiles.Log}") ??
             throw new FileNotFoundException("Falta log.md en el vault.");
         return new(revision, VaultLog.Read(content));
+    }
+
+    public IReadOnlyList<VaultIndexPage> ReadIndex(DiscoveredVault vault, string revision)
+    {
+        CheckVault(vault);
+        CheckRevision(revision);
+        return VaultIndex.ReadCatalog(_files.WithConfig(vault, revision), _files.Wiki(revision, vault.Name));
+    }
+
+    private static void CheckRevision(string revision)
+    {
+        if (!SearchRevision.IsCommit(revision))
+        {
+            throw new ArgumentException("Se requiere un identificador completo de commit.", nameof(revision));
+        }
     }
 
     public string FindLogEntryCommit(DiscoveredVault vault, VaultLogSnapshot snapshot, VaultLogEntry entry)

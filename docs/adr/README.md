@@ -85,7 +85,7 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0066](0066-propuestas-desfasadas-como-conflicto.md) | Una propuesta desfasada se trata como conflicto, y las propuestas no caducan | Aceptada | 2026-11-10 | Gitea \#16 (histórico) |
 | [0067](0067-servicio-central-unico.md) | Arquitectura de servicio central único con un clon por repositorio | Aceptada | 2026-11-10 | Gitea \#24 (histórico) |
 | [0068](0068-servicio-en-un-solo-proceso.md) | El servicio se despliega como un solo proceso con la web, la API y los procesos automáticos | Aceptada | 2026-11-10 | Gitea \#24 (histórico) |
-| [0069](0069-api-http-json-con-openapi.md) | API HTTP/JSON con OpenAPI, con una operación por herramienta MCP | Aceptada | 2026-11-10 | Gitea \#24 (histórico) |
+| [0069](0069-api-http-json-con-openapi.md) | API HTTP/JSON con OpenAPI, con una operación por herramienta MCP | Sustituida parcialmente por ADR-0118 | 2026-11-10 | Gitea \#24 (histórico) |
 | [0070](0070-estado-del-servicio-en-sqlite.md) | El estado del servicio va en SQLite, y los derivados de cada vault en su `.kb/` | Aceptada | 2026-11-10 | Gitea \#24 (histórico) |
 | [0071](0071-autenticacion-web-con-contrasena.md) | El propietario entra en la web con una contraseña única y una sesión por cookie | Aceptada | 2026-11-10 | Gitea \#18 (histórico) |
 | [0072](0072-tokens-de-api-para-el-agente.md) | El agente se autentica en la API con tokens de API que el propietario emite desde la web | Aceptada | 2026-11-10 | Gitea \#18 (histórico) |
@@ -134,3 +134,4 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0115](0115-alcance-de-v0.md) | v0 recorre el ciclo completo de la wiki con los formatos definitivos; propuestas, renombrar, borrar, retirar, lint semántico, revisión y objetivos de rendimiento quedan para v1 | Aceptada | 2026-11-10 | Gitea \#23 (histórico) |
 | [0116](0116-github-como-remoto-de-contenido.md) | GitHub como proveedor de repositorios de contenido en v1 | Aceptada | 2026-12-04 | Migración pública a GitHub |
 | [0117](0117-ambito-integro-en-mensajes-de-commit.md) | Preservar el ámbito al truncar la primera línea de un mensaje de commit | Propuesta | 2026-12-05 | #15 |
+| [0118](0118-versionado-independiente-de-la-api-http.md) | Versionado independiente de la API HTTP y entrega incremental | Aceptada | 2026-12-05 | #16 |
