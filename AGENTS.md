@@ -2,7 +2,7 @@
 
 Repositorio público del producto de conocimiento personal ("second brain") versionado en git. La especificación 1.0.0 está aprobada y gobierna el desarrollo de v0 y v1.
 
-**Fase actual: preparación de v0.** El desarrollo está autorizado, pero solo se inicia desde una issue técnica preparada y asignada. No implementes código ni configures una factoría multiagente sin una solicitud o issue explícita.
+**Fase actual: v0 entregado; en curso v0.1 (web con Ph4Blazor y vault de ejemplo).** El desarrollo está autorizado, pero solo se inicia desde una issue técnica preparada y asignada. No implementes código ni configures una factoría multiagente sin una solicitud o issue explícita.
 
 ## Idioma
 
@@ -11,7 +11,7 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 ## Repositorio y colaboración
 
 - La fuente de verdad es GitHub: `phydelta/S-Brain`, con remoto `origin` en `https://github.com/phydelta/S-Brain.git`.
-- Se usan las herramientas de GitHub y `gh` para issues, PR, Projects, milestones y operaciones del repositorio.
+- Se usan las herramientas de GitHub y `gh` para issues, PR, milestones y operaciones del repositorio.
 - Todo cambio del repositorio nace en una issue cuando el trabajo lo requiera. La numeración y las referencias cruzadas usan `#<número>`.
 - Las ramas de especificación siguen `spec/<número-issue>-<tema>` y las PR se dirigen a `main`.
 - Solo el propietario revisa, aprueba y fusiona. No fusiones tú.
@@ -23,7 +23,7 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 - `docs/especificacion.md`: fuente de verdad de los requisitos y decisiones vigentes.
 - `docs/arquitectura-knowledge-base.md`: borrador histórico v0.6. Si contradice la especificación o un ADR vigente, no prevalece.
 - `docs/adr/`: registro de decisiones, gobernado por `docs/adr/README.md`.
-- `docs/flujo-de-colaboracion.md`: Project, labels, milestones y flujo orquestador → desarrollo → tests.
+- `docs/flujo-de-colaboracion.md`: labels, milestones, estados del trabajo y flujo orquestador → desarrollo → tests.
 
 ## Proceso de cambio de la especificación
 

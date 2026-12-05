@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Project S-Brain
-    url: https://github.com/users/phydelta/projects/3
-    about: Estado y secuencia de las issues del proyecto.
+  - name: Milestones de S-Brain
+    url: https://github.com/phydelta/S-Brain/milestones
+    about: Incrementos funcionales y secuencia de las issues del proyecto.
