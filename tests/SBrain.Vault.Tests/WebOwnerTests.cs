@@ -50,6 +50,65 @@ public sealed class WebOwnerTests
     }
 
     [TestMethod]
+    public void AgenteEmiteRevocaYExpiraSinGuardarElToken()
+    {
+        var directory = Directory.CreateTempSubdirectory("sbrain-agent-");
+        try
+        {
+            using var state = new InstallationState(directory.FullName);
+            var token = state.IssueAgent("portatil", 30, DateTimeOffset.UtcNow);
+            StringAssert.StartsWith(token, "sbk_");
+            Assert.AreEqual("portatil", state.AuthenticateAgent(token, DateTimeOffset.UtcNow));
+            Assert.IsTrue(state.RevokeAgent("portatil"));
+            Assert.IsNull(state.AuthenticateAgent(token, DateTimeOffset.UtcNow));
+
+            var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+                new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                { DataSource = state.Database, Pooling = false }.ToString());
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM api_agents WHERE CAST(hash AS TEXT) LIKE '%sbk_%';";
+            Assert.AreEqual(0L, Convert.ToInt64(command.ExecuteScalar()));
+            connection.Dispose();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void CopiaDelEstadoEsVerificableYSeConservanSoloLasCorrectas()
+    {
+        var directory = Directory.CreateTempSubdirectory("sbrain-backup-");
+        try
+        {
+            using var state = new InstallationState(directory.FullName);
+            state.SetOwnerPassword("clave-propietario-12", DateTimeOffset.UtcNow);
+            var backups = Path.Combine(directory.FullName, "backups");
+            var first = state.CreateBackup(backups, new DateTimeOffset(2026, 12, 5, 3, 0, 0, TimeSpan.Zero), 2);
+            var second = state.CreateBackup(backups, new DateTimeOffset(2026, 12, 5, 3, 1, 0, TimeSpan.Zero), 2);
+            var third = state.CreateBackup(backups, new DateTimeOffset(2026, 12, 5, 3, 2, 0, TimeSpan.Zero), 2);
+
+            Assert.IsFalse(File.Exists(first));
+            Assert.IsTrue(File.Exists(second));
+            Assert.IsTrue(File.Exists(third));
+            Assert.AreEqual(2, Directory.GetFiles(backups, "state-*.sqlite3").Length);
+            using var copy = new Microsoft.Data.Sqlite.SqliteConnection(
+                new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                { DataSource = third, Pooling = false }.ToString());
+            copy.Open();
+            using var check = copy.CreateCommand();
+            check.CommandText = "PRAGMA quick_check;";
+            Assert.AreEqual("ok", check.ExecuteScalar());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     public void MermaidWebIncluyeDocumentoDedicadoYSinCdn()
     {
         var root = FindRepository(AppContext.BaseDirectory);
@@ -67,11 +126,20 @@ public sealed class WebOwnerTests
     public void DemostracionDockerIncluyeComposeVaultYCredencialLocal()
     {
         var root = FindRepository(AppContext.BaseDirectory);
-        Assert.IsTrue(File.Exists(Path.Combine(root, "Dockerfile")));
-        Assert.IsTrue(File.Exists(Path.Combine(root, "compose.yaml")));
+        var dockerfile = File.ReadAllText(Path.Combine(root, "Dockerfile"));
+        var compose = File.ReadAllText(Path.Combine(root, "compose.yaml"));
+        var settings = File.ReadAllText(Path.Combine(root, "deploy", "docker-demo", "config", "settings.yaml"));
         Assert.IsTrue(File.Exists(Path.Combine(root, "docker", "docker-entrypoint.sh")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "deploy", "docker-demo", "owner-password.txt")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "deploy", "docker-demo", "vault", "demo", "vault.yaml")));
+        Assert.Contains("USER 10001:10001", dockerfile);
+        Assert.Contains("HEALTHCHECK", dockerfile);
+        Assert.IsFalse(dockerfile.Contains("ASPNETCORE_Kestrel"));
+        Assert.Contains("read_only: true", compose);
+        Assert.Contains("no-new-privileges:true", compose);
+        Assert.Contains("cap_drop:", compose);
+        Assert.Contains("sbrain-backups:/backups", compose);
+        Assert.Contains("allow_http: true", settings);
     }
 
     private static string FindRepository(string start)

@@ -3,12 +3,34 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    image: sbrain:v0-demo
     ports:
-      - "8443:8443"
+      - "8080:8080"
     volumes:
       - sbrain-data:/data
+      - sbrain-backups:/backups
       - ./deploy/docker-demo/config:/config:ro
+    secrets:
+      - source: owner-password
+        target: owner-password
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
+    stop_grace_period: 30s
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "5"
 
 volumes:
   sbrain-data:
+  sbrain-backups:
+
+secrets:
+  owner-password:
+    file: ./deploy/docker-demo/owner-password.txt

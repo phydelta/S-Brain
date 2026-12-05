@@ -28,16 +28,49 @@ if (args is ["password", "set"])
 if (paths["Docker"] == "1")
 {
     builder.WebHost.ConfigureKestrel(kestrel =>
-        kestrel.ListenAnyIP(8443, listen => listen.UseHttps()));
+    {
+        if (options.AllowHttp)
+        {
+            kestrel.ListenAnyIP(options.HttpPort);
+        }
+        else
+        {
+            var certificate = "/run/secrets/tls.crt";
+            var key = "/run/secrets/tls.key";
+            if (!File.Exists(certificate) || !File.Exists(key))
+            {
+                throw new InvalidOperationException("HTTPS requiere /run/secrets/tls.crt y /run/secrets/tls.key.");
+            }
+            kestrel.ListenAnyIP(options.HttpsPort, listen => listen.UseHttps(certificate, key));
+        }
+    });
 }
 else
 {
     builder.WebHost.ConfigureKestrel(kestrel =>
-        kestrel.ListenLocalhost(8443, listen => listen.UseHttps()));
+    {
+        if (options.AllowHttp)
+        {
+            kestrel.ListenLocalhost(options.HttpPort);
+        }
+        else
+        {
+            var certificate = "/run/secrets/tls.crt";
+            var key = "/run/secrets/tls.key";
+            if (!File.Exists(certificate) || !File.Exists(key))
+            {
+                throw new InvalidOperationException("HTTPS requiere /run/secrets/tls.crt y /run/secrets/tls.key.");
+            }
+            kestrel.ListenLocalhost(options.HttpsPort, listen => listen.UseHttps(certificate, key));
+        }
+    });
 }
+builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(30));
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(_ => new InstallationState(options.DataDirectory));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<InstallationBackup>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<InstallationBackup>());
 if (paths["MermaidDirectory"] is { Length: > 0 } mermaid)
 {
     builder.Services.AddSingleton<IMermaidValidator>(_ => new NodeMermaidValidator(mermaid));
@@ -82,6 +115,28 @@ app.Use(async (context, next) =>
         "default-src 'self'; script-src 'self'; script-src-elem 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    if (options.AllowHttp)
+    {
+        context.Response.Headers["X-SBrain-Insecure-Transport"] = "authorized";
+    }
+    if (!HttpMethods.IsGet(context.Request.Method) &&
+        !HttpMethods.IsHead(context.Request.Method) &&
+        !HttpMethods.IsOptions(context.Request.Method) &&
+        !context.Request.Path.StartsWithSegments("/api"))
+    {
+        if (context.Request.Headers.Origin.Count > 0)
+        {
+            var origin = context.Request.Headers.Origin.ToString();
+            var expected = $"{context.Request.Scheme}://{context.Request.Host}";
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var originUri) ||
+                !string.Equals(originUri.GetLeftPart(UriPartial.Authority), expected, StringComparison.OrdinalIgnoreCase))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsync("Origen no autorizado.");
+                return;
+            }
+        }
+    }
     await next();
 });
 app.UseStaticFiles();
@@ -135,7 +190,116 @@ app.MapPost("/logout", async (HttpContext context) =>
     await context.SignOutAsync("OwnerCookie");
     return Results.Redirect("/login");
 }).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
-    .AddAuthenticationSchemes("OwnerCookie")).DisableAntiforgery();
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapGet("/owner/agents", (InstallationState state) =>
+    Results.Ok(state.ListAgents())).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapPost("/owner/agents", async (HttpContext context, InstallationState state, TimeProvider clock) =>
+{
+    var form = await context.Request.ReadFormAsync();
+    var name = form["name"].ToString();
+    var expiry = form["expiry"].ToString() switch
+    {
+        "30" => (int?)30,
+        "90" => 90,
+        "365" => 365,
+        "" => null,
+        _ => -1
+    };
+    if (name.Length is < 1 or > 64 || expiry == -1)
+    {
+        return Results.BadRequest(new { error = "invalid-arguments" });
+    }
+    try
+    {
+        var token = state.IssueAgent(name, expiry, clock.GetUtcNow());
+        return Results.Ok(new { token });
+    }
+    catch (ArgumentException)
+    {
+        return Results.BadRequest(new { error = "invalid-arguments" });
+    }
+}).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapPost("/owner/agents/{name}/revoke", (string name, InstallationState state) =>
+    state.RevokeAgent(name) ? Results.NoContent() : Results.NotFound())
+    .RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapPost("/owner/password", async (HttpContext context, InstallationState state,
+    TimeProvider clock) =>
+{
+    var form = await context.Request.ReadFormAsync();
+    var current = form["current"].ToString();
+    var replacement = form["replacement"].ToString();
+    var address = context.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+    if (!state.AuthenticateOwner(current, address, clock.GetUtcNow()))
+    {
+        return Results.StatusCode(StatusCodes.Status403Forbidden);
+    }
+    try
+    {
+        state.SetOwnerPassword(replacement, clock.GetUtcNow());
+        await context.SignOutAsync("OwnerCookie");
+        return Results.Redirect("/login");
+    }
+    catch (ArgumentException)
+    {
+        return Results.BadRequest(new { error = "invalid-arguments" });
+    }
+}).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapPost("/owner/backups", (InstallationBackup backup) =>
+{
+    try
+    {
+        return Results.Ok(new { path = backup.CreateNow() });
+    }
+    catch (IOException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+}).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapPost("/owner/repositories/{id}/bundle", async (string id, VaultInstallation installation,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var path = await installation.BundlePendingAsync(id, cancellationToken);
+        return path is null ? Results.Ok(new { bundle = (string?)null }) : Results.Ok(new { bundle = path });
+    }
+    catch (Exception error) when (error is IOException or KeyNotFoundException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+}).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
+
+app.MapPost("/owner/repositories/{id}/adopt", async (string id, HttpContext context,
+    VaultInstallation installation, CancellationToken cancellationToken) =>
+{
+    var form = await context.Request.ReadFormAsync();
+    if (form["confirm"].ToString() != "true")
+    {
+        return Results.BadRequest(new { error = "invalid-arguments" });
+    }
+    try
+    {
+        var bundle = await installation.AdoptRemoteAsync(id, true, cancellationToken);
+        return Results.Ok(new { bundle });
+    }
+    catch (InvalidOperationException)
+    {
+        return Results.Conflict(new { error = "adoption-requires-stopped-sync" });
+    }
+}).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
+    .AddAuthenticationSchemes("OwnerCookie"));
 
 app.MapRazorComponents<SBrain.Service.Components.App>()
     .AddInteractiveServerRenderMode();

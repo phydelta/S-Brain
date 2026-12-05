@@ -19,7 +19,7 @@ RUN mkdir -p /mermaid \
     && cp -a src/SBrain.Vault/Diagrams/Engine/node_modules /mermaid/node_modules
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates openssl \
+RUN apt-get update && apt-get install -y --no-install-recommends git git-lfs openssh-client ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app/publish .
@@ -27,22 +27,21 @@ COPY --from=build /mermaid /app/mermaid
 COPY --from=mermaid /usr/local/bin/node /usr/local/bin/node
 COPY docker/docker-entrypoint.sh /usr/local/bin/sbrain-entrypoint
 COPY deploy/docker-demo/vault /demo-source
-COPY deploy/docker-demo/owner-password.txt /run/secrets/owner-password
-RUN mkdir -p /https /config /data && openssl req -x509 -nodes -newkey rsa:2048 \
-      -keyout /https/key.pem -out /https/cert.pem -subj "/CN=localhost" \
-      -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -days 30 >/dev/null 2>&1 \
-    && openssl pkcs12 -export -out /https/sbrain.pfx -inkey /https/key.pem -in /https/cert.pem \
-      -passout pass:sbrain-local-demo >/dev/null 2>&1 \
-    && chmod 0755 /usr/local/bin/sbrain-entrypoint \
+RUN chmod 0755 /usr/local/bin/sbrain-entrypoint \
     && sed -i 's/\r$//' /usr/local/bin/sbrain-entrypoint \
-    && rm -f /https/key.pem /https/cert.pem
-ENV ASPNETCORE_URLS=https://+:8443 \
-    ASPNETCORE_Kestrel__Certificates__Default__Path=/https/sbrain.pfx \
-    ASPNETCORE_Kestrel__Certificates__Default__Password=sbrain-local-demo \
-    SBRAIN_Docker=1 \
+    && mkdir -p /config /data /backups /run/secrets \
+    && groupadd --gid 10001 sbrain \
+    && useradd --uid 10001 --gid sbrain --no-create-home --home-dir /app sbrain \
+    && chown -R sbrain:sbrain /app /data /backups
+ENV SBRAIN_Docker=1 \
     SBrain__Docker=1 \
     SBrain__ConfigDirectory=/config \
     SBrain__DataDirectory=/data \
     SBrain__MermaidDirectory=/app/mermaid
-EXPOSE 8443
+LABEL org.opencontainers.image.title="S-Brain" \
+      org.opencontainers.image.version="0.1.0"
+EXPOSE 8443 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -kf https://127.0.0.1:8443/api/v1/status || curl -f http://127.0.0.1:8080/api/v1/status
+USER 10001:10001
 ENTRYPOINT ["/usr/local/bin/sbrain-entrypoint"]

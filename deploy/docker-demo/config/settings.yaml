@@ -1,6 +1,10 @@
 sync:
   interval_seconds: 3600
   retry_max_seconds: 900
+server:
+  allow_http: true
+  https_port: 8443
+  http_port: 8080
 lint:
   full_interval_hours: 24
 git:
