@@ -56,7 +56,7 @@ internal sealed record PageDocument(
         }
 
         var source = type == PageType.Source ? GetText("source", required: true) : null;
-        if (source is not null && !CheckReference(source, "source", "$.source"))
+        if (source is not null && !CheckReference(source, "source", "$.source", fields["source"].Events[0].Start))
         {
             source = null;
         }
@@ -196,7 +196,7 @@ internal sealed record PageDocument(
                         continue;
                     }
                 }
-                else if (!CheckReference(item.Value, field, location))
+                else if (!CheckReference(item.Value, field, location, item.Start))
                 {
                     continue;
                 }
@@ -207,7 +207,7 @@ internal sealed record PageDocument(
             return values.AsReadOnly();
         }
 
-        bool CheckReference(string value, string field, string location)
+        bool CheckReference(string value, string field, string location, YamlDotNet.Core.Mark start)
         {
             if (!PageNames.TrySplitReference(value, currentVault, out var vault, out var slug))
             {
@@ -216,10 +216,14 @@ internal sealed record PageDocument(
                 return false;
             }
 
-            references.Add(new PageReference(field, location, value, vault, slug));
+            references.Add(new PageReference(field, location, value, vault, slug,
+                new ReferencePosition((int)start.Line + 1, (int)start.Column, location)));
             return true;
         }
     }
+
+    private Markdig.Syntax.MarkdownDocument? _referenceBody;
+    internal Markdig.Syntax.MarkdownDocument ReferenceBody => _referenceBody ??= ReferenceMarkdown.Parse(Body);
 
     internal byte[] Serialize()
     {
@@ -309,4 +313,5 @@ internal sealed record PageDocument(
     }
 }
 
-internal sealed record PageReference(string Field, string FieldPath, string Value, string Vault, string Slug);
+internal sealed record PageReference(string Field, string FieldPath, string Value, string Vault, string Slug,
+    ReferencePosition Position);

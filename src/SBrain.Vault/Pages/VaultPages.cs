@@ -2,7 +2,7 @@ using System.Text;
 
 namespace SBrain.Vault;
 
-public sealed class VaultPages
+public sealed partial class VaultPages
 {
     private readonly DiscoveredVault _vault;
     private readonly Func<string, string, bool> _sourceExists;
@@ -10,7 +10,8 @@ public sealed class VaultPages
     private readonly Dictionary<string, DiscoveredVault> _vaults;
 
     /// <param name="vault">Vault cuyas páginas se leen o escriben.</param>
-    /// <param name="sourceExists">Consulta de fuente registrada por nombre de vault y cite-key sin prefijo ni extensión.</param>
+    /// <param name="sourceExists">Consulta de fuente registrada por nombre de vault y cite-key sin prefijo ni extensión,
+    /// normalmente con <see cref="SourceCatalog.Find"/> sobre los catálogos de la instalación.</param>
     /// <param name="otherVaults">Otros vaults de la instalación para resolver referencias a sus páginas.</param>
     public VaultPages(DiscoveredVault vault, Func<string, string, bool> sourceExists,
         IEnumerable<DiscoveredVault>? otherVaults = null) : this(vault, sourceExists, otherVaults, null)
@@ -31,10 +32,12 @@ public sealed class VaultPages
     }
 
     /// <summary>Lee las páginas sin modificar ningún fichero, aunque el frontmatter no sea válido.</summary>
-    public VaultPageCatalog Inspect()
+    public VaultPageCatalog Inspect() => Inspect(new Dictionary<string, WikiScan>(StringComparer.Ordinal));
+
+    private VaultPageCatalog Inspect(Dictionary<string, WikiScan> scans,
+        Action<ReferencePage, PageDocument, List<VaultReference>, bool>? collect = null)
     {
-        var scan = Scan(_vault);
-        var scans = new Dictionary<string, WikiScan>(StringComparer.Ordinal) { [_vault.Name] = scan };
+        var scan = GetScan(_vault.Name, scans)!;
         var diagnostics = new List<PageDiagnostic>(scan.Diagnostics);
         var pages = new List<VaultPage>();
         var ambiguous = new List<string>();
@@ -50,7 +53,7 @@ public sealed class VaultPages
             }
         }
 
-        foreach (var path in scan.FilesByPath.Keys)
+        foreach (var path in scan.FilesByPath.Keys.Order(StringComparer.Ordinal))
         {
             var read = ReadPage(scan, path);
             if (read.Error is { } error)
@@ -61,10 +64,18 @@ public sealed class VaultPages
 
             var markdown = read.Markdown!;
             var slug = SlugOf(path);
-            var document = PageDocument.Parse(path, markdown, _vault.Name);
+            var document = GetDocument(_vault.Name, scan, path, markdown);
             diagnostics.AddRange(document.Diagnostics);
             var blocks = PageMermaid.Check(document, path, slug, _mermaidValidator, diagnostics, writing: false);
-            var hasReference = CheckReferences(document, path, slug, scans, diagnostics);
+            var references = collect is null ? null : new List<VaultReference>();
+            var beforeFrontmatterReferences = diagnostics.Count;
+            var hasReference = CheckReferences(document, path, slug, scans, diagnostics, references);
+            var validFrontmatter = document.Diagnostics.Count == 0 && diagnostics.Count == beforeFrontmatterReferences;
+            diagnostics.AddRange(CheckBodyReferences(document, path, slug, scans, proposed: false, references));
+            if (references is not null)
+            {
+                collect!(new ReferencePage(_vault.Name, path, slug), document, references, validFrontmatter);
+            }
             pages.Add(new VaultPage(path, slug, markdown, document.Body,
                 document.Frontmatter.Language ?? _vault.Config.Language, document.Frontmatter, !hasReference)
                 { MermaidBlocks = blocks });
@@ -169,6 +180,7 @@ public sealed class VaultPages
                 "required_reference"));
         }
 
+        diagnostics.AddRange(CheckBodyReferences(document, path, slug, scans, proposed: true));
         var write = slug is not null && diagnostics.All(item => item.Severity != PageDiagnosticSeverity.Error)
             ? new PreparedPageWrite(path, slug, document.Serialize())
             : null;
@@ -176,16 +188,17 @@ public sealed class VaultPages
     }
 
     private bool CheckReferences(PageDocument document, string path, string? slug,
-        Dictionary<string, WikiScan> scans, List<PageDiagnostic> diagnostics)
+        Dictionary<string, WikiScan> scans, List<PageDiagnostic> diagnostics, List<VaultReference>? resolved = null)
     {
         var hasReference = false;
         foreach (var reference in document.References)
         {
             if (reference.Field != "based_on")
             {
-                if (_sourceExists(reference.Vault, reference.Slug))
+                if (_vaults.ContainsKey(reference.Vault) && _sourceExists(reference.Vault, reference.Slug))
                 {
                     hasReference = true;
+                    AddReference(ReferenceState.Resolved);
                     continue;
                 }
             }
@@ -193,15 +206,17 @@ public sealed class VaultPages
             {
                 if (reference.Vault == _vault.Name && reference.Slug == slug)
                 {
-                    AddError("La página no puede referenciarse a sí misma en 'based_on'.", "self_reference");
+                    AddError("La página no puede referenciarse a sí misma en 'based_on'.", "self_reference",
+                        ReferenceState.SelfReference);
                     continue;
                 }
 
-                if (GetScan(reference.Vault) is { } scan)
+                if (GetScan(reference.Vault, scans) is { } scan)
                 {
                     if (scan.Diagnostics.Any(error => error.Code == "scan_error"))
                     {
-                        AddError($"No se pudo inspeccionar el vault '{reference.Vault}'.", "reference_read_error");
+                        AddError($"No se pudo inspeccionar el vault '{reference.Vault}'.", "reference_read_error",
+                            ReferenceState.Unreadable);
                         continue;
                     }
 
@@ -209,41 +224,63 @@ public sealed class VaultPages
                     {
                         if (paths.Count > 1)
                         {
-                            AddError($"La referencia '{reference.Value}' es ambigua.", "ambiguous_reference");
+                            AddError($"La referencia '{reference.Value}' es ambigua.", "ambiguous_reference",
+                                ReferenceState.Ambiguous);
                             continue;
                         }
 
                         if (ReadPage(scan, paths[0]).Error is { } readError)
                         {
-                            AddError($"No se pudo leer el destino '{reference.Value}': {readError.Message}", "reference_read_error");
+                            AddError($"No se pudo leer el destino '{reference.Value}': {readError.Message}", "reference_read_error",
+                                ReferenceState.Unreadable);
                             continue;
                         }
 
                         hasReference = true;
+                        AddReference(ReferenceState.Resolved, paths[0]);
                         continue;
                     }
                 }
             }
 
-            AddError($"No existe un destino para la referencia '{reference.Value}'.", "missing_reference");
+            AddError($"No existe un destino para la referencia '{reference.Value}'.", "missing_reference",
+                ReferenceState.MissingTarget);
             continue;
 
-            void AddError(string reason, string code) =>
+            void AddError(string reason, string code, ReferenceState state)
+            {
                 diagnostics.Add(new PageDiagnostic(path, reference.Field, reference.FieldPath, reason, code));
+                AddReference(state);
+            }
+
+            void AddReference(ReferenceState state, string? targetPath = null)
+            {
+                if (resolved is not null && slug is not null)
+                {
+                    var kind = reference.Field switch
+                    {
+                        "based_on" => ReferenceKind.BasedOn,
+                        "sources" => ReferenceKind.Sources,
+                        _ => ReferenceKind.Source
+                    };
+                    resolved.Add(new VaultReference(new ReferencePage(_vault.Name, path, slug), kind,
+                        reference.Position, state, reference.Vault, reference.Slug, targetPath));
+                }
+            }
         }
 
         return hasReference;
+    }
 
-        WikiScan? GetScan(string name)
+    private WikiScan? GetScan(string name, Dictionary<string, WikiScan> scans)
+    {
+        if (!scans.TryGetValue(name, out var scan) && _vaults.TryGetValue(name, out var vault))
         {
-            if (!scans.TryGetValue(name, out var scan) && _vaults.TryGetValue(name, out var vault))
-            {
-                scan = Scan(vault);
-                scans.Add(name, scan);
-            }
-
-            return scan;
+            scan = Scan(vault);
+            scans.Add(name, scan);
         }
+
+        return scan;
     }
 
     private static WikiScan Scan(DiscoveredVault vault)
@@ -424,6 +461,7 @@ public sealed class VaultPages
         internal Dictionary<string, List<string>> PathsBySlug { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, string> FilesByPath { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, PageRead> Reads { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, PageDocument> Documents { get; } = new(StringComparer.Ordinal);
         internal List<PageDiagnostic> Diagnostics { get; } = [];
     }
 
