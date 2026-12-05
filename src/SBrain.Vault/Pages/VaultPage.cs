@@ -27,12 +27,23 @@ public sealed record PageFrontmatter(
     IReadOnlyList<string>? Tags,
     string? ExtraYaml);
 
+public enum PageDiagnosticSeverity
+{
+    Error,
+    Warning
+}
+
 public sealed record PageDiagnostic(
     string PagePath,
     string Field,
     string FieldPath,
     string Message,
-    string Code);
+    string Code)
+{
+    public int? Line { get; init; }
+    public int? Column { get; init; }
+    public PageDiagnosticSeverity Severity { get; init; }
+}
 
 public sealed record VaultPage(
     string Path,
@@ -41,7 +52,10 @@ public sealed record VaultPage(
     string Body,
     string Language,
     PageFrontmatter Frontmatter,
-    bool IsUnsourced);
+    bool IsUnsourced)
+{
+    public IReadOnlyList<MermaidBlock> MermaidBlocks { get; init; } = [];
+}
 
 public sealed class VaultPageCatalog
 {

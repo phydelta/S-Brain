@@ -6,18 +6,27 @@ public sealed class VaultPages
 {
     private readonly DiscoveredVault _vault;
     private readonly Func<string, string, bool> _sourceExists;
+    private readonly IMermaidValidator? _mermaidValidator;
     private readonly Dictionary<string, DiscoveredVault> _vaults;
 
     /// <param name="vault">Vault cuyas páginas se leen o escriben.</param>
     /// <param name="sourceExists">Consulta de fuente registrada por nombre de vault y cite-key sin prefijo ni extensión.</param>
     /// <param name="otherVaults">Otros vaults de la instalación para resolver referencias a sus páginas.</param>
     public VaultPages(DiscoveredVault vault, Func<string, string, bool> sourceExists,
-        IEnumerable<DiscoveredVault>? otherVaults = null)
+        IEnumerable<DiscoveredVault>? otherVaults = null) : this(vault, sourceExists, otherVaults, null)
+    {
+    }
+
+    /// <inheritdoc cref="VaultPages(DiscoveredVault, Func{string, string, bool}, IEnumerable{DiscoveredVault})" />
+    /// <param name="mermaidValidator">Auxiliar de la instalación. Sin él no se permiten escrituras con Mermaid.</param>
+    public VaultPages(DiscoveredVault vault, Func<string, string, bool> sourceExists,
+        IEnumerable<DiscoveredVault>? otherVaults, IMermaidValidator? mermaidValidator)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(sourceExists);
         _vault = vault;
         _sourceExists = sourceExists;
+        _mermaidValidator = mermaidValidator;
         _vaults = (otherVaults ?? []).Append(vault).ToDictionary(item => item.Name, StringComparer.Ordinal);
     }
 
@@ -54,9 +63,11 @@ public sealed class VaultPages
             var slug = SlugOf(path);
             var document = PageDocument.Parse(path, markdown, _vault.Name);
             diagnostics.AddRange(document.Diagnostics);
+            var blocks = PageMermaid.Check(document, path, slug, _mermaidValidator, diagnostics, writing: false);
             var hasReference = CheckReferences(document, path, slug, scans, diagnostics);
             pages.Add(new VaultPage(path, slug, markdown, document.Body,
-                document.Frontmatter.Language ?? _vault.Config.Language, document.Frontmatter, !hasReference));
+                document.Frontmatter.Language ?? _vault.Config.Language, document.Frontmatter, !hasReference)
+                { MermaidBlocks = blocks });
         }
 
         return new VaultPageCatalog(pages.OrderBy(page => page.Path, StringComparer.Ordinal).ToArray(),
@@ -150,6 +161,7 @@ public sealed class VaultPages
             }
         }
 
+        PageMermaid.Check(document, path, slug, _mermaidValidator, diagnostics, writing: true);
         var hasReference = CheckReferences(document, path, slug, scans, diagnostics);
         if (author == PageAuthor.Agent && !hasReference)
         {
@@ -157,9 +169,10 @@ public sealed class VaultPages
                 "required_reference"));
         }
 
-        return diagnostics.Count == 0 && slug is not null
-            ? new PageWriteResult(new PreparedPageWrite(path, slug, document.Serialize()), [])
-            : new PageWriteResult(null, OrderDiagnostics(diagnostics));
+        var write = slug is not null && diagnostics.All(item => item.Severity != PageDiagnosticSeverity.Error)
+            ? new PreparedPageWrite(path, slug, document.Serialize())
+            : null;
+        return new PageWriteResult(write, OrderDiagnostics(diagnostics));
     }
 
     private bool CheckReferences(PageDocument document, string path, string? slug,
@@ -402,6 +415,7 @@ public sealed class VaultPages
     private static PageDiagnostic[] OrderDiagnostics(IEnumerable<PageDiagnostic> diagnostics) =>
         diagnostics.OrderBy(item => item.PagePath, StringComparer.Ordinal)
             .ThenBy(item => item.FieldPath, StringComparer.Ordinal)
+            .ThenBy(item => item.Line)
             .ThenBy(item => item.Code, StringComparer.Ordinal)
             .ToArray();
 

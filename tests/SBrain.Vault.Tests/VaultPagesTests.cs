@@ -53,12 +53,14 @@ public sealed class VaultPagesTests
     public void Inspect_ClassifiesByFrontmatterAndPreservesCommonFields(string type, string fields, PageType expected)
     {
         var vault = MakeVault("personal", language: "en");
+        using var diagrams = expected == PageType.Diagram ? new NodeMermaidValidator(MermaidTests.EngineDirectory()) : null;
         _sources.Add(("personal", "manual"));
         Put(vault, "wiki/base.md", Minimum);
         Put(vault, "wiki/entidades/otra/nota.md",
-            Markdown($"type: {type}\ntitle: Ñandú\nsummary: Un resumen\nlang: es\ntags: [tema, clave-2]\n{fields}"));
+            Markdown($"type: {type}\ntitle: Ñandú\nsummary: Un resumen\nlang: es\ntags: [tema, clave-2]\n{fields}",
+                diagrams is null ? "" : "De inicio a fin.\n\n```mermaid\nflowchart TD\nA --> B\n```\n"));
 
-        var catalog = Pages(vault).Inspect();
+        var catalog = new VaultPages(vault, (name, key) => _sources.Contains((name, key)), otherVaults: null, diagrams).Inspect();
         var page = catalog.Find("nota");
 
         Assert.IsNotNull(page);
