@@ -1,0 +1,417 @@
+using System.Text;
+
+namespace SBrain.Vault;
+
+public sealed class VaultPages
+{
+    private readonly DiscoveredVault _vault;
+    private readonly Func<string, string, bool> _sourceExists;
+    private readonly Dictionary<string, DiscoveredVault> _vaults;
+
+    /// <param name="vault">Vault cuyas páginas se leen o escriben.</param>
+    /// <param name="sourceExists">Consulta de fuente registrada por nombre de vault y cite-key sin prefijo ni extensión.</param>
+    /// <param name="otherVaults">Otros vaults de la instalación para resolver referencias a sus páginas.</param>
+    public VaultPages(DiscoveredVault vault, Func<string, string, bool> sourceExists,
+        IEnumerable<DiscoveredVault>? otherVaults = null)
+    {
+        ArgumentNullException.ThrowIfNull(vault);
+        ArgumentNullException.ThrowIfNull(sourceExists);
+        _vault = vault;
+        _sourceExists = sourceExists;
+        _vaults = (otherVaults ?? []).Append(vault).ToDictionary(item => item.Name, StringComparer.Ordinal);
+    }
+
+    /// <summary>Lee las páginas sin modificar ningún fichero, aunque el frontmatter no sea válido.</summary>
+    public VaultPageCatalog Inspect()
+    {
+        var scan = Scan(_vault);
+        var scans = new Dictionary<string, WikiScan>(StringComparer.Ordinal) { [_vault.Name] = scan };
+        var diagnostics = new List<PageDiagnostic>(scan.Diagnostics);
+        var pages = new List<VaultPage>();
+        var ambiguous = new List<string>();
+        foreach (var (slug, paths) in scan.PathsBySlug)
+        {
+            if (paths.Count > 1)
+            {
+                ambiguous.Add(slug);
+                foreach (var path in paths)
+                {
+                    diagnostics.Add(DuplicateSlug(path, slug));
+                }
+            }
+        }
+
+        foreach (var path in scan.FilesByPath.Keys)
+        {
+            var read = ReadPage(scan, path);
+            if (read.Error is { } error)
+            {
+                diagnostics.Add(error);
+                continue;
+            }
+
+            var markdown = read.Markdown!;
+            var slug = SlugOf(path);
+            var document = PageDocument.Parse(path, markdown, _vault.Name);
+            diagnostics.AddRange(document.Diagnostics);
+            var hasReference = CheckReferences(document, path, slug, scans, diagnostics);
+            pages.Add(new VaultPage(path, slug, markdown, document.Body,
+                document.Frontmatter.Language ?? _vault.Config.Language, document.Frontmatter, !hasReference));
+        }
+
+        return new VaultPageCatalog(pages.OrderBy(page => page.Path, StringComparer.Ordinal).ToArray(),
+            OrderDiagnostics(diagnostics), ambiguous);
+    }
+
+    /// <summary>Valida la creación y prepara sus bytes canónicos. No modifica el vault.</summary>
+    /// <param name="folderPath">Directorio relativo al vault, empezando por <c>wiki</c> y separado por <c>/</c>.</param>
+    /// <param name="markdown">Página completa con su bloque de frontmatter.</param>
+    /// <param name="author">Actor de la escritura.</param>
+    /// <param name="slug">Si se omite, se deriva del título, sin sufijos automáticos.</param>
+    public PageWriteResult PrepareCreate(string folderPath, string markdown, PageAuthor author, string? slug = null)
+    {
+        ArgumentNullException.ThrowIfNull(folderPath);
+        return Prepare(folderPath, markdown, author, slug, creating: true);
+    }
+
+    /// <summary>Valida la edición de una ruta existente y prepara sus bytes canónicos sin cambiar el slug.</summary>
+    /// <param name="pagePath">Ruta relativa al vault, por ejemplo <c>wiki/redes/vlan.md</c>.</param>
+    /// <param name="markdown">Página completa con su bloque de frontmatter.</param>
+    /// <param name="author">Actor de la escritura.</param>
+    public PageWriteResult PrepareUpdate(string pagePath, string markdown, PageAuthor author)
+    {
+        ArgumentNullException.ThrowIfNull(pagePath);
+        return Prepare(pagePath, markdown, author, null, creating: false);
+    }
+
+    private PageWriteResult Prepare(string path, string markdown, PageAuthor author, string? slug, bool creating)
+    {
+        ArgumentNullException.ThrowIfNull(markdown);
+        if (author is not (PageAuthor.Owner or PageAuthor.Agent))
+        {
+            throw new ArgumentOutOfRangeException(nameof(author));
+        }
+
+        var diagnostics = new List<PageDiagnostic>();
+        if (!IsValidEncoding(markdown))
+        {
+            return new PageWriteResult(null,
+                [Error(path, "$", "El contenido debe poder codificarse en UTF-8.", "invalid_encoding")]);
+        }
+
+        var document = PageDocument.Parse(path, markdown, _vault.Name);
+        if (creating)
+        {
+            if (!IsWikiFolder(path))
+            {
+                diagnostics.Add(Error(path, "path", "La carpeta debe estar en wiki/ y usar nombres conformes.", "invalid_folder"));
+            }
+
+            slug ??= document.Frontmatter.Title is { } title ? PageNames.DeriveSlug(title) : null;
+            if (slug is not null)
+            {
+                if (PageNames.IsValid(slug))
+                {
+                    path += "/" + slug + ".md";
+                }
+                else
+                {
+                    diagnostics.Add(InvalidSlug(path));
+                    slug = null;
+                }
+            }
+        }
+        else if (IsWikiPagePath(path))
+        {
+            slug = SlugOf(path);
+        }
+        else
+        {
+            diagnostics.Add(Error(path, "path", "La ruta debe identificar un fichero .md conforme en wiki/.", "invalid_path"));
+        }
+
+        diagnostics.AddRange(document.Diagnostics.Select(error => error with { PagePath = path }));
+        var scans = new Dictionary<string, WikiScan>(StringComparer.Ordinal);
+        if (slug is not null)
+        {
+            var scan = Scan(_vault);
+            scans.Add(_vault.Name, scan);
+            diagnostics.AddRange(scan.Diagnostics.Where(error => error.Code == "scan_error" ||
+                (error.Code is "linked_entry" or "invalid_folder" or "invalid_extension" or "invalid_slug") &&
+                BlocksPath(error.PagePath, path)));
+            var paths = scan.PathsBySlug.GetValueOrDefault(slug);
+            if (creating && paths is not null)
+            {
+                diagnostics.Add(DuplicateSlug(path, slug));
+            }
+            else if (!creating && (paths is null || !paths.Contains(path, StringComparer.Ordinal)))
+            {
+                diagnostics.Add(Error(path, "path", "La página que se quiere editar no existe.", "missing_page"));
+            }
+        }
+
+        var hasReference = CheckReferences(document, path, slug, scans, diagnostics);
+        if (author == PageAuthor.Agent && !hasReference)
+        {
+            diagnostics.Add(Error(path, "references", "Una escritura de agente exige al menos una referencia válida.",
+                "required_reference"));
+        }
+
+        return diagnostics.Count == 0 && slug is not null
+            ? new PageWriteResult(new PreparedPageWrite(path, slug, document.Serialize()), [])
+            : new PageWriteResult(null, OrderDiagnostics(diagnostics));
+    }
+
+    private bool CheckReferences(PageDocument document, string path, string? slug,
+        Dictionary<string, WikiScan> scans, List<PageDiagnostic> diagnostics)
+    {
+        var hasReference = false;
+        foreach (var reference in document.References)
+        {
+            if (reference.Field != "based_on")
+            {
+                if (_sourceExists(reference.Vault, reference.Slug))
+                {
+                    hasReference = true;
+                    continue;
+                }
+            }
+            else
+            {
+                if (reference.Vault == _vault.Name && reference.Slug == slug)
+                {
+                    AddError("La página no puede referenciarse a sí misma en 'based_on'.", "self_reference");
+                    continue;
+                }
+
+                if (GetScan(reference.Vault) is { } scan)
+                {
+                    if (scan.Diagnostics.Any(error => error.Code == "scan_error"))
+                    {
+                        AddError($"No se pudo inspeccionar el vault '{reference.Vault}'.", "reference_read_error");
+                        continue;
+                    }
+
+                    if (scan.PathsBySlug.TryGetValue(reference.Slug, out var paths))
+                    {
+                        if (paths.Count > 1)
+                        {
+                            AddError($"La referencia '{reference.Value}' es ambigua.", "ambiguous_reference");
+                            continue;
+                        }
+
+                        if (ReadPage(scan, paths[0]).Error is { } readError)
+                        {
+                            AddError($"No se pudo leer el destino '{reference.Value}': {readError.Message}", "reference_read_error");
+                            continue;
+                        }
+
+                        hasReference = true;
+                        continue;
+                    }
+                }
+            }
+
+            AddError($"No existe un destino para la referencia '{reference.Value}'.", "missing_reference");
+            continue;
+
+            void AddError(string reason, string code) =>
+                diagnostics.Add(new PageDiagnostic(path, reference.Field, reference.FieldPath, reason, code));
+        }
+
+        return hasReference;
+
+        WikiScan? GetScan(string name)
+        {
+            if (!scans.TryGetValue(name, out var scan) && _vaults.TryGetValue(name, out var vault))
+            {
+                scan = Scan(vault);
+                scans.Add(name, scan);
+            }
+
+            return scan;
+        }
+    }
+
+    private static WikiScan Scan(DiscoveredVault vault)
+    {
+        var result = new WikiScan();
+        var pending = new Stack<(DirectoryInfo Directory, string Path)>();
+        try
+        {
+            var root = new DirectoryInfo(vault.FolderPath);
+            if (!root.Exists)
+            {
+                result.Diagnostics.Add(Error("wiki", "path", "No se encuentra el directorio del vault.", "scan_error"));
+                return result;
+            }
+
+            if (IsLink(root))
+            {
+                result.Diagnostics.Add(Error("wiki", "path", "No se inspecciona un vault enlazado.", "scan_error"));
+                return result;
+            }
+
+            foreach (var entry in root.EnumerateFileSystemInfos().Where(entry =>
+                         entry.Name.Equals("wiki", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (entry is DirectoryInfo wiki && entry.Name == "wiki" && !IsLink(entry))
+                {
+                    pending.Push((wiki, "wiki"));
+                }
+                else
+                {
+                    result.Diagnostics.Add(Error(entry.Name, "path", "wiki debe ser un directorio real con ese nombre.",
+                        "invalid_folder"));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            result.Diagnostics.Add(Error("wiki", "path", $"No se pudo inspeccionar wiki/: {ex.Message}", "scan_error"));
+        }
+
+        while (pending.TryPop(out var next))
+        {
+            try
+            {
+                foreach (var entry in next.Directory.EnumerateFileSystemInfos())
+                {
+                    var path = next.Path + "/" + entry.Name;
+                    if (IsLink(entry))
+                    {
+                        result.Diagnostics.Add(Error(path, "path", "No se admiten enlaces del sistema de ficheros en wiki/.",
+                            "linked_entry"));
+                    }
+                    else if (entry is DirectoryInfo folder)
+                    {
+                        if (!PageNames.IsValid(entry.Name))
+                        {
+                            result.Diagnostics.Add(Error(path, "path", "El nombre de carpeta no es conforme.", "invalid_folder"));
+                        }
+                        else
+                        {
+                            pending.Push((folder, path));
+                        }
+                    }
+                    else if (!entry.Name.EndsWith(".md", StringComparison.Ordinal))
+                    {
+                        result.Diagnostics.Add(Error(path, "extension", "En wiki/ solo se admiten ficheros .md en minúscula.",
+                            "invalid_extension"));
+                    }
+                    else
+                    {
+                        var slug = SlugOf(path);
+                        if (!PageNames.IsValid(slug))
+                        {
+                            result.Diagnostics.Add(InvalidSlug(path));
+                        }
+                        else
+                        {
+                            result.FilesByPath.Add(path, entry.FullName);
+                            if (!result.PathsBySlug.TryGetValue(slug, out var paths))
+                            {
+                                paths = [];
+                                result.PathsBySlug.Add(slug, paths);
+                            }
+
+                            paths.Add(path);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                result.Diagnostics.Add(Error(next.Path, "path", $"No se pudo inspeccionar la carpeta: {ex.Message}", "scan_error"));
+            }
+        }
+
+        return result;
+    }
+
+    private static PageRead ReadPage(WikiScan scan, string path)
+    {
+        if (scan.Reads.TryGetValue(path, out var read))
+        {
+            return read;
+        }
+
+        try
+        {
+            var markdown = PageDocument.Utf8.GetString(File.ReadAllBytes(scan.FilesByPath[path]));
+            read = new PageRead(markdown, null);
+        }
+        catch (DecoderFallbackException)
+        {
+            read = new PageRead(null, Error(path, "$", "La página no está codificada en UTF-8 válido.", "invalid_encoding"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            read = new PageRead(null, Error(path, "path", $"No se pudo leer la página: {ex.Message}", "read_error"));
+        }
+
+        scan.Reads.Add(path, read);
+        return read;
+    }
+
+    private static bool IsValidEncoding(string markdown)
+    {
+        try
+        {
+            _ = PageDocument.Utf8.GetByteCount(markdown);
+            return true;
+        }
+        catch (EncoderFallbackException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsLink(FileSystemInfo info) => (info.Attributes & FileAttributes.ReparsePoint) != 0;
+
+    private static bool BlocksPath(string entry, string path)
+    {
+        var comparison = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        return path.Equals(entry, comparison) || path.StartsWith(entry + "/", comparison);
+    }
+
+    private static bool IsWikiFolder(string path)
+    {
+        var parts = path.Split('/');
+        return parts[0] == "wiki" && parts.Skip(1).All(part => PageNames.IsValid(part));
+    }
+
+    private static bool IsWikiPagePath(string path)
+    {
+        var separator = path.LastIndexOf('/');
+        return separator >= 0 && path.EndsWith(".md", StringComparison.Ordinal) &&
+            IsWikiFolder(path[..separator]) && PageNames.IsValid(SlugOf(path));
+    }
+
+    private static string SlugOf(string path) => path[(path.LastIndexOf('/') + 1)..^3];
+
+    private static PageDiagnostic InvalidSlug(string path) =>
+        Error(path, "slug", "El slug debe usar de 1 a 80 minúsculas ASCII, dígitos y guiones simples.", "invalid_slug");
+
+    private static PageDiagnostic DuplicateSlug(string path, string slug) =>
+        Error(path, "slug", $"El slug '{slug}' está repetido en el vault.", "duplicate_slug");
+
+    private static PageDiagnostic Error(string path, string field, string message, string code) =>
+        new(path, field, field == "$" ? "$" : "$." + field, message, code);
+
+    private static PageDiagnostic[] OrderDiagnostics(IEnumerable<PageDiagnostic> diagnostics) =>
+        diagnostics.OrderBy(item => item.PagePath, StringComparer.Ordinal)
+            .ThenBy(item => item.FieldPath, StringComparer.Ordinal)
+            .ThenBy(item => item.Code, StringComparer.Ordinal)
+            .ToArray();
+
+    private sealed class WikiScan
+    {
+        internal Dictionary<string, List<string>> PathsBySlug { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, string> FilesByPath { get; } = new(StringComparer.Ordinal);
+        internal Dictionary<string, PageRead> Reads { get; } = new(StringComparer.Ordinal);
+        internal List<PageDiagnostic> Diagnostics { get; } = [];
+    }
+
+    private sealed record PageRead(string? Markdown, PageDiagnostic? Error);
+}
