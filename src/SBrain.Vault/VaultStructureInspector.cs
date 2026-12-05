@@ -19,7 +19,41 @@ public sealed class VaultStructureInspector
     public VaultStructureInspectionResult InspectRepository(string repositoryPath)
     {
         var discovery = new VaultDiscoverer().DiscoverRepository(repositoryPath);
-        return Inspect(discovery);
+        var inspected = Inspect(discovery);
+        if (!Directory.Exists(repositoryPath))
+        {
+            return inspected;
+        }
+
+        var diagnostics = inspected.Diagnostics.ToList();
+        CheckRepositoryFile(VaultFiles.Ignore, "VAULT-005", "gitignore-missing", VaultFiles.HasIgnoreRule);
+        CheckRepositoryFile(".gitattributes", "BIN-005", "gitattributes-missing",
+            bytes => bytes is not null && SourcePaths.HasAttributes(System.Text.Encoding.UTF8.GetString(bytes)));
+        return new VaultStructureInspectionResult
+        {
+            Vaults = inspected.Vaults,
+            Diagnostics = diagnostics.OrderBy(diagnostic => diagnostic.Folder, PathComparer)
+                .ThenBy(diagnostic => diagnostic.Rule, PathComparer)
+                .ThenBy(diagnostic => diagnostic.Path, PathComparer)
+                .ThenBy(diagnostic => diagnostic.Code, PathComparer).ToArray()
+        };
+
+        void CheckRepositoryFile(string path, string rule, string code, Func<byte[]?, bool> isValid)
+        {
+            try
+            {
+                if (!isValid(VaultFiles.Read(repositoryPath, path)))
+                {
+                    diagnostics.Add(new(repositoryPath, repositoryPath, "repository", path, rule,
+                        $"Faltan las reglas obligatorias de '{path}'.", code));
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                diagnostics.Add(new(repositoryPath, repositoryPath, "repository", path, rule,
+                    $"No se pudo comprobar '{path}': {error.Message}", "check-failed"));
+            }
+        }
     }
 
     public VaultStructureInspectionResult Inspect(VaultDiscoveryResult discovery)
@@ -170,5 +204,73 @@ public sealed class VaultStructureInspector
                 $"La entrada raíz '{unexpected}' no está prevista.",
                 "unexpected-entry");
         }
+
+        foreach (var diagnostic in InspectGeneratedFiles(inspected))
+        {
+            yield return diagnostic;
+        }
+    }
+
+    private static IReadOnlyList<VaultDiscoveryDiagnostic> InspectGeneratedFiles(InspectedVault inspected)
+    {
+        var diagnostics = new List<VaultDiscoveryDiagnostic>();
+        Check(VaultFiles.Index, "IDX-009", () =>
+        {
+            if (VaultFiles.Read(inspected.FolderPath, VaultFiles.Index) is { } index &&
+                !index.AsSpan().SequenceEqual(VaultIndex.Generate(inspected.Vault)))
+            {
+                Add(VaultFiles.Index, "IDX-009", "index-stale", "index.md no coincide con el catálogo actual.");
+            }
+        });
+        Check(VaultFiles.Log, "IDX-026", () =>
+        {
+            if (VaultFiles.Read(inspected.FolderPath, VaultFiles.Log) is { } log && !VaultLog.Read(log).IsValid)
+            {
+                Add(VaultFiles.Log, "IDX-026", "log-invalid", "log.md no cumple la gramática del registro.");
+            }
+        });
+        Check(VaultFiles.Rules, "SCH-001", () =>
+        {
+            if (VaultFiles.Read(inspected.FolderPath, VaultFiles.Rules) is { } rules)
+            {
+                foreach (var diagnostic in VaultRules.ValidateSpecific(rules))
+                {
+                    var tooLong = diagnostic.Code == "agents-md-too-long";
+                    Add(VaultFiles.Rules, tooLong ? "SCH-020" : "SCH-001",
+                        tooLong ? diagnostic.Code : "agents-md-invalid", diagnostic.Message);
+                }
+            }
+        });
+        Check("schema", "SCH-015", () =>
+        {
+            var folder = new DirectoryInfo(VaultFiles.SafePath(inspected.FolderPath, "schema"));
+            if (folder.Exists)
+            {
+                foreach (var entry in folder.EnumerateFileSystemInfos().Where(entry => entry.Name != "AGENTS.md"))
+                {
+                    Add($"schema/{entry.Name}", "SCH-015", "file-not-allowed", "schema/ solo admite AGENTS.md.");
+                }
+            }
+            else if (File.Exists(folder.FullName))
+            {
+                Add("schema", "SCH-015", "file-not-allowed", "schema debe ser un directorio.");
+            }
+        });
+        return diagnostics;
+
+        void Check(string path, string rule, Action inspect)
+        {
+            try
+            {
+                inspect();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Add(path, rule, "check-failed", $"No se pudo comprobar '{path}': {error.Message}");
+            }
+        }
+
+        void Add(string path, string rule, string code, string message) =>
+            diagnostics.Add(new(inspected.RepositoryPath, inspected.FolderPath, "structure", path, rule, message, code));
     }
 }

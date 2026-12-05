@@ -26,7 +26,16 @@ public sealed class SourceRepositoryTests
         Assert.AreEqual("Primera línea\n\nSegunda línea", source.IngestNote);
         Assert.AreEqual("source(personal): gestion-de-cambios", repo.Git("log", "-1", "--format=%s"));
         var changed = repo.Git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "HEAD");
-        Assert.AreEqual("personal/" + source.Path + "\0", changed);
+        Assert.AreEqual($"personal/index.md\0personal/log.md\0personal/{source.Path}\0", changed);
+        var generated = new VaultRepository(repo.Path);
+        var snapshot = generated.ReadLog(repo.Vault);
+        var entry = Assert.ContainsSingle(snapshot.Log.Entries);
+        Assert.IsTrue(snapshot.Log.IsValid);
+        Assert.AreEqual("register", entry.Operation);
+        Assert.AreEqual(DateOnly.FromDateTime(source.RegisteredAt.DateTime), entry.Date);
+        Assert.AreEqual(source.Path, entry.Title);
+        Assert.AreEqual(source.CiteKey, entry.Fields["source"]);
+        Assert.AreEqual(result.Commit, generated.FindLogEntryCommit(repo.Vault, snapshot, entry));
         Assert.AreEqual("sin-confirmar.txt", repo.Git("diff", "--cached", "--name-only"));
         using var original = repo.Store.OpenOriginal(repo.Vault, source.CiteKey);
         CollectionAssert.AreEqual(input, Bytes(original));
@@ -55,6 +64,30 @@ public sealed class SourceRepositoryTests
         Assert.IsNull(result.Commit);
         Assert.AreEqual(head, repo.Git("rev-parse", "HEAD"));
         Assert.AreEqual(string.Empty, repo.Git("status", "--porcelain"));
+    }
+
+    [TestMethod]
+    [Description("IDX-016, IDX-018 e IDX-026: conserva el registro previo y no pisa un conflicto local")]
+    public void Register_AnadeAlLogDanadoConfirmadoPeroNoPisaCambiosPreparados()
+    {
+        using var repo = new SourceFixture();
+        const string logPath = "personal/log.md";
+        var file = repo.Write(logPath, "registro antiguo sin gramática"u8);
+        repo.Commit("edición externa de log.md");
+        var registered = repo.Register("apunte.txt", "contenido"u8.ToArray());
+        var log = new VaultRepository(repo.Path).ReadLog(repo.Vault).Log;
+        Assert.IsFalse(log.IsValid);
+        var entry = Assert.ContainsSingle(log.Entries);
+        Assert.AreEqual("apunte", entry.Fields["source"]);
+        Assert.StartsWith("registro antiguo sin gramática\n\n## [", repo.Git("show", "HEAD:personal/log.md"));
+
+        File.AppendAllText(file, "\nEdición pendiente\n");
+        repo.Git("add", logPath);
+        Assert.Throws<IOException>(() => repo.Register("otro.txt", "segundo contenido"u8.ToArray()));
+        Assert.AreEqual(registered.Commit, repo.Git("rev-parse", "HEAD"));
+        Assert.AreEqual($"M  {logPath}", repo.Git("status", "--porcelain"));
+        Assert.EndsWith("\nEdición pendiente\n", File.ReadAllText(file));
+        Assert.IsFalse(File.Exists(Path.Combine(repo.Vault.FolderPath, "raw", "otro.txt")));
     }
 
     [TestMethod]

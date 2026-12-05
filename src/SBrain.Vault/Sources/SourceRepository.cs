@@ -50,16 +50,14 @@ public sealed partial class SourceRepository
     public bool EnsureAttributes()
     {
         var file = SafeWorkingPath(AttributesPath);
-        var exists = File.Exists(file);
-        var contents = exists ? File.ReadAllText(file) : string.Empty;
-        if (SourcePaths.HasAttributes(contents))
+        var contents = File.Exists(file) ? File.ReadAllText(file) : string.Empty;
+        var addition = SourcePaths.AdditionalAttributes(contents);
+        if (addition.Length == 0)
         {
             return false;
         }
 
-        File.AppendAllText(file, (contents.Length == 0 || contents.EndsWith('\n') ? "" : "\n") +
-            "\n# S-Brain: almacenamiento de raw/ (BIN-001 a BIN-005)\n" +
-            string.Join('\n', SourcePaths.AttributeRules) + "\n", new UTF8Encoding(false));
+        File.AppendAllText(file, addition, new UTF8Encoding(false));
         return true;
     }
 

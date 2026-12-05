@@ -35,9 +35,16 @@ public sealed class VaultLoader
                 Error("vault.yaml", "$", "El fichero vault.yaml no existe.", "missing_file"));
         }
 
+        return Load(() => File.OpenText(vaultFilePath));
+    }
+
+    internal VaultLoadResult LoadText(string content) => Load(() => new StringReader(content));
+
+    private static VaultLoadResult Load(Func<TextReader> open)
+    {
         try
         {
-            using var reader = File.OpenText(vaultFilePath);
+            using var reader = open();
             var yaml = new YamlStream();
             yaml.Load(reader);
 
