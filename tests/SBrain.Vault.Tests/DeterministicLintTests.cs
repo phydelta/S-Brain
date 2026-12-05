@@ -171,7 +171,6 @@ public sealed class DeterministicLintTests
         fixture.Write("cuaderno/raw/sintetico.pdf", "No es un PDF válido");
         fixture.Commit();
         fixture.Git("config", "filter.lfs.process", "git-lfs filter-process --skip");
-        fixture.Write("cuaderno/raw/sintetico.pdf", fixture.Git("show", "HEAD:cuaderno/raw/sintetico.pdf"));
         Assert.ThrowsExactly<InvalidOperationException>(() => new SourceRepository(fixture.Repo));
 
         var lint = new DeterministicLint([new("contenido", fixture.Repo)], fixture.State);
@@ -183,6 +182,8 @@ public sealed class DeterministicLintTests
         var directory = fixture.Git("lfs", "env").Split('\n')
             .Single(line => line.StartsWith("LocalMediaDir=", StringComparison.Ordinal))["LocalMediaDir=".Length..].TrimEnd('\r');
         var local = Assert.ContainsSingle(Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories));
+        // Evita que git status vuelva a guardar el objeto desde el fichero limpio del checkout.
+        fixture.Git("update-index", "--assume-unchanged", "--", "cuaderno/raw/sintetico.pdf");
         File.Move(local, fixture.Prepare(".git/objeto-lfs-oculto"));
         var second = Run(lint);
         var unavailable = Assert.ContainsSingle(second.Findings.Where(item => item.Rule == "check-failed"));
