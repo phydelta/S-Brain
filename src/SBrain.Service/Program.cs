@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
 using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,7 +12,29 @@ var paths = builder.Configuration.GetSection("SBrain");
 var configDirectory = paths["ConfigDirectory"] ?? "/config";
 var options = InstallationOptions.Load(Path.Combine(configDirectory, "repos.yaml"),
     Path.Combine(configDirectory, "settings.yaml"), paths["DataDirectory"] ?? "/data");
-builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenLocalhost(8443, listen => listen.UseHttps()));
+if (args is ["password", "set"])
+{
+    var state = new InstallationState(options.DataDirectory);
+    var first = Console.ReadLine();
+    var second = Console.ReadLine();
+    if (string.IsNullOrEmpty(first) || first != second)
+    {
+        throw new InvalidOperationException("Las dos entradas de contraseña deben coincidir.");
+    }
+    state.SetOwnerPassword(first, TimeProvider.System.GetUtcNow());
+    state.Dispose();
+    return;
+}
+if (paths["Docker"] == "1")
+{
+    builder.WebHost.ConfigureKestrel(kestrel =>
+        kestrel.ListenAnyIP(8443, listen => listen.UseHttps()));
+}
+else
+{
+    builder.WebHost.ConfigureKestrel(kestrel =>
+        kestrel.ListenLocalhost(8443, listen => listen.UseHttps()));
+}
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(_ => new InstallationState(options.DataDirectory));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -26,7 +49,10 @@ builder.Services.AddRazorComponents()
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery();
-builder.Services.AddAuthentication()
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(paths["DataDirectory"] ?? "/data", "dataprotection")))
+    .SetApplicationName("sbrain");
+builder.Services.AddAuthentication("OwnerCookie")
     .AddCookie("OwnerCookie", options =>
     {
         options.Cookie.Name = "sbrain-owner";

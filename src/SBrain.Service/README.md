@@ -20,6 +20,16 @@ Rutas de agente publicadas (todas bajo `/api/v1/`, con token Bearer salvo `statu
 
 Las lecturas se anclan al commit servido: la respuesta incluye `version` y los cursores (HMAC efímero) quedan ligados al vault, los filtros y ese commit; un cursor ajeno, manipulado o de antes de un reinicio devuelve `invalid-arguments`. Si el índice no está disponible, `search` devuelve `index-unavailable` sin resultados parciales. Las propuestas y la política v1 siguen pendientes en [#22](https://github.com/phydelta/S-Brain/issues/22); la web del propietario ([#20](https://github.com/phydelta/S-Brain/issues/20)) usa el escritor y el validador en proceso.
 
+## Demostración Docker local
+
+La comprobación local usa un certificado autofirmado temporal, un vault sin datos reales y una contraseña de demostración incluida solo en `deploy/docker-demo/owner-password.txt`.
+
+```powershell
+docker compose up --build -d
+```
+
+Abrir `https://localhost:8443/login`. Iniciar sesión con la contraseña temporal `SBrain-Demo-2026!`. La persistencia queda en el volumen `sbrain-data`; detenerla con `docker compose down` y conservar los datos.
+
 ## Escrituras e idempotencia
 
 Toda escritura devuelve en cuanto el commit está confirmado en el clon local, sin esperar al remoto: `outcome` (`committed` o `conflict`), `commit`, `version` y `published`, que se recalcula en cada respuesta según el estado de publicación.

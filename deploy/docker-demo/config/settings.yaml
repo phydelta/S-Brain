@@ -1,0 +1,12 @@
+sync:
+  interval_seconds: 3600
+  retry_max_seconds: 900
+lint:
+  full_interval_hours: 24
+git:
+  owner_name: Propietario Demo
+  owner_email: demo@s-brain.invalid
+limits:
+  mcp_response_chars: 40000
+  raw_file_mib: 100
+  source_inline_mib: 5

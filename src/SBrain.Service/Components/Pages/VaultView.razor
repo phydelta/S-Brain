@@ -1,6 +1,6 @@
 @page "/vault/{vaultName}"
 @page "/vault/{vaultName}/page/{slug}"
-@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@attribute [Authorize]
 @rendermode InteractiveServer
 @inject ServiceContent Content
 

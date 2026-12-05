@@ -63,6 +63,17 @@ public sealed class WebOwnerTests
         Assert.IsFalse(source.Contains("https://", StringComparison.OrdinalIgnoreCase));
     }
 
+    [TestMethod]
+    public void DemostracionDockerIncluyeComposeVaultYCredencialLocal()
+    {
+        var root = FindRepository(AppContext.BaseDirectory);
+        Assert.IsTrue(File.Exists(Path.Combine(root, "Dockerfile")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "compose.yaml")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "docker", "docker-entrypoint.sh")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "deploy", "docker-demo", "owner-password.txt")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "deploy", "docker-demo", "vault", "demo", "vault.yaml")));
+    }
+
     private static string FindRepository(string start)
     {
         var directory = new DirectoryInfo(start);

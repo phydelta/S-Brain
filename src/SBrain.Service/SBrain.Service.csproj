@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <Target Name="PrepareMermaidWebAssets" BeforeTargets="Build"
-          Condition="Exists('..\SBrain.Vault\Diagrams\Engine\package.json')">
+          Condition="Exists('..\SBrain.Vault\Diagrams\Engine\package.json') And !Exists('..\SBrain.Vault\Diagrams\Engine\node_modules')">
     <Exec Command="npm ci --ignore-scripts" WorkingDirectory="..\SBrain.Vault\Diagrams\Engine" />
     <MakeDir Directories="wwwroot\mermaid\mermaid" />
     <ItemGroup>
