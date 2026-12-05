@@ -1,6 +1,6 @@
 # Flujo ligero de colaboración
 
-GitHub es la única fuente de verdad del trabajo de S-Brain. La infraestructura se mantiene intencionalmente pequeña: issues, un Project, labels, milestones y revisiones; sin automatizaciones externas.
+GitHub es la única fuente de verdad del trabajo de S-Brain. La infraestructura se mantiene intencionalmente pequeña: issues, labels, milestones, PR y revisiones; sin tableros ni automatizaciones externas.
 
 ## Unidad de trabajo
 
@@ -11,28 +11,35 @@ GitHub es la única fuente de verdad del trabajo de S-Brain. La infraestructura 
 - Una sola label `type:...` clasifica el trabajo (`feature`, `bug` o `spec`) y una label `size:...` estima S, M o L.
 - `agent:ready` significa que el alcance y la aceptación están completos y no hay dependencia abierta.
 
-## Project y estados
+## Estados del trabajo
 
-El [Project S-Brain](https://github.com/users/phydelta/projects/3) usa el campo **Flujo**:
+No se usa un tablero de GitHub Projects. El estado de una issue se deduce de sus labels, su asignación y su PR, que son visibles en la propia issue:
 
-1. **Backlog**: trabajo identificado, todavía no preparado.
-2. **Ready**: criterios completos, dependencias resueltas y listo para asignar.
-3. **In progress**: una issue activa y asignada a un agente.
-4. **Review**: el cambio cumple su validación local y espera revisión.
-5. **Done**: la aceptación se ha revisado y el cambio está cerrado.
+| Estado | Cómo se reconoce |
+|---|---|
+| **Backlog** | Issue abierta, sin `agent:ready`, o con `blocked` por una dependencia o decisión pendiente. |
+| **Ready** | Issue abierta con `agent:ready` y sin `blocked`: criterios completos, dependencias resueltas y lista para asignar. |
+| **In progress** | Issue asignada a un agente o persona, con su rama de trabajo. |
+| **Review** | Hay una PR abierta hacia `main` cuya descripción incluye `Closes #número`; el cambio cumple su validación local y espera revisión. |
+| **Done** | Issue cerrada al fusionar la PR, tras revisar la aceptación. |
 
-Los milestones agrupan incrementos funcionales, no fechas:
+Al resolver la última dependencia de una issue, se retira `blocked` y, si su alcance está completo, se añade `agent:ready`.
+
+Las labels `oleada-NN` agrupan issues que se pueden ejecutar en paralelo dentro de un milestone; antes de iniciar una, se consultan sus dependencias.
+
+Los milestones agrupan incrementos funcionales, no fechas. Se consultan en la [lista de milestones](https://github.com/phydelta/S-Brain/milestones):
 
 - `v0 — primera entrega usable`;
+- `v0.1 — web con Ph4Blazor y vault de ejemplo`;
 - `v1 — producto completo`.
 
 ## Flujo orquestador → desarrollo → tests
 
-1. **Orquestador:** selecciona una issue `Ready`, comprueba dependencias y asigna un agente. Mueve la issue a `In progress`. No mantiene más de una issue activa por agente.
+1. **Orquestador:** selecciona una issue `Ready` (con `agent:ready` y sin `blocked`), comprueba dependencias y la asigna a un agente, lo que la pone en `In progress`. No mantiene más de una issue activa por agente.
 2. **Desarrollo:** antes de implementar, compilar, depurar, revisar MSBuild o analizar rendimiento en .NET, inspecciona [`dotnet/skills`](https://github.com/dotnet/skills) y carga solo los recursos pertinentes: por ejemplo, skills/plugins de .NET, web o datos. Implementa solo el alcance aceptado, mantiene las dependencias explícitas y valida el cambio con los criterios de la issue. No abre una PR salvo petición expresa ni fusiona.
 3. **Tests:** antes de diseñar, generar, ejecutar, depurar o auditar pruebas .NET, inspecciona [`dotnet/skills`](https://github.com/dotnet/skills) y carga solo el mínimo conjunto de recursos de testing y de la categoría que cubre la tarea. Ejecuta la validación indicada, distingue entre fallos del cambio y limitaciones del entorno, y deja evidencia revisable.
 4. **Revisión:** el propietario revisa el diff, los resultados y los efectos sobre la especificación. Si es necesario un ADR sucesor, se crea antes de fusionar.
-5. **Cierre:** al aceptar el cambio, se mueve a `Done` y se cierra la issue. El propietario es quien fusiona una PR.
+5. **Cierre:** al aceptar el cambio, el propietario fusiona la PR y `Closes #número` cierra la issue (`Done`). La rama se elimina automáticamente tras el merge.
 
 ## Skills oficiales de .NET
 
@@ -43,9 +50,9 @@ Los milestones agrupan incrementos funcionales, no fechas:
 
 ## Regla de gobierno
 
-No se configuran bots, workflows externos ni automatizaciones que muevan estados. Las transiciones y las etiquetas son deliberadas para mantener una trazabilidad visible y adecuada a un solo desarrollador.
+No se configuran bots, workflows externos ni automatizaciones que cambien labels, asignaciones o estados. Las transiciones son deliberadas para mantener una trazabilidad visible y adecuada a un solo desarrollador.
 
-Sí se permite un workflow interno de GitHub Actions que valide mediante build y pruebas las pull requests dirigidas a `main`, sin crear servicios ni mover estados del Project. Para ejecutar localmente la suite completa:
+Sí se permite un workflow interno de GitHub Actions que valide mediante build y pruebas las pull requests dirigidas a `main`, sin crear servicios ni cambiar labels, asignaciones o estados de las issues. Para ejecutar localmente la suite completa:
 
 ```powershell
 dotnet test SBrain.sln --nologo
