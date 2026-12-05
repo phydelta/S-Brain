@@ -11,6 +11,8 @@ internal sealed record PageDocument(
 {
     internal static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
+    internal int BodyStartLine { get; init; } = 1;
+
     internal static PageDocument Parse(string path, string markdown, string currentVault)
     {
         var diagnostics = new List<PageDiagnostic>();
@@ -25,7 +27,7 @@ internal sealed record PageDocument(
             normalized = normalized[1..];
         }
 
-        if (TrySplitMarkdown(normalized, out var yaml, out var content))
+        if (TrySplitMarkdown(normalized, out var yaml, out var content, out var bodyStartLine))
         {
             body = content;
             fields = PageYaml.Read(yaml, (field, reason, code) => AddError(field, reason, code), out complete);
@@ -55,7 +57,7 @@ internal sealed record PageDocument(
         }
 
         var source = type == PageType.Source ? GetText("source", required: true) : null;
-        if (source is not null && !CheckReference(source, "source", "$.source"))
+        if (source is not null && !CheckReference(source, "source", "$.source", fields["source"].Events[0].Start))
         {
             source = null;
         }
@@ -101,7 +103,7 @@ internal sealed record PageDocument(
 
         return new PageDocument(
             new PageFrontmatter(type, title, summary, language, source, engine, sources, basedOn, tags, extra),
-            body, references, diagnostics);
+            body, references, diagnostics) { BodyStartLine = bodyStartLine };
 
         void AddError(string field, string reason, string code, string? fieldPath = null) =>
             diagnostics.Add(new PageDiagnostic(path, field, fieldPath ?? (field == "$" ? "$" : "$." + field), reason, code));
@@ -195,7 +197,7 @@ internal sealed record PageDocument(
                         continue;
                     }
                 }
-                else if (!CheckReference(item.Value, field, location))
+                else if (!CheckReference(item.Value, field, location, item.Start))
                 {
                     continue;
                 }
@@ -206,7 +208,7 @@ internal sealed record PageDocument(
             return values.AsReadOnly();
         }
 
-        bool CheckReference(string value, string field, string location)
+        bool CheckReference(string value, string field, string location, YamlDotNet.Core.Mark start)
         {
             if (!PageNames.TrySplitReference(value, currentVault, out var vault, out var slug))
             {
@@ -215,10 +217,14 @@ internal sealed record PageDocument(
                 return false;
             }
 
-            references.Add(new PageReference(field, location, value, vault, slug));
+            references.Add(new PageReference(field, location, value, vault, slug,
+                new ReferencePosition((int)start.Line + 1, (int)start.Column, location)));
             return true;
         }
     }
+
+    private Markdig.Syntax.MarkdownDocument? _referenceBody;
+    internal Markdig.Syntax.MarkdownDocument ReferenceBody => _referenceBody ??= ReferenceMarkdown.Parse(Body);
 
     internal byte[] Serialize()
     {
@@ -276,16 +282,18 @@ internal sealed record PageDocument(
         }
     }
 
-    private static bool TrySplitMarkdown(string markdown, out string yaml, out string body)
+    private static bool TrySplitMarkdown(string markdown, out string yaml, out string body, out int bodyStartLine)
     {
         yaml = string.Empty;
         body = markdown;
+        bodyStartLine = 1;
         if (!markdown.StartsWith("---\n", StringComparison.Ordinal))
         {
             return false;
         }
 
         var start = 4;
+        var line = 2;
         while (start < markdown.Length)
         {
             var newline = markdown.IndexOf('\n', start);
@@ -294,14 +302,17 @@ internal sealed record PageDocument(
             {
                 yaml = markdown[4..start];
                 body = newline < 0 ? string.Empty : markdown[(newline + 1)..];
+                bodyStartLine = line + 1;
                 return true;
             }
 
             start = end + 1;
+            line++;
         }
 
         return false;
     }
 }
 
-internal sealed record PageReference(string Field, string FieldPath, string Value, string Vault, string Slug);
+internal sealed record PageReference(string Field, string FieldPath, string Value, string Vault, string Slug,
+    ReferencePosition Position);
