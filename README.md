@@ -53,4 +53,9 @@ dotnet test SBrain.sln --nologo
 
 Las pruebas usan fixtures locales y no realizan acceso a red.
 
+Las pull requests dirigidas a `main` ejecutan el workflow **PR validation**,
+que restaura la solución y ejecuta todas las pruebas existentes sin filtros.
+El resultado se consulta en la pestaña **Actions** de la PR o en la sección
+**Checks** de la página de la pull request.
+
 Este repositorio es público. No publiques secretos, credenciales, tokens, rutas privadas ni contenido sensible de un vault.
