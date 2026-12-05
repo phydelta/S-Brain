@@ -15,6 +15,12 @@ public sealed partial class SourceRepository
     private readonly long _maxBytes;
 
     public SourceRepository(string repositoryPath, long maxBytes = DefaultMaxBytes)
+        : this(repositoryPath, maxBytes, requireWritableLfs: true) { }
+
+    internal static SourceRepository OpenForInspection(string repositoryPath, long maxBytes) =>
+        new(repositoryPath, maxBytes, requireWritableLfs: false);
+
+    private SourceRepository(string repositoryPath, long maxBytes, bool requireWritableLfs)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxBytes);
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryPath));
@@ -25,6 +31,11 @@ public sealed partial class SourceRepository
         if (!PathEquals(_root, gitRoot))
         {
             throw new ArgumentException("Se necesita la raíz del repositorio de contenido.", nameof(repositoryPath));
+        }
+
+        if (!requireWritableLfs)
+        {
+            return;
         }
 
         try

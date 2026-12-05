@@ -50,7 +50,7 @@ internal static class ReferenceMarkdown
         return builder.Build();
     }
 
-    private sealed class ReferenceInline(List<ReferenceToken> tokens) : LeafInline
+    internal sealed class ReferenceInline(List<ReferenceToken> tokens) : LeafInline
     {
         internal IReadOnlyList<ReferenceToken> Tokens { get; } = tokens;
     }
