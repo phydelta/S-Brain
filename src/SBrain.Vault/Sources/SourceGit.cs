@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace SBrain.Vault;
 
-internal sealed class SourceGit(string repositoryPath)
+internal sealed class SourceGit(string repositoryPath, string? indexPath = null, bool skipSmudge = false)
 {
     internal string Text(params string[] arguments) => Encoding.UTF8.GetString(Bytes(arguments));
 
@@ -26,8 +26,10 @@ internal sealed class SourceGit(string repositoryPath)
     }
 
     internal void Run(string[] arguments, byte[]? input = null, Action<Stream>? output = null,
-        DateTimeOffset? committerDate = null)
+        DateTimeOffset? committerDate = null, GitAuthor? author = null, bool systemCommitter = false,
+        CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo("git")
         {
             WorkingDirectory = repositoryPath,
@@ -40,11 +42,40 @@ internal sealed class SourceGit(string repositoryPath)
         };
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
         info.Environment["GCM_INTERACTIVE"] = "never";
-        info.Environment.Remove("GIT_LFS_SKIP_SMUDGE");
+        if (skipSmudge)
+        {
+            info.Environment["GIT_LFS_SKIP_SMUDGE"] = "1";
+        }
+        else
+        {
+            info.Environment.Remove("GIT_LFS_SKIP_SMUDGE");
+        }
+
         info.Environment.Remove("GIT_LFS_SKIP_DOWNLOAD_ERRORS");
+        if (indexPath is not null)
+        {
+            info.Environment["GIT_INDEX_FILE"] = indexPath;
+        }
+
+        if (author is not null)
+        {
+            info.Environment["GIT_AUTHOR_NAME"] = author.Name;
+            info.Environment["GIT_AUTHOR_EMAIL"] = author.Email;
+            if (author.Date is { } authorDate)
+            {
+                info.Environment["GIT_AUTHOR_DATE"] = FormatDate(authorDate);
+            }
+        }
+
+        if (systemCommitter)
+        {
+            info.Environment["GIT_COMMITTER_NAME"] = "S-Brain";
+            info.Environment["GIT_COMMITTER_EMAIL"] = "system@s-brain.invalid";
+        }
+
         if (committerDate is { } date)
         {
-            info.Environment["GIT_COMMITTER_DATE"] = date.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+            info.Environment["GIT_COMMITTER_DATE"] = FormatDate(date);
         }
 
         info.ArgumentList.Add("--no-pager");
@@ -64,6 +95,20 @@ internal sealed class SourceGit(string repositoryPath)
             throw new IOException("No se pudo ejecutar Git; compruebe la instalación.", error);
         }
 
+        using var cancelled = cancellationToken.Register(() =>
+        {
+            try
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+            }
+            catch (InvalidOperationException) when (process.HasExited)
+            {
+                // Git terminó antes de que se pudiera interrumpir.
+            }
+        });
         var stderr = process.StandardError.ReadToEndAsync();
         var stdin = WriteInput(process, input);
         try
@@ -71,9 +116,16 @@ internal sealed class SourceGit(string repositoryPath)
             var stdout = process.StandardOutput.BaseStream;
             (output ?? (stream => stream.CopyTo(Stream.Null)))(stdout);
             process.WaitForExit();
+            cancellationToken.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
             {
-                throw new SourceGitException(arguments[0], process.ExitCode, stderr.GetAwaiter().GetResult().Trim());
+                var operation = 0;
+                while (arguments[operation] == "-c")
+                {
+                    operation += 2;
+                }
+
+                throw new SourceGitException(arguments[operation], process.ExitCode, stderr.GetAwaiter().GetResult().Trim());
             }
 
             stdin.GetAwaiter().GetResult();
@@ -88,17 +140,8 @@ internal sealed class SourceGit(string repositoryPath)
         }
     }
 
-    internal DateTimeOffset CommitterDate()
-    {
-        var identity = Text("var", "GIT_COMMITTER_IDENT").TrimEnd('\r', '\n');
-        var lastSpace = identity.LastIndexOf(' ');
-        var previousSpace = identity.LastIndexOf(' ', lastSpace - 1);
-        var offset = identity[(lastSpace + 1)..];
-        var minutes = 60 * int.Parse(offset.AsSpan(1, 2), CultureInfo.InvariantCulture) +
-            int.Parse(offset.AsSpan(3, 2), CultureInfo.InvariantCulture);
-        var timestamp = long.Parse(identity.AsSpan(previousSpace + 1, lastSpace - previousSpace - 1), CultureInfo.InvariantCulture);
-        return DateTimeOffset.FromUnixTimeSeconds(timestamp).ToOffset(TimeSpan.FromMinutes(offset[0] == '-' ? -minutes : minutes));
-    }
+    private static string FormatDate(DateTimeOffset date) =>
+        date.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
 
     private static async Task WriteInput(Process process, byte[]? input)
     {
@@ -109,6 +152,8 @@ internal sealed class SourceGit(string repositoryPath)
         }
     }
 }
+
+internal sealed record GitAuthor(string Name, string Email, DateTimeOffset? Date = null);
 
 internal sealed class SourceGitException(string operation, int exitCode, string detail)
     : IOException($"Git ({operation}) terminó con código {exitCode}: {detail}")

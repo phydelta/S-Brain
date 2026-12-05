@@ -133,3 +133,4 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0114](0114-roadmap-v0-incluida-en-v1.md) | El roadmap tiene una entrega v0 incluida en v1, que es el producto completo; lo `Futuro` no tiene compromiso | Aceptada | 2026-11-10 | Gitea \#23 (histórico) |
 | [0115](0115-alcance-de-v0.md) | v0 recorre el ciclo completo de la wiki con los formatos definitivos; propuestas, renombrar, borrar, retirar, lint semántico, revisión y objetivos de rendimiento quedan para v1 | Aceptada | 2026-11-10 | Gitea \#23 (histórico) |
 | [0116](0116-github-como-remoto-de-contenido.md) | GitHub como proveedor de repositorios de contenido en v1 | Aceptada | 2026-12-04 | Migración pública a GitHub |
+| [0117](0117-ambito-integro-en-mensajes-de-commit.md) | Preservar el ámbito al truncar la primera línea de un mensaje de commit | Propuesta | 2026-12-05 | #15 |
