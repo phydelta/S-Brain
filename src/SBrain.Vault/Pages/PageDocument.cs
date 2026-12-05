@@ -10,6 +10,7 @@ internal sealed record PageDocument(
     IReadOnlyList<PageDiagnostic> Diagnostics)
 {
     internal static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+    internal int BodyStartLine { get; init; } = 1;
 
     internal static PageDocument Parse(string path, string markdown, string currentVault)
     {
@@ -25,7 +26,7 @@ internal sealed record PageDocument(
             normalized = normalized[1..];
         }
 
-        if (TrySplitMarkdown(normalized, out var yaml, out var content))
+        if (TrySplitMarkdown(normalized, out var yaml, out var content, out var bodyStartLine))
         {
             body = content;
             fields = PageYaml.Read(yaml, (field, reason, code) => AddError(field, reason, code), out complete);
@@ -101,7 +102,7 @@ internal sealed record PageDocument(
 
         return new PageDocument(
             new PageFrontmatter(type, title, summary, language, source, engine, sources, basedOn, tags, extra),
-            body, references, diagnostics);
+            body, references, diagnostics) { BodyStartLine = bodyStartLine };
 
         void AddError(string field, string reason, string code, string? fieldPath = null) =>
             diagnostics.Add(new PageDiagnostic(path, field, fieldPath ?? (field == "$" ? "$" : "$." + field), reason, code));
@@ -276,16 +277,18 @@ internal sealed record PageDocument(
         }
     }
 
-    private static bool TrySplitMarkdown(string markdown, out string yaml, out string body)
+    private static bool TrySplitMarkdown(string markdown, out string yaml, out string body, out int bodyStartLine)
     {
         yaml = string.Empty;
         body = markdown;
+        bodyStartLine = 1;
         if (!markdown.StartsWith("---\n", StringComparison.Ordinal))
         {
             return false;
         }
 
         var start = 4;
+        var line = 2;
         while (start < markdown.Length)
         {
             var newline = markdown.IndexOf('\n', start);
@@ -294,10 +297,12 @@ internal sealed record PageDocument(
             {
                 yaml = markdown[4..start];
                 body = newline < 0 ? string.Empty : markdown[(newline + 1)..];
+                bodyStartLine = line + 1;
                 return true;
             }
 
             start = end + 1;
+            line++;
         }
 
         return false;
