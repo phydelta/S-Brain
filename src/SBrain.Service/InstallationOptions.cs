@@ -11,7 +11,8 @@ internal sealed record RepositoryOptions(string Id, string Remote, string Branch
 internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<RepositoryOptions> Repositories,
     int SyncIntervalSeconds = 60, int SyncRetryMaxSeconds = 900, int LintFullIntervalHours = 24,
     string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", int ResponseChars = 40_000,
-    int RawFileMib = 100, int SourceInlineMib = 5)
+    int RawFileMib = 100, int SourceInlineMib = 5, bool AllowHttp = false, int HttpsPort = 8443,
+    int HttpPort = 8080, string BackupDirectory = "/backups", string BackupTime = "03:00", int BackupKeep = 14)
 {
     private static readonly Regex Identifier = new(@"\A[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant);
     private static readonly Regex ScpRemote = new(@"\A[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[^\s]+\z", RegexOptions.CultureInvariant);
@@ -80,7 +81,11 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         }
 
         var settings = File.Exists(settingsFile) ? Read(settingsFile) : new YamlMappingNode();
-        CheckKeys(settings, "settings.yaml", errors, "sync", "lint", "git", "limits");
+        CheckKeys(settings, "settings.yaml", errors, "server", "network", "session", "limits", "lint",
+            "storage", "backup", "log", "telemetry", "sync", "git", "time_zone");
+        var server = Section(settings, "server", errors, "https_port", "allow_http", "http_port");
+        var network = Section(settings, "network", errors, "allowed", "trusted_proxies");
+        var backup = Section(settings, "backup", errors, "time", "keep");
         var sync = Section(settings, "sync", errors, "interval_seconds", "retry_max_seconds");
         var lint = Section(settings, "lint", errors, "full_interval_hours");
         var git = Section(settings, "git", errors, "owner_name", "owner_email");
@@ -94,11 +99,21 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         var responseChars = Integer(limits, "mcp_response_chars", "limits", 40_000, 1, int.MaxValue, errors);
         var rawFile = Integer(limits, "raw_file_mib", "limits", 100, 1, 1_000_000, errors);
         var inline = Integer(limits, "source_inline_mib", "limits", 5, 1, 1_000_000, errors);
+        var httpsPort = Integer(server, "https_port", "server", 8443, 1, 65535, errors);
+        var httpPort = Integer(server, "http_port", "server", 8080, 1, 65535, errors);
+        var allowHttp = Boolean(server, "allow_http", "server", false, errors);
+        var backupKeep = Integer(backup, "keep", "backup", 14, 1, 3650, errors);
+        var backupTime = Text(backup, "time", "backup", errors, optional: true) ?? "03:00";
+        if (!Regex.IsMatch(backupTime, @"\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z"))
+        {
+            errors.Add("backup.time: se requiere una hora HH:mm.");
+        }
         if (errors.Count != 0)
         {
             throw new InvalidDataException(string.Join(Environment.NewLine, errors));
         }
-        return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email, responseChars, rawFile, inline);
+        return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email,
+            responseChars, rawFile, inline, allowHttp, httpsPort, httpPort, "/backups", backupTime, backupKeep);
     }
 
     private static bool ValidRemote(string remote)
@@ -203,6 +218,24 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
                 return number;
             }
             errors.Add($"{field}.{key}: se requiere un entero entre {min} y {max}.");
+        }
+        return fallback;
+    }
+
+    private static bool Boolean(YamlMappingNode map, string key, string field, bool fallback,
+        List<string> errors)
+    {
+        if (Get(map, key) is { } value)
+        {
+            if (value is YamlScalarNode { Style: ScalarStyle.Plain, Value: "true" })
+            {
+                return true;
+            }
+            if (value is YamlScalarNode { Style: ScalarStyle.Plain, Value: "false" })
+            {
+                return false;
+            }
+            errors.Add($"{field}.{key}: se requiere true o false.");
         }
         return fallback;
     }

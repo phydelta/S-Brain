@@ -59,3 +59,9 @@ El resultado se consulta en la pestaña **Actions** de la PR o en la sección
 **Checks** de la página de la pull request.
 
 Este repositorio es público. No publiques secretos, credenciales, tokens, rutas privadas ni contenido sensible de un vault.
+
+## Despliegue y operación
+
+La demostración Docker reproducible está en `compose.yaml`. En despliegue real,
+consulte [el manual de operación](docs/operacion.md) para HTTPS, secretos,
+copias, restauración y bundles.

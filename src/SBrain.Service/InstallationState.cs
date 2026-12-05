@@ -47,6 +47,12 @@ internal sealed class InstallationState : IDisposable
                     address TEXT NOT NULL,
                     outcome TEXT NOT NULL CHECK(outcome IN ('ok','failed','blocked'))
                 );
+                CREATE TABLE IF NOT EXISTS backup_runs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ran_at INTEGER NOT NULL,
+                    path TEXT,
+                    outcome TEXT NOT NULL CHECK(outcome IN ('ok','failed'))
+                );
                 """;
             command.ExecuteNonQuery();
         }
@@ -207,6 +213,134 @@ internal sealed class InstallationState : IDisposable
         return query.ExecuteNonQuery() == 1 ? name : null;
     }
 
+    internal string IssueAgent(string name, int? expiryDays, DateTimeOffset now)
+    {
+        if (name.Length is < 1 or > 64)
+        {
+            throw new ArgumentException("El nombre del agente debe tener entre 1 y 64 caracteres.");
+        }
+        var token = "sbk_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO api_agents(name, hash, issued_at, expires_at)
+            VALUES($name, $hash, $issued, $expires);
+            """;
+        command.Parameters.AddWithValue("$name", name);
+        command.Parameters.AddWithValue("$hash", hash);
+        command.Parameters.AddWithValue("$issued", now.ToUnixTimeSeconds());
+        command.Parameters.AddWithValue("$expires",
+            expiryDays is null ? DBNull.Value : now.AddDays(expiryDays.Value).ToUnixTimeSeconds());
+        command.ExecuteNonQuery();
+        return token;
+    }
+
+    internal IReadOnlyList<ApiAgentStatus> ListAgents()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT name, issued_at, expires_at, last_used_at, revoked
+            FROM api_agents ORDER BY name;
+            """;
+        var result = new List<ApiAgentStatus>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            result.Add(new(
+                reader.GetString(0),
+                reader.GetInt64(1),
+                reader.IsDBNull(2) ? null : reader.GetInt64(2),
+                reader.IsDBNull(3) ? null : reader.GetInt64(3),
+                reader.GetInt64(4) != 0));
+        }
+        return result;
+    }
+
+    internal bool RevokeAgent(string name)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE api_agents SET revoked = 1 WHERE name = $name;";
+        command.Parameters.AddWithValue("$name", name);
+        return command.ExecuteNonQuery() == 1;
+    }
+
+    internal string CreateBackup(string directory, DateTimeOffset now, int keep)
+    {
+        Directory.CreateDirectory(directory);
+        var finalName = $"state-{now:yyyyMMdd-HHmmss}.sqlite3";
+        var finalPath = Path.Combine(directory, finalName);
+        var temporaryPath = finalPath + ".partial";
+        if (File.Exists(finalPath) || File.Exists(temporaryPath))
+        {
+            throw new IOException($"Ya existe una copia con el nombre '{finalName}'.");
+        }
+        try
+        {
+            using var source = Open();
+            using var destination = new SqliteConnection(
+                new SqliteConnectionStringBuilder { DataSource = temporaryPath, Pooling = false }.ToString());
+            destination.Open();
+            source.BackupDatabase(destination);
+            using var check = destination.CreateCommand();
+            check.CommandText = "PRAGMA quick_check;";
+            if (check.ExecuteScalar() is not "ok")
+            {
+                throw new IOException("La copia SQLite no superó la comprobación de integridad.");
+            }
+            destination.Close();
+            File.Move(temporaryPath, finalPath);
+        }
+        catch
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+            throw;
+        }
+        var copies = Directory.GetFiles(directory, "state-*.sqlite3")
+            .OrderByDescending(path => path, StringComparer.Ordinal).ToArray();
+        if (copies.Length > keep)
+        {
+            foreach (var old in copies.Skip(keep))
+            {
+                File.Delete(old);
+            }
+        }
+        return finalPath;
+    }
+
+    internal void RecordBackup(DateTimeOffset now, string? path, bool success)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO backup_runs(ran_at, path, outcome)
+            VALUES($ran, $path, $outcome);
+            """;
+        command.Parameters.AddWithValue("$ran", now.ToUnixTimeSeconds());
+        command.Parameters.AddWithValue("$path", path is null ? DBNull.Value : path);
+        command.Parameters.AddWithValue("$outcome", success ? "ok" : "failed");
+        command.ExecuteNonQuery();
+    }
+
+    internal BackupStatus LastBackup()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT ran_at, path, outcome FROM backup_runs
+            ORDER BY ran_at DESC, id DESC LIMIT 1;
+            """;
+        using var reader = command.ExecuteReader();
+        return reader.Read()
+            ? new(reader.GetInt64(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetString(2) == "ok")
+            : new(null, null, null);
+    }
+
     private SqliteConnection Open()
     {
         var connection = new SqliteConnection(_connection);
@@ -224,3 +358,6 @@ internal sealed class InstallationState : IDisposable
 
     public void Dispose() => _lease.Dispose();
 }
+
+internal sealed record ApiAgentStatus(string Name, long IssuedAt, long? ExpiresAt, long? LastUsedAt, bool Revoked);
+internal sealed record BackupStatus(long? RanAt, string? Path, bool? Success);

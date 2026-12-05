@@ -49,6 +49,13 @@ internal sealed class VaultInstallation : BackgroundService
     internal Task<VaultSyncStatus> SynchronizeAsync(string repositoryId, CancellationToken cancellationToken) =>
         GetWriter(repositoryId).SyncNowAsync(cancellationToken);
 
+    internal Task<string?> BundlePendingAsync(string repositoryId, CancellationToken cancellationToken) =>
+        GetWriter(repositoryId).BundlePendingAsync(cancellationToken);
+
+    internal Task<string> AdoptRemoteAsync(string repositoryId, bool confirmed,
+        CancellationToken cancellationToken) =>
+        GetWriter(repositoryId).AdoptRemoteAsync(confirmed, cancellationToken);
+
     internal Task<SearchIndexUpdate> RebuildIndexAsync(string repositoryId, string vault, CancellationToken cancellationToken) =>
         GetRepository(repositoryId).RebuildIndexAsync(vault, cancellationToken);
 
