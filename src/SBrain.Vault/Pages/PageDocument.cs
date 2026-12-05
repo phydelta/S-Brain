@@ -10,7 +10,6 @@ internal sealed record PageDocument(
     IReadOnlyList<PageDiagnostic> Diagnostics)
 {
     internal static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
-
     internal int BodyStartLine { get; init; } = 1;
 
     internal static PageDocument Parse(string path, string markdown, string currentVault)

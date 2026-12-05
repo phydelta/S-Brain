@@ -13,7 +13,7 @@ public sealed partial class VaultPages
         foreach (var vault in _vaults.Values.OrderBy(item => item.Name, StringComparer.Ordinal))
         {
             var reader = vault == _vault ? this :
-                new VaultPages(vault, _sourceExists, _vaults.Values.Where(item => item.Name != vault.Name));
+                new VaultPages(vault, _sourceExists, _vaults.Values.Where(item => item.Name != vault.Name), _mermaidValidator);
             var catalog = reader.Inspect(scans, (page, document, pageReferences, validFrontmatter) =>
             {
                 pages.Add(page);
@@ -108,7 +108,12 @@ public sealed partial class VaultPages
                     _ => "broken-link"
                 }, $"No existe el destino '{reference.Target}' en '{reference.TargetVault}'.")
             };
-            yield return new PageDiagnostic(path, "body", FormattableString.Invariant($"$.body:{line}:{column}"), message, code);
+            yield return new PageDiagnostic(path, "body", FormattableString.Invariant($"$.body:{line}:{column}"), message, code)
+            {
+                Line = line,
+                Column = column,
+                Severity = code is "broken-link" or "broken-section" ? PageDiagnosticSeverity.Warning : PageDiagnosticSeverity.Error
+            };
         }
     }
 

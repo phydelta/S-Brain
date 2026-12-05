@@ -25,7 +25,8 @@ internal sealed class SourceGit(string repositoryPath)
         return hash ?? throw new InvalidOperationException("Git no devolvió el objeto solicitado.");
     }
 
-    internal void Run(string[] arguments, byte[]? input = null, Action<Stream>? output = null)
+    internal void Run(string[] arguments, byte[]? input = null, Action<Stream>? output = null,
+        DateTimeOffset? committerDate = null)
     {
         var info = new ProcessStartInfo("git")
         {
@@ -41,6 +42,11 @@ internal sealed class SourceGit(string repositoryPath)
         info.Environment["GCM_INTERACTIVE"] = "never";
         info.Environment.Remove("GIT_LFS_SKIP_SMUDGE");
         info.Environment.Remove("GIT_LFS_SKIP_DOWNLOAD_ERRORS");
+        if (committerDate is { } date)
+        {
+            info.Environment["GIT_COMMITTER_DATE"] = date.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+        }
+
         info.ArgumentList.Add("--no-pager");
         info.ArgumentList.Add("--literal-pathspecs");
         foreach (var argument in arguments)
@@ -80,6 +86,18 @@ internal sealed class SourceGit(string repositoryPath)
                 process.WaitForExit();
             }
         }
+    }
+
+    internal DateTimeOffset CommitterDate()
+    {
+        var identity = Text("var", "GIT_COMMITTER_IDENT").TrimEnd('\r', '\n');
+        var lastSpace = identity.LastIndexOf(' ');
+        var previousSpace = identity.LastIndexOf(' ', lastSpace - 1);
+        var offset = identity[(lastSpace + 1)..];
+        var minutes = 60 * int.Parse(offset.AsSpan(1, 2), CultureInfo.InvariantCulture) +
+            int.Parse(offset.AsSpan(3, 2), CultureInfo.InvariantCulture);
+        var timestamp = long.Parse(identity.AsSpan(previousSpace + 1, lastSpace - previousSpace - 1), CultureInfo.InvariantCulture);
+        return DateTimeOffset.FromUnixTimeSeconds(timestamp).ToOffset(TimeSpan.FromMinutes(offset[0] == '-' ? -minutes : minutes));
     }
 
     private static async Task WriteInput(Process process, byte[]? input)

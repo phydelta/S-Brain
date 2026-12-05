@@ -40,6 +40,11 @@ internal static partial class SourcePaths
         return AttributeRules.All(lines.Contains);
     }
 
+    internal static string AdditionalAttributes(string current) => HasAttributes(current) ? "" :
+        (current.Length == 0 || current.EndsWith('\n') ? "" : "\n") +
+        "\n# S-Brain: almacenamiento de raw/ (BIN-001 a BIN-005)\n" +
+        string.Join('\n', AttributeRules) + "\n";
+
     internal static string DeriveSlug(string name)
     {
         var withoutMarks = new StringBuilder();

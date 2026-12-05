@@ -167,8 +167,10 @@ public sealed class VaultStructureInspectorTests
             File.WriteAllText(
                 System.IO.Path.Combine(folder, "vault.yaml"),
                 "version: 1\nlanguage: es\n");
-            File.WriteAllText(System.IO.Path.Combine(folder, "index.md"), "");
-            File.WriteAllText(System.IO.Path.Combine(folder, "log.md"), "");
+            File.WriteAllText(System.IO.Path.Combine(folder, "index.md"), $"# Índice — {name}\n\n" +
+                "> Generado por S-Brain a partir de las páginas de `wiki/`. No lo edites: se regenera con cada cambio.\n");
+            File.WriteAllText(System.IO.Path.Combine(folder, "log.md"), $"# Registro — {name}\n\n" +
+                "> Lo escribe S-Brain al confirmar cada operación. No lo edites.\n");
             Directory.CreateDirectory(System.IO.Path.Combine(folder, "schema"));
             File.WriteAllText(
                 System.IO.Path.Combine(folder, "schema", "AGENTS.md"),
