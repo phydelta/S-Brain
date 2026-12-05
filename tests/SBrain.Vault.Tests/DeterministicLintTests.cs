@@ -182,6 +182,8 @@ public sealed class DeterministicLintTests
         var directory = fixture.Git("lfs", "env").Split('\n')
             .Single(line => line.StartsWith("LocalMediaDir=", StringComparison.Ordinal))["LocalMediaDir=".Length..].TrimEnd('\r');
         var local = Assert.ContainsSingle(Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories));
+        // Evita que git status vuelva a guardar el objeto desde el fichero limpio del checkout.
+        fixture.Git("update-index", "--assume-unchanged", "--", "cuaderno/raw/sintetico.pdf");
         File.Move(local, fixture.Prepare(".git/objeto-lfs-oculto"));
         var second = Run(lint);
         var unavailable = Assert.ContainsSingle(second.Findings.Where(item => item.Rule == "check-failed"));

@@ -7,11 +7,12 @@ internal sealed class SearchRevision(DiscoveredVault vault)
 {
     private readonly SourceGit _git = new(vault.RepositoryPath);
 
-    internal void ProtectDerivedFiles(string name)
+    internal void ProtectDerivedFiles(string name, string commit)
     {
         var folder = $"{vault.Name}/.kb";
         // Un índice jamás debe sustituir un fichero versionado ni quedar expuesto a git add.
-        if (_git.Text("ls-files", "-z", "--", folder).Length > 0)
+        if (_git.Text("ls-files", "-z", "--", folder).Length > 0 ||
+            _git.Text("ls-tree", "-z", commit, "--", folder).Length > 0)
         {
             throw new IOException("La carpeta de derivados .kb/ contiene ficheros versionados.");
         }

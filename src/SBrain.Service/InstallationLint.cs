@@ -1,0 +1,178 @@
+using System.Threading.Channels;
+using SBrain.Vault;
+
+namespace SBrain.Service;
+
+internal sealed class InstallationLint(
+    RepositoryRuntime[] repositories, InstallationState state, InstallationOptions options, TimeProvider clock,
+    IMermaidValidator? mermaid, ILogger logger)
+{
+    private const string MermaidComponent = "mermaid";
+    private const string LintComponent = "lint-service";
+    private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(1);
+    private readonly Lock _pendingGate = new();
+    private readonly DeterministicLint _engine = DeterministicLint.ForInstallation(
+        repositories.Select(repository => new LintRepository(repository.Id, repository.Root)),
+        state.Database, mermaid, clock: clock);
+    private TaskCompletionSource<LintRunResult>? _pending;
+    private volatile LintRunResult? _lastAttempt;
+
+    internal void RevisionsChanged() => _wake.Writer.TryWrite(true);
+
+    internal LintRunResult Status => _lastAttempt ?? _engine.ReadStatus();
+
+    internal Task<LintRunResult> RequestAsync(CancellationToken cancellationToken)
+    {
+        lock (_pendingGate)
+        {
+            _pending ??= new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _wake.Writer.TryWrite(true);
+            return _pending.Task.WaitAsync(cancellationToken);
+        }
+    }
+
+    internal async Task RunAsync(CancellationToken stopping)
+    {
+        var fullInterval = TimeSpan.FromHours(options.LintFullIntervalHours);
+        var retry = TimeSpan.FromSeconds(options.SyncIntervalSeconds);
+        try
+        {
+            var delay = TimeSpan.Zero;
+            while (!stopping.IsCancellationRequested)
+            {
+                using var tick = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+                var timer = Task.Delay(delay > TimeSpan.FromDays(30) ? TimeSpan.FromDays(30) : delay, clock, tick.Token);
+                var signaled = _wake.Reader.WaitToReadAsync(tick.Token).AsTask();
+                await Task.WhenAny(signaled, timer);
+                await tick.CancelAsync();
+                stopping.ThrowIfCancellationRequested();
+                while (_wake.Reader.TryRead(out _))
+                {
+                }
+
+                TaskCompletionSource<LintRunResult>? requested;
+                lock (_pendingGate)
+                {
+                    requested = _pending;
+                }
+                var status = Status;
+                var due = status.Snapshot?.ComputedAt.Add(fullInterval) ?? clock.GetUtcNow();
+                var mermaidPrior = state.ReadVersion(MermaidComponent);
+                var lintVersion = $"{ServiceVersion.System}/{MermaidEngine.Version}";
+                var force = requested is not null || status.Error is not null || clock.GetUtcNow() >= due ||
+                    state.ReadVersion(LintComponent) != lintVersion || mermaidPrior != MermaidEngine.Version;
+                var writers = repositories.Select(repository => repository.Writer).OfType<VaultSynchronization>().ToArray();
+                if (writers.Length != repositories.Length)
+                {
+                    _lastAttempt = status with { Error = "Falta al menos un clon para el lint de la instalación.",
+                        FailedAt = clock.GetUtcNow() };
+                    Complete(requested, _lastAttempt);
+                    delay = retry;
+                    continue;
+                }
+
+                var mermaidComplete = mermaidPrior == MermaidEngine.Version;
+                try
+                {
+                    var result = await ReadAll(0);
+                    _lastAttempt = result;
+                    if (result.Error is null)
+                    {
+                        state.WriteVersion(LintComponent, lintVersion);
+                        if (mermaidComplete && mermaidPrior != MermaidEngine.Version)
+                        {
+                            state.WriteVersion(MermaidComponent, MermaidEngine.Version);
+                        }
+                    }
+                    else
+                    {
+                        logger.LogWarning("No se completó el lint determinista de la instalación.");
+                    }
+                }
+                catch (Exception error) when (RepositoryRuntime.IsOperational(error))
+                {
+                    _lastAttempt = status with { Error = "No se pudo inspeccionar o guardar el estado de lint.",
+                        FailedAt = clock.GetUtcNow() };
+                    logger.LogWarning("No se completó la inspección de la instalación ({ErrorType}).", error.GetType().Name);
+                }
+                Complete(requested, _lastAttempt);
+                delay = _lastAttempt.Error is null && mermaidComplete
+                    ? TimeSpan.FromTicks(Math.Max(0,
+                        ((_lastAttempt.Snapshot?.ComputedAt ?? clock.GetUtcNow()).Add(fullInterval) - clock.GetUtcNow()).Ticks))
+                    : retry;
+
+                Task<LintRunResult> ReadAll(int index) => index < writers.Length
+                    ? writers[index].ReadCheckoutAsync(() => ReadAll(index + 1), stopping)
+                    : Task.FromResult(Evaluate());
+
+                LintRunResult Evaluate()
+                {
+                    stopping.ThrowIfCancellationRequested();
+                    var unchanged = repositories.Select((repository, index) => (repository.Id, writers[index].Revision))
+                        .All(pair => status.Snapshot?.Commits.GetValueOrDefault(pair.Id) == pair.Revision);
+                    if (!force && unchanged)
+                    {
+                        return status;
+                    }
+                    if (!mermaidComplete)
+                    {
+                        mermaidComplete = InspectMermaid(mermaidPrior, writers);
+                        if (!mermaidComplete)
+                        {
+                            logger.LogWarning("La revalidación de Mermaid no se ha completado; se reintentará.");
+                        }
+                    }
+                    return _engine.Run();
+                }
+            }
+        }
+        finally
+        {
+            lock (_pendingGate)
+            {
+                _pending?.TrySetCanceled(stopping);
+                _pending = null;
+            }
+        }
+    }
+
+    private bool InspectMermaid(string? prior, VaultSynchronization[] writers)
+    {
+        var discovered = repositories.Select((repository, index) =>
+            new VaultDiscoverer().DiscoverRevision(repository.Root, writers[index].Revision)).ToArray();
+        var all = discovered.SelectMany(result => result.Vaults).ToArray();
+        var unique = all.GroupBy(vault => vault.Name, StringComparer.Ordinal)
+            .Where(names => names.Count() == 1).ToDictionary(names => names.Key, names => names.Single(), StringComparer.Ordinal);
+        var sources = new Dictionary<string, SourceCatalog>(StringComparer.Ordinal);
+        var catalogs = MermaidEngine.InspectAfterUpgrade(prior, all.Select(vault =>
+            new VaultPages(vault, (name, key) =>
+            {
+                if (!unique.TryGetValue(name, out var sourceVault))
+                {
+                    return false;
+                }
+                if (!sources.TryGetValue(name, out var catalog))
+                {
+                    sources.Add(name, catalog = new SourceRepository(sourceVault.RepositoryPath).ReadCatalog(sourceVault));
+                }
+                return catalog.Find(key) is not null;
+            }, unique.Values.Where(other => other.Name != vault.Name), mermaid)));
+        return discovered.All(result => result.Diagnostics.Count == 0) &&
+            catalogs.All(catalog => catalog.Diagnostics.All(diagnostic =>
+                    diagnostic.Code is not ("scan_error" or "read_error" or "invalid_encoding" or "linked_entry")) &&
+                catalog.Pages.SelectMany(page => page.MermaidBlocks).All(block =>
+                    block.Validation.Status is not (MermaidValidationStatus.TimedOut or MermaidValidationStatus.Unavailable)));
+    }
+
+    private void Complete(TaskCompletionSource<LintRunResult>? requested, LintRunResult result)
+    {
+        lock (_pendingGate)
+        {
+            if (requested is not null && ReferenceEquals(requested, _pending))
+            {
+                requested.TrySetResult(result);
+                _pending = null;
+            }
+        }
+    }
+}

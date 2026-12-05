@@ -12,6 +12,7 @@ public sealed class DeterministicLint
 
     private readonly LintRepository[] _repositories;
     private readonly string _state;
+    private readonly bool _installationDatabase;
     private readonly IMermaidValidator? _mermaid;
     private readonly long _rawMaxBytes;
     private readonly TimeProvider _clock;
@@ -20,13 +21,25 @@ public sealed class DeterministicLint
 
     public DeterministicLint(IEnumerable<LintRepository> repositories, string stateDirectory,
         IMermaidValidator? mermaid = null, long rawMaxBytes = SourceRepository.DefaultMaxBytes, TimeProvider? clock = null)
+        : this(repositories, stateDirectory, false, mermaid, rawMaxBytes, clock)
+    {
+    }
+
+    public static DeterministicLint ForInstallation(IEnumerable<LintRepository> repositories, string stateDatabase,
+        IMermaidValidator? mermaid = null, long rawMaxBytes = SourceRepository.DefaultMaxBytes, TimeProvider? clock = null) =>
+        new(repositories, stateDatabase, true, mermaid, rawMaxBytes, clock);
+
+    private DeterministicLint(IEnumerable<LintRepository> repositories, string state, bool installationDatabase,
+        IMermaidValidator? mermaid, long rawMaxBytes, TimeProvider? clock)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(rawMaxBytes);
         _repositories = repositories.Select(repo => repo with
         {
             Root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repo.Root))
         }).OrderBy(repo => repo.Id, StringComparer.Ordinal).ToArray();
-        var stateRoot = Path.GetFullPath(stateDirectory);
+        _installationDatabase = installationDatabase;
+        _state = Path.GetFullPath(state);
+        var stateRoot = installationDatabase ? Path.GetDirectoryName(_state)! : _state;
         var roots = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var repo in _repositories)
@@ -40,7 +53,6 @@ public sealed class DeterministicLint
                     nameof(repositories));
             }
         }
-        _state = stateRoot;
         _mermaid = mermaid;
         _rawMaxBytes = rawMaxBytes;
         _clock = clock ?? TimeProvider.System;
@@ -99,7 +111,7 @@ public sealed class DeterministicLint
 
     private LintRunResult ReadState()
     {
-        var path = VaultFiles.SafePath(_state, "lint.db");
+        var path = _installationDatabase ? _state : VaultFiles.SafePath(_state, "lint.db");
         if (!File.Exists(path))
         {
             return new(null);
@@ -107,14 +119,41 @@ public sealed class DeterministicLint
         using var db = new SqliteConnection(ConnectionString(path, SqliteOpenMode.ReadOnly));
         db.Open();
         using var query = db.CreateCommand();
+        if (_installationDatabase)
+        {
+            query.CommandText = "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = 'lint_state'";
+            if (query.ExecuteScalar() is null)
+            {
+                return new(null);
+            }
+        }
         query.CommandText = "SELECT snapshot FROM lint_state WHERE version = 1";
-        return query.ExecuteScalar() is string payload &&
+        var value = query.ExecuteScalar();
+        if (value is null && _installationDatabase)
+        {
+            return new(null);
+        }
+        return value is string payload &&
             JsonSerializer.Deserialize(payload, LintJsonContext.Default.LintRunResult) is { } result
             ? result : throw new IOException("El estado de lint no tiene una instantánea válida.");
     }
 
     private void WriteState(LintRunResult status)
     {
+        if (_installationDatabase)
+        {
+            using var db = new SqliteConnection(ConnectionString(_state, SqliteOpenMode.ReadWrite));
+            db.Open();
+            using var command = db.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE IF NOT EXISTS lint_state(version INTEGER PRIMARY KEY, snapshot TEXT NOT NULL);
+                INSERT INTO lint_state(version, snapshot) VALUES(1, $payload)
+                ON CONFLICT(version) DO UPDATE SET snapshot = excluded.snapshot;
+                """;
+            command.Parameters.AddWithValue("$payload", JsonSerializer.Serialize(status, LintJsonContext.Default.LintRunResult));
+            command.ExecuteNonQuery();
+            return;
+        }
         var path = VaultFiles.SafePath(_state, "lint.db");
         Directory.CreateDirectory(_state);
         var temporary = Path.Combine(_state, $"lint-{Guid.NewGuid():N}.tmp.db");

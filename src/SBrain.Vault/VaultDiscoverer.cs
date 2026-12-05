@@ -78,44 +78,7 @@ public sealed class VaultDiscoverer
                     continue;
                 }
 
-                var nameIsValid = name.Length is >= 1 and <= 64 &&
-                                  VaultNamePattern.IsMatch(name);
-
-                if (!nameIsValid)
-                {
-                    diagnostics.Add(Diagnostic(
-                        repositoryPath,
-                        folderPath,
-                        "name",
-                        "$.name",
-                        "REPO-015",
-                        "El nombre de la carpeta debe usar letras minúsculas ASCII, dígitos y guiones simples, con 1 a 64 caracteres.",
-                        "invalid_vault_name"));
-                }
-
-                var marker = _loader.LoadFile(markerPath);
-                if (!marker.IsValid)
-                {
-                    foreach (var error in marker.Errors)
-                    {
-                        diagnostics.Add(Diagnostic(
-                            repositoryPath,
-                            folderPath,
-                            error.Field,
-                            error.Path,
-                            "REPO-019",
-                            error.Message,
-                            error.Code));
-                    }
-                }
-                else if (nameIsValid)
-                {
-                    vaults.Add(new DiscoveredVault(
-                        name,
-                        repositoryPath,
-                        folderPath,
-                        marker.Config!));
-                }
+                Add(repositoryPath, name, _loader.LoadFile(markerPath), vaults, diagnostics);
             }
         }
         catch (IOException ex)
@@ -141,7 +104,75 @@ public sealed class VaultDiscoverer
                 "read_error"));
         }
 
-        return new VaultDiscoveryResult
+        return Result(vaults, diagnostics);
+    }
+
+    /// <summary>Descubre los vaults de un commit sin depender del checkout.</summary>
+    public VaultDiscoveryResult DiscoverRevision(string repositoryPath, string commit)
+    {
+        if (!SearchRevision.IsCommit(commit))
+        {
+            throw new ArgumentException("Se requiere un identificador completo de commit de Git.", nameof(commit));
+        }
+
+        var git = new SourceGit(repositoryPath);
+        if (git.Text("cat-file", "-t", commit).TrimEnd() != "commit")
+        {
+            throw new IOException("La revisión del vault no identifica un commit.");
+        }
+
+        var files = new VaultGitFiles(repositoryPath, git);
+        var vaults = new List<DiscoveredVault>();
+        var diagnostics = new List<VaultDiscoveryDiagnostic>();
+        foreach (var entry in git.Text("ls-tree", "-dz", commit).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = entry[(entry.IndexOf('\t') + 1)..];
+            var marker = files.Read(commit, $"{name}/vault.yaml", out var nonRegular);
+            if (nonRegular)
+            {
+                diagnostics.Add(Diagnostic(repositoryPath, Path.Combine(repositoryPath, name), "vault.yaml", "$",
+                    "REPO-019", "El marcador del vault debe ser un fichero regular.", "invalid_type"));
+            }
+            else if (marker is not null)
+            {
+                try
+                {
+                    Add(repositoryPath, name, _loader.LoadText(PageDocument.Utf8.GetString(marker).TrimStart('\uFEFF')),
+                        vaults, diagnostics);
+                }
+                catch (System.Text.DecoderFallbackException)
+                {
+                    diagnostics.Add(Diagnostic(repositoryPath, Path.Combine(repositoryPath, name), "vault.yaml", "$",
+                        "REPO-019", "El marcador del vault no está codificado en UTF-8 válido.", "invalid_encoding"));
+                }
+            }
+        }
+        return Result(vaults, diagnostics);
+    }
+
+    private static void Add(string repositoryPath, string name, VaultLoadResult marker, List<DiscoveredVault> vaults,
+        List<VaultDiscoveryDiagnostic> diagnostics)
+    {
+        var folder = Path.Combine(repositoryPath, name);
+        var validName = name.Length is >= 1 and <= 64 && VaultNamePattern.IsMatch(name);
+        if (!validName)
+        {
+            diagnostics.Add(Diagnostic(repositoryPath, folder, "name", "$.name", "REPO-015",
+                "El nombre de la carpeta debe usar letras minúsculas ASCII, dígitos y guiones simples, con 1 a 64 caracteres.",
+                "invalid_vault_name"));
+        }
+        foreach (var error in marker.Errors)
+        {
+            diagnostics.Add(Diagnostic(repositoryPath, folder, error.Field, error.Path, "REPO-019", error.Message, error.Code));
+        }
+        if (validName && marker.Config is not null)
+        {
+            vaults.Add(new(name, repositoryPath, folder, marker.Config));
+        }
+    }
+
+    private static VaultDiscoveryResult Result(List<DiscoveredVault> vaults, List<VaultDiscoveryDiagnostic> diagnostics) =>
+        new()
         {
             Vaults = vaults
                 .OrderBy(vault => vault.Name, StringComparer.Ordinal)
@@ -155,7 +186,6 @@ public sealed class VaultDiscoverer
                 .ThenBy(diagnostic => diagnostic.Code, StringComparer.Ordinal)
                 .ToArray()
         };
-    }
 
     private static VaultDiscoveryDiagnostic Diagnostic(
         string repository,

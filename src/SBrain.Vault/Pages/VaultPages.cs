@@ -8,6 +8,7 @@ public sealed partial class VaultPages
     private readonly Func<string, string, bool> _sourceExists;
     private readonly IMermaidValidator? _mermaidValidator;
     private readonly Dictionary<string, DiscoveredVault> _vaults;
+    private readonly IReadOnlyDictionary<string, string>? _revisions;
 
     /// <param name="vault">Vault cuyas páginas se leen o escriben.</param>
     /// <param name="sourceExists">Consulta de fuente registrada por nombre de vault y cite-key sin prefijo ni extensión,
@@ -22,12 +23,20 @@ public sealed partial class VaultPages
     /// <param name="mermaidValidator">Auxiliar de la instalación. Sin él no se permiten escrituras con Mermaid.</param>
     public VaultPages(DiscoveredVault vault, Func<string, string, bool> sourceExists,
         IEnumerable<DiscoveredVault>? otherVaults, IMermaidValidator? mermaidValidator)
+        : this(vault, sourceExists, otherVaults, mermaidValidator, null)
+    {
+    }
+
+    internal VaultPages(DiscoveredVault vault, Func<string, string, bool> sourceExists,
+        IEnumerable<DiscoveredVault>? otherVaults, IMermaidValidator? mermaidValidator,
+        IReadOnlyDictionary<string, string>? revisions)
     {
         ArgumentNullException.ThrowIfNull(vault);
         ArgumentNullException.ThrowIfNull(sourceExists);
         _vault = vault;
         _sourceExists = sourceExists;
         _mermaidValidator = mermaidValidator;
+        _revisions = revisions;
         _vaults = (otherVaults ?? []).Append(vault).ToDictionary(item => item.Name, StringComparer.Ordinal);
     }
 
@@ -156,8 +165,7 @@ public sealed partial class VaultPages
         var scans = new Dictionary<string, WikiScan>(StringComparer.Ordinal);
         if (slug is not null)
         {
-            var scan = Scan(_vault);
-            scans.Add(_vault.Name, scan);
+            var scan = GetScan(_vault.Name, scans)!;
             diagnostics.AddRange(scan.Diagnostics.Where(error => error.Code == "scan_error" ||
                 (error.Code is "linked_entry" or "invalid_folder" or "invalid_extension" or "invalid_slug") &&
                 BlocksPath(error.PagePath, path)));
@@ -169,6 +177,10 @@ public sealed partial class VaultPages
             else if (!creating && (paths is null || !paths.Contains(path, StringComparer.Ordinal)))
             {
                 diagnostics.Add(Error(path, "path", "La página que se quiere editar no existe.", "missing_page"));
+            }
+            else if (!creating && _revisions is not null && paths is { Count: > 1 })
+            {
+                diagnostics.Add(DuplicateSlug(path, slug));
             }
         }
 
@@ -276,11 +288,42 @@ public sealed partial class VaultPages
     {
         if (!scans.TryGetValue(name, out var scan) && _vaults.TryGetValue(name, out var vault))
         {
-            scan = Scan(vault);
+            scan = _revisions?.GetValueOrDefault(name) is { } revision ? ScanRevision(vault, revision) : Scan(vault);
             scans.Add(name, scan);
         }
 
         return scan;
+    }
+
+    private static WikiScan ScanRevision(DiscoveredVault vault, string revision)
+    {
+        var git = new SourceGit(vault.RepositoryPath);
+        var result = new WikiScan { ReadBytes = id => git.Bytes(["cat-file", "blob", id]) };
+        foreach (var entry in git.Text("ls-tree", "-rz", revision, "--", $"{vault.Name}/wiki")
+                     .Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tab = entry.IndexOf('\t');
+            var metadata = entry[..tab].Split(' ');
+            var path = entry[(tab + vault.Name.Length + 2)..];
+            if (metadata[0] is not ("100644" or "100755"))
+            {
+                result.Diagnostics.Add(Error(path, "path", "La entrada de wiki/ no es un fichero regular.", "linked_entry"));
+                continue;
+            }
+            if (!IsWikiPagePath(path))
+            {
+                result.Diagnostics.Add(Error(path, "path", "Ruta de página no conforme.", "invalid_slug"));
+                continue;
+            }
+            var slug = SlugOf(path);
+            result.FilesByPath.Add(path, metadata[2]);
+            if (!result.PathsBySlug.TryGetValue(slug, out var paths))
+            {
+                result.PathsBySlug.Add(slug, paths = []);
+            }
+            paths.Add(path);
+        }
+        return result;
     }
 
     private static WikiScan Scan(DiscoveredVault vault)
@@ -388,7 +431,7 @@ public sealed partial class VaultPages
 
         try
         {
-            var markdown = PageDocument.Utf8.GetString(File.ReadAllBytes(scan.FilesByPath[path]));
+            var markdown = PageDocument.Utf8.GetString(scan.ReadBytes(scan.FilesByPath[path]));
             read = new PageRead(markdown, null);
         }
         catch (DecoderFallbackException)
@@ -425,7 +468,7 @@ public sealed partial class VaultPages
         return path.Equals(entry, comparison) || path.StartsWith(entry + "/", comparison);
     }
 
-    private static bool IsWikiFolder(string path)
+    public static bool IsWikiFolder(string path)
     {
         var parts = path.Split('/');
         return parts[0] == "wiki" && parts.Skip(1).All(part => PageNames.IsValid(part));
@@ -458,6 +501,7 @@ public sealed partial class VaultPages
 
     private sealed class WikiScan
     {
+        internal Func<string, byte[]> ReadBytes { get; init; } = File.ReadAllBytes;
         internal Dictionary<string, List<string>> PathsBySlug { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, string> FilesByPath { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, PageRead> Reads { get; } = new(StringComparer.Ordinal);

@@ -28,11 +28,20 @@ public sealed partial class VaultSynchronization
     private readonly RepositoryGate _gate;
 
     public VaultSynchronization(string repositoryPath, string stateDatabase, VaultSyncOptions options,
-        Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null)
+        Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null,
+        string? expectedRemote = null)
     {
         Validate(options);
         _options = options;
         _git = new VaultSyncGit(repositoryPath, options);
+        if (expectedRemote is not null)
+        {
+            var actual = _git.Git.Text("config", "--get", $"remote.{options.Remote}.url").TrimEnd('\r', '\n');
+            if (!string.Equals(actual, expectedRemote, StringComparison.Ordinal))
+            {
+                throw new IOException("El remoto del clon no coincide con la configuración de la instalación.");
+            }
+        }
         _time = timeProvider ?? TimeProvider.System;
         _prepareRevision = prepareRevision;
         var (database, data, clone) = StateLocation(_git.Root, stateDatabase);
@@ -58,7 +67,8 @@ public sealed partial class VaultSynchronization
     }
 
     public static VaultSynchronization Clone(string remote, string repositoryPath, string stateDatabase,
-        VaultSyncOptions options, Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null)
+        VaultSyncOptions options, Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null,
+        CancellationToken cancellationToken = default)
     {
         Validate(options);
         ArgumentException.ThrowIfNullOrWhiteSpace(remote);
@@ -81,7 +91,7 @@ public sealed partial class VaultSynchronization
             Directory.CreateDirectory(parent);
             var git = new SourceGit(parent, skipSmudge: true);
             git.Run(["clone", "--no-tags", "--single-branch", "--config", "core.autocrlf=false", "--branch", options.Branch,
-                "--origin", options.Remote, "--", remote, root]);
+                "--origin", options.Remote, "--", remote, root], cancellationToken: cancellationToken);
             new SourceGit(root).Run(["lfs", "install", "--local", "--skip-repo"]);
             return new(root, database, options, prepareRevision, timeProvider);
         }
@@ -125,6 +135,21 @@ public sealed partial class VaultSynchronization
 
     public Task<VaultSyncStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
         InTurn(() => Status(State()), cancellationToken);
+
+    /// <summary>Fija el checkout para una inspección local que no vuelve a pedir el turno.</summary>
+    public async Task<T> ReadCheckoutAsync<T>(Func<Task<T>> inspect, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(inspect);
+        await _gate.Writer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await inspect().ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Writer.Release();
+        }
+    }
 
     public async Task<VaultSyncStatus> SyncNowAsync(CancellationToken cancellationToken = default)
     {
