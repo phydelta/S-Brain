@@ -1,0 +1,41 @@
+@page "/"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject VaultInstallation Installation
+@inject ServiceContent Content
+
+<h1>Vaults</h1>
+@if (_vaults.Length == 0)
+{
+    <p>No hay vaults disponibles.</p>
+}
+else
+{
+    <ul>
+    @foreach (var vault in _vaults)
+    {
+        <li>
+            <a href="/vault/@vault.Vault.Name">@vault.Vault.Config.Title (@vault.Vault.Name)</a>
+            — @Content.Catalog(vault).Pages.Count páginas
+            @if (IndexStatus(vault) is { } status && status.Availability != SearchIndexAvailability.Current)
+            {
+                <span>Índice: @status.Availability</span>
+            }
+        </li>
+    }
+    </ul>
+}
+
+@code {
+    private VaultRevision[] _vaults = [];
+
+    protected override void OnInitialized()
+    {
+        _vaults = Content.Read().Vaults.ToArray();
+    }
+
+    private SearchIndexStatus? IndexStatus(VaultRevision vault) =>
+        Installation.Repositories
+            .SelectMany(repository => repository.ReadRevision()?.Vaults ?? [])
+            .FirstOrDefault(item => item.Vault.Name == vault.Vault.Name)?.Status;
+}

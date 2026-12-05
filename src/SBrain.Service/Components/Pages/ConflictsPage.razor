@@ -1,0 +1,58 @@
+@page "/conflictos"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject VaultInstallation Installation
+
+<h1>Conflictos abiertos</h1>
+@foreach (var repository in Installation.Repositories)
+{
+    if (repository.Writer is { } writer)
+    {
+        foreach (var id in writer.ListConflicts(true))
+        {
+            if (writer.ReadConflict(id) is { } conflict)
+            {
+                <section>
+                    <h2>@conflict.Vault — @conflict.Id</h2>
+                    @foreach (var file in conflict.Files)
+                    {
+                        <h3>@file.Path</h3>
+                        <form @onsubmit="() => Resolve(repository.Id, conflict.Id, file.Path)">
+                            <label>
+                                <select @bind="_choices[file.Path]">
+                                    <option value="incoming">Versión entrante</option>
+                                    <option value="current">Versión actual</option>
+                                </select>
+                            </label>
+                            <button type="submit">Resolver fichero</button>
+                        </form>
+                    }
+                </section>
+            }
+        }
+    }
+}
+@if (_message is not null) { <p role="status">@_message</p> }
+
+@code {
+    private readonly Dictionary<string, string> _choices = new(StringComparer.Ordinal);
+    private string? _message;
+
+    private async Task Resolve(string repository, string conflictId, string path)
+    {
+        var kind = _choices.GetValueOrDefault(path) ?? "incoming";
+        var choices = new[] { new VaultSyncChoice(path, kind == "current"
+            ? VaultSyncChoiceKind.Current : VaultSyncChoiceKind.Incoming) };
+        try
+        {
+            await Installation.ResolveAsync(repository, conflictId, Installation.Repositories
+                .First(item => item.Id == repository).Writer!.Revision, choices, false,
+                CancellationToken.None);
+            _message = "La resolución se ha aplicado.";
+        }
+        catch (Exception error)
+        {
+            _message = error.Message;
+        }
+    }
+}

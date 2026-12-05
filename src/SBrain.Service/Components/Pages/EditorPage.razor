@@ -1,0 +1,108 @@
+@page "/editar/{vaultName}/{slug}"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject ServiceContent Content
+@inject VaultInstallation Installation
+
+<h1>Editar @_slug</h1>
+@if (_stale)
+{
+    <p role="alert">La página cambió desde que se abrió. Se conserva el borrador.</p>
+    <h2>Versión actual</h2><pre>@_current</pre>
+    <h2>Borrador del propietario</h2><pre>@_content</pre>
+}
+<label for="markdown">Markdown completo</label>
+<textarea id="markdown" @bind="_content" @bind:event="oninput" rows="24"></textarea>
+<p>
+    <button @onclick="Validate">Validar</button>
+    <button @onclick="Save">Guardar</button>
+</p>
+@if (_errors.Count > 0)
+{
+    <ul>@foreach (var error in _errors) { <li>@error</li> }</ul>
+}
+@if (_message is not null) { <p role="status">@_message</p> }
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+    [Parameter] public string? slug { get; set; }
+    private string _slug = "";
+    private string _content = "";
+    private string _base = "";
+    private string _current = "";
+    private bool _stale;
+    private readonly List<string> _errors = [];
+    private string? _message;
+
+    protected override void OnParametersSet()
+    {
+        _slug = slug ?? "";
+        var snapshot = Content.Read();
+        var target = snapshot.Find(vaultName ?? "");
+        if (target is null) return;
+        var page = snapshot.Catalog(target).Find(_slug);
+        if (page is null) return;
+        _base = target.Commit;
+        _current = page.Markdown;
+        _content = page.Markdown;
+    }
+
+    private void Validate()
+    {
+        _errors.Clear();
+        var target = Content.Read().Find(vaultName ?? "");
+        if (target is null) { _errors.Add("El vault no está disponible."); return; }
+        var author = PageAuthor.Owner;
+        var result = new VaultPages(target.Vault,
+            (name, key) => Content.Catalogs.TryGetValue(name, out var catalog) && catalog.Find(key) is not null,
+            Content.Vaults.Select(item => item.Vault), null)
+            .PrepareUpdate("wiki/" + _slug + ".md", _content, author);
+        foreach (var diagnostic in result.Diagnostics)
+        {
+            _errors.Add(diagnostic.Message);
+        }
+    }
+
+    private async Task Save()
+    {
+        _errors.Clear();
+        try
+        {
+            var target = Content.Read().Find(vaultName ?? "");
+            if (target is null) { _errors.Add("El vault no está disponible."); return; }
+            var repository = Installation.Repositories.FirstOrDefault(repository =>
+                repository.ReadRevision()?.Vaults.Any(vault => vault.Vault.Name == target.Vault.Name) == true);
+            if (repository?.Writer is not { } writer) { _errors.Add("El repositorio no está disponible."); return; }
+            var set = VaultOperationChanges.WritePage(repository.Root, target.Vault.Name, writer.Revision,
+                _base, _content, _slug, null, "owner", out _, owner: true);
+            var result = await Installation.WriteAsync(repository.Id, set, CancellationToken.None);
+            if (result.Outcome == VaultSyncWriteOutcome.Confirmed)
+            {
+                _base = result.Revision;
+                _stale = false;
+                _message = "Página guardada.";
+            }
+            else if (result.Outcome == VaultSyncWriteOutcome.Stale)
+            {
+                var refreshed = Content.Read();
+                var current = refreshed.Find(target.Vault.Name)?.Vault;
+                _current = current is null ? "" : refreshed.Catalog(refreshed.Find(target.Vault.Name)!).Find(_slug)?.Markdown ?? "";
+                _base = refreshed.Find(target.Vault.Name)?.Commit ?? _base;
+                _stale = true;
+                _errors.Add("La página cambió. Elija una versión antes de volver a guardar.");
+            }
+            else if (result.Outcome == VaultSyncWriteOutcome.Conflict)
+            {
+                _errors.Add("El propietario no debe crear conflictos en esta operación; revise el borrador.");
+            }
+            else
+            {
+                _errors.AddRange(result.Errors ?? ["La escritura no fue válida."]);
+            }
+        }
+        catch (Exception error)
+        {
+            _errors.Add(error.Message);
+        }
+    }
+}

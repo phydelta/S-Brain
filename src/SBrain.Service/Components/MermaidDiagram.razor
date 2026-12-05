@@ -1,0 +1,50 @@
+@using System.Text.Json
+@inject IJSRuntime JS
+
+<figure>
+    @if (_data is not null)
+    {
+        <img src="@_data" alt="@Title" title="@Description" />
+    }
+    else if (_error is not null)
+    {
+        <pre><code>@Source</code></pre>
+        <p role="alert">@_error</p>
+    }
+    else
+    {
+        <pre><code>@Source</code></pre>
+    }
+    <figcaption>@Description</figcaption>
+</figure>
+
+@code {
+    [Parameter, EditorRequired] public string Source { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "Diagrama";
+    [Parameter] public string Description { get; set; } = "Diagrama Mermaid.";
+    private string? _data;
+    private string? _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            await JS.InvokeVoidAsync("import", "/mermaid/host.js");
+            var result = await JS.InvokeAsync<JsonElement>("sbrainMermaidRender", Source);
+            if (result.TryGetProperty("svg", out var svg))
+            {
+                _data = svg.GetString();
+            }
+            else
+            {
+                _error = result.TryGetProperty("message", out var message) ? message.GetString() : "No se pudo renderizar.";
+            }
+        }
+        catch (JSException error)
+        {
+            _error = error.Message;
+        }
+        StateHasChanged();
+    }
+}

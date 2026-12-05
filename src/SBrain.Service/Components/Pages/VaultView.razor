@@ -1,0 +1,68 @@
+@page "/vault/{vaultName}"
+@page "/vault/{vaultName}/page/{slug}"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject ServiceContent Content
+
+<h1>@(_page?.Frontmatter.Title ?? _vaultName)</h1>
+@if (_page is null)
+{
+    <p>No existe la página solicitada.</p>
+    @if (_catalog is { } catalog)
+    {
+        <ul>
+        @foreach (var vaultPage in catalog.Pages)
+        {
+            <li><a href="@VaultPageUrl(vaultPage.Slug)">@vaultPage.Frontmatter.Title (@vaultPage.Slug)</a></li>
+        }
+        </ul>
+    }
+}
+else
+{
+    <p><a href="@EditorUrl(_page.Slug)">Editar página</a></p>
+    <dl>
+        <dt>Tipo</dt><dd>@_page.Frontmatter.Type</dd>
+        <dt>Idioma</dt><dd>@_page.Language</dd>
+        <dt>Resumen</dt><dd>@_page.Frontmatter.Summary</dd>
+    </dl>
+    @(_markup)
+    @foreach (var block in _page.MermaidBlocks)
+    {
+        <MermaidDiagram Source="@block.Source"
+                        Title="@block.AccessibleTitle"
+                        Description="@block.AccessibleDescription" />
+    }
+}
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+    [Parameter] public string? slug { get; set; }
+    private string _vaultName = "";
+    private VaultPage? _page;
+    private VaultPageCatalog? _catalog;
+    private string _html = "";
+    private MarkupString _markup;
+
+    private string VaultPageUrl(string slug) => "/vault/" + _vaultName + "/page/" + slug;
+    private string EditorUrl(string slug) => "/editar/" + _vaultName + "/" + slug;
+
+    protected override void OnParametersSet()
+    {
+        _vaultName = vaultName ?? "";
+        var snapshot = Content.Read();
+        var target = snapshot.Find(_vaultName);
+        if (target is null)
+        {
+            _catalog = null;
+            return;
+        }
+        _catalog = snapshot.Catalog(target);
+        _page = slug is null ? null : _catalog.Find(slug);
+        if (_page is not null)
+        {
+            _html = Markdig.Markdown.ToHtml(_page.Body);
+            _markup = new MarkupString(_html);
+        }
+    }
+}

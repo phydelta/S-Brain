@@ -1,0 +1,19 @@
+@page "/fuentes"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject ServiceContent Content
+
+<h1>Fuentes</h1>
+@foreach (var vault in Content.Read().Vaults)
+{
+    var catalog = Content.Catalogs[vault.Vault.Name];
+    <section>
+        <h2>@vault.Vault.Config.Title</h2>
+        <ul>
+        @foreach (var source in catalog.Sources)
+        {
+            <li>@source.CiteKey — @source.Path (@(Content.TextInfo(vault, source).HasText ? "texto disponible" : "pendiente"))</li>
+        }
+        </ul>
+    </section>
+}

@@ -1,0 +1,45 @@
+@page "/sincronizacion"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject VaultInstallation Installation
+
+<h1>Sincronización</h1>
+<button @onclick="Refresh">Actualizar estado</button>
+@foreach (var status in _statuses)
+{
+    <section>
+        <h2>@status.Repository</h2>
+        <p>Fase: @status.Phase</p>
+        @if (status.Error is not null) { <p role="alert">@status.Error</p> }
+        @if (status.PendingAge is { } age && age.TotalMinutes > 10)
+        {
+            <p role="alert">Cambios pendientes desde hace más de 10 minutos.</p>
+        }
+        @if (status.Sync?.Phase == VaultSyncPhase.Stopped)
+        {
+            <p role="alert">La sincronización está detenida.</p>
+        }
+        @if (status.Sync?.LastBundle is { } bundle)
+        {
+            <p>Último bundle generado: @bundle</p>
+        }
+        <button @onclick="() => Synchronize(status.Repository)">Sincronizar ahora</button>
+    </section>
+}
+
+@code {
+    private IReadOnlyList<RepositoryStatus> _statuses = [];
+
+    protected override async Task OnInitializedAsync() => await Refresh();
+
+    private async Task Refresh()
+    {
+        _statuses = await Installation.StatusAsync(CancellationToken.None);
+    }
+
+    private async Task Synchronize(string repository)
+    {
+        await Installation.SynchronizeAsync(repository, CancellationToken.None);
+        await Refresh();
+    }
+}

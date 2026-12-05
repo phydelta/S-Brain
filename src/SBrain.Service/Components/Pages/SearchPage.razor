@@ -1,0 +1,38 @@
+@page "/buscar"
+@attribute [Authorize(AuthenticationSchemes = "OwnerCookie")]
+@rendermode InteractiveServer
+@inject VaultInstallation Installation
+
+<h1>Búsqueda</h1>
+<form @onsubmit="Run">
+    <label for="query">Consulta</label>
+    <input id="query" @bind="_query" />
+    <button type="submit">Buscar</button>
+</form>
+@if (_result is not null)
+{
+    @if (_result.Error is { } error)
+    {
+        <p role="alert">@error.Code: @error.Message</p>
+    }
+    else
+    {
+        <p>@_result.Results.Count resultados</p>
+        <ul>
+        @foreach (var hit in _result.Results)
+        {
+            <li><a href="/vault/@hit.Vault/page/@hit.Slug">@hit.Title</a> — <small>@hit.Snippet</small></li>
+        }
+        </ul>
+    }
+}
+
+@code {
+    private string _query = "";
+    private VaultSearchResult? _result;
+
+    private void Run()
+    {
+        _result = Installation.Search(new VaultSearchRequest(_query));
+    }
+}
