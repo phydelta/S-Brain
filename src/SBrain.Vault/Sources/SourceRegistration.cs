@@ -106,7 +106,7 @@ public sealed partial class SourceRepository
         staged.Position = 0;
         var extracted = SourceTextExtractor.Extract(extension, staged);
         staged.Position = 0;
-        var commit = CommitSource(fullPath, destination, staged, catalog.Revision, size, hash, expectedLfs, vaultName, citeKey, note);
+        var commit = CommitSource(fullPath, destination, staged, catalog.Revision, size, hash, expectedLfs, vault, path, citeKey, note);
         var history = FirstAddition(commit, fullPath);
         var source = new RegisteredSource(vaultName, citeKey, path, extension, size, hash, expectedLfs, history.Date,
             ReadNote(history.Message, vaultName, citeKey));
@@ -145,11 +145,27 @@ public sealed partial class SourceRepository
     }
 
     private string CommitSource(string relativePath, string destination, Stream staged, string revision,
-        long size, string hash, bool expectedLfs, string vault, string citeKey, string? note)
+        long size, string hash, bool expectedLfs, DiscoveredVault vault, string path, string citeKey, string? note)
     {
         if (Head() != revision)
         {
             throw new IOException("La revisión del repositorio cambió durante el registro.");
+        }
+
+        var files = new VaultGitFiles(_root, _git);
+        var currentVault = files.WithConfig(vault, revision);
+        var date = _git.CommitterDate();
+        var log = files.State(revision, $"{vault.Name}/{VaultFiles.Log}");
+        var changes = new List<VaultGitFiles.Change>
+        {
+            new(log, VaultLog.Append(currentVault, log.Committed, DateOnly.FromDateTime(date.DateTime),
+                VaultLogOperation.Register, path, new Dictionary<string, string> { ["source"] = citeKey }))
+        };
+        var index = files.State(revision, $"{vault.Name}/{VaultFiles.Index}");
+        var generated = VaultIndex.Generate(currentVault, files.Wiki(revision, vault.Name));
+        if (!VaultGitFiles.Same(index.Committed, generated) || !VaultGitFiles.Same(index.Working, generated))
+        {
+            changes.Add(new(index, generated));
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
@@ -172,12 +188,12 @@ public sealed partial class SourceRepository
                 throw new IOException($"Git no preparó '{relativePath}' byte a byte con el almacenamiento previsto.");
             }
 
-            var message = $"source({vault}): {citeKey}\n\n" +
+            var message = $"source({vault.Name}): {citeKey}\n\n" +
                 (string.IsNullOrEmpty(note) ? "" : $"{note}\n\n") +
-                $"S-Brain-Operation: register-source\nS-Brain-Vault: {vault}\nS-Brain-Source: {citeKey}\n";
-            _git.Run(["commit", "--only", "--cleanup=verbatim", "-F", "-", "--", relativePath], Encoding.UTF8.GetBytes(message));
+                $"S-Brain-Operation: register-source\nS-Brain-Vault: {vault.Name}\nS-Brain-Source: {citeKey}\n";
+            var commit = files.Commit(revision, message, changes, relativePath, date);
             committed = true;
-            return Head();
+            return commit;
         }
         catch (Exception error) when (created && !committed && error is IOException or UnauthorizedAccessException)
         {
