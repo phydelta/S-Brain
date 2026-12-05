@@ -55,6 +55,9 @@ public static partial class VaultLog
         return [.. current ?? Initial(vault), .. bytes];
     }
 
+    internal static bool IsValidEntry(VaultLogOperation operation, string title, IReadOnlyDictionary<string, string> fields) =>
+        TryGrammar(operation.ToString().ToLowerInvariant(), title, fields, out _);
+
     public static VaultLogReadResult Read(ReadOnlySpan<byte> content)
     {
         string markdown;
