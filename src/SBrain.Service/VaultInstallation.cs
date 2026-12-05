@@ -56,6 +56,16 @@ internal sealed class VaultInstallation : BackgroundService
         CancellationToken cancellationToken) =>
         GetWriter(repositoryId).WriteAsync(write, Validator(repositoryId), cancellationToken);
 
+    /// <summary>Acumula los errores previos del conjunto con los del candidato: cualquier error deja la escritura
+    /// como no válida, sin commit ni conflicto (ING-028).</summary>
+    internal Task<VaultSyncWriteResult> WriteAsync(string repositoryId, VaultChangeSet set,
+        CancellationToken cancellationToken)
+    {
+        var validate = Validator(repositoryId);
+        return GetWriter(repositoryId).WriteAsync(set.Write, set.Errors.Count == 0 ? validate
+            : (operation, candidate, paths) => [.. set.Errors, .. validate(operation, candidate, paths)], cancellationToken);
+    }
+
     internal Task<VaultSyncWriteResult> ResolveAsync(string repositoryId, string conflictId, string openedAt,
         IReadOnlyList<VaultSyncChoice> choices, bool confirmDiscard, CancellationToken cancellationToken) =>
         GetWriter(repositoryId).ResolveAsync(conflictId, openedAt, choices, Validator(repositoryId),

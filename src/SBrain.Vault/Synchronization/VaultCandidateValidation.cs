@@ -15,11 +15,8 @@ public static class VaultCandidateValidation
         {
             throw new ArgumentException("Se requiere un identificador completo del árbol candidato.", nameof(candidateTree));
         }
-        if (operation.Operation is VaultSyncOperation.Ingest or VaultSyncOperation.Query)
-        {
-            return ["La validación de ingest y query no está disponible; requiere la operación de #18."];
-        }
-        if (operation.Operation is not (VaultSyncOperation.WritePage or VaultSyncOperation.EditRules))
+        if (operation.Operation is not (VaultSyncOperation.WritePage or VaultSyncOperation.EditRules or
+            VaultSyncOperation.Ingest or VaultSyncOperation.Query))
         {
             return ["No hay un validador registrado para esta operación."];
         }
@@ -71,7 +68,12 @@ public static class VaultCandidateValidation
                 continue; // Se validó al cargar el marcador del árbol candidato.
             }
             var bytes = files.Read(candidateTree, path);
-            if (bytes is null)
+            var set = operation.Operation is VaultSyncOperation.Ingest or VaultSyncOperation.Query;
+            if (set && vault.Name != operation.Vault)
+            {
+                errors.Add($"{path}: el conjunto solo puede escribir en el vault '{operation.Vault}'.");
+            }
+            else if (bytes is null)
             {
                 errors.Add($"{path}: la operación no puede eliminar este fichero.");
             }
@@ -80,7 +82,7 @@ public static class VaultCandidateValidation
                 errors.AddRange(VaultRules.ValidateSpecific(bytes).Where(error => error.Code != "agents-md-too-long")
                     .Select(error => $"{path}: {error.Message}"));
             }
-            else if (operation.Operation == VaultSyncOperation.WritePage && relative.StartsWith("wiki/", StringComparison.Ordinal))
+            else if (operation.Operation != VaultSyncOperation.EditRules && relative.StartsWith("wiki/", StringComparison.Ordinal))
             {
                 try
                 {
@@ -96,10 +98,22 @@ public static class VaultCandidateValidation
                     errors.Add($"{path}: la página no está codificada en UTF-8 válido.");
                 }
             }
+            else if (operation.Operation == VaultSyncOperation.Ingest && SourcePaths.IsAsset(relative))
+            {
+                if (known.GetValueOrDefault(operation.Vault)?.Commit is not { } before || files.Read(before, path) is not null)
+                {
+                    errors.Add($"{path}: un ingest solo puede añadir ficheros nuevos a raw/assets/.");
+                }
+            }
             else
             {
                 errors.Add($"{path}: el fichero queda fuera del ámbito de la operación.");
             }
+        }
+        if (operation.Operation is VaultSyncOperation.Ingest or VaultSyncOperation.Query)
+        {
+            errors.AddRange(VaultSetRules.Check(repositoryPath, operation, candidateVault, candidateTree, paths,
+                known.GetValueOrDefault(operation.Vault)?.Commit, effective, commits, SourceExists, mermaid));
         }
         return errors;
 

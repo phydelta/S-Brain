@@ -10,7 +10,7 @@ namespace SBrain.Vault.Tests;
 
 [TestClass]
 [DoNotParallelize] // Los procesos Git del host heredan el entorno temporal de esta clase.
-public sealed class VaultInstallationTests
+public sealed partial class VaultInstallationTests
 {
     private const string RepoA = "repo-a";
     private const string RepoB = "repo-b";
@@ -350,6 +350,7 @@ public sealed class VaultInstallationTests
         internal RelojManual Reloj { get; } = new();
         internal VaultInstallation Host => _host!;
         internal InstallationState Estado => _estado!;
+        internal InstallationOptions Opciones { get; private set; } = null!;
         internal string ShaA { get; private set; } = "";
         internal string ShaB { get; private set; } = "";
         private string Datos => Path.Combine(_raiz, "data");
@@ -357,9 +358,9 @@ public sealed class VaultInstallationTests
         private string Remoto(string id) => Path.Combine(_raiz, $"{id}.git");
         internal string Clon(string id) => Path.Combine(Datos, "repos", id);
 
-        internal async Task SembrarAsync(bool publicarA = true, bool comun = false, bool mermaid = false)
+        internal async Task SembrarAsync(bool publicarA = true, bool comun = false, bool mermaid = false, bool fuentes = false)
         {
-            ShaA = await CrearSemillaAsync(RepoA, "alfa", Pagina(comun ? $"{Antes} {Comun}" : Antes, mermaid ? DiagramaA : null));
+            ShaA = await CrearSemillaAsync(RepoA, "alfa", Pagina(comun ? $"{Antes} {Comun}" : Antes, mermaid ? DiagramaA : null), fuentes);
             ShaB = await CrearSemillaAsync(RepoB, "beta", Pagina(comun ? $"{OtroVault} {Comun}" : OtroVault, mermaid ? DiagramaB : null));
             if (publicarA)
             {
@@ -373,7 +374,7 @@ public sealed class VaultInstallationTests
         private async Task PublicarAsync(string id) =>
             await GitAsync(_raiz, "clone", "--bare", "--quiet", "--", Semilla(id), Remoto(id));
 
-        private async Task<string> CrearSemillaAsync(string id, string vault, string pagina)
+        private async Task<string> CrearSemillaAsync(string id, string vault, string pagina, bool fuentes = false)
         {
             var semilla = Directory.CreateDirectory(Semilla(id)).FullName;
             var directorioVault = Path.Combine(semilla, vault);
@@ -384,6 +385,11 @@ public sealed class VaultInstallationTests
             await File.WriteAllTextAsync(Path.Combine(semilla, ".gitignore"), ".kb/\n", Token);
             await GitAsync(semilla, "init", "--quiet", "--initial-branch=main");
             await GitAsync(semilla, "config", "core.autocrlf", "false");
+            if (fuentes)
+            {
+                await GitAsync(semilla, "lfs", "install", "--local");
+                Assert.IsTrue(new SBrain.Vault.SourceRepository(semilla).EnsureAttributes());
+            }
             await GitAsync(semilla, "add", "--", ".");
             await GitAsync(semilla, "-c", "user.name=Pruebas S-Brain", "-c", "user.email=pruebas@example.invalid",
                 "commit", "--quiet", "-m", "Semilla de prueba");
@@ -396,6 +402,7 @@ public sealed class VaultInstallationTests
             var opciones = new InstallationOptions(Datos,
                 [new(RepoA, Remoto(RepoA), "main"), new(RepoB, Remoto(RepoB), "main")],
                 SyncIntervalSeconds: (int)Intervalo.TotalSeconds, SyncRetryMaxSeconds: 40, LintFullIntervalHours: 1);
+            Opciones = opciones;
             _estado = new(Datos);
             antesDeArrancar?.Invoke(_estado);
             _host = new(opciones, _estado, Reloj, logger ?? NullLogger<VaultInstallation>.Instance, mermaid ?? new MermaidNoUsado());

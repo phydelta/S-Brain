@@ -66,8 +66,8 @@ public sealed class ServiceApiTests
                 Assert.AreEqual("1.0", document.GetProperty("info").GetProperty("version").GetString());
                 Assert.IsTrue(document.GetProperty("paths").TryGetProperty("/api/v1/ops/search", out var search));
                 Assert.IsTrue(search.GetProperty("post").GetProperty("security")[0].TryGetProperty("bearer", out _));
-                Assert.IsFalse(document.GetProperty("paths").TryGetProperty("/api/v1/ops/submit_ingest", out _));
-                Assert.IsFalse(document.GetProperty("paths").TryGetProperty("/api/v1/ops/archive_answer", out _));
+                Assert.IsTrue(document.GetProperty("paths").TryGetProperty("/api/v1/ops/submit_ingest", out _));
+                Assert.IsTrue(document.GetProperty("paths").TryGetProperty("/api/v1/ops/archive_answer", out _));
                 using var result = await client.PostAsJsonAsync("/api/v1/ops/search", new { query = "" });
                 Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
                 var error = await result.Content.ReadFromJsonAsync<JsonElement>();
