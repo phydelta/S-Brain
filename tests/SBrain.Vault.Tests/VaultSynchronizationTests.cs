@@ -381,6 +381,101 @@ public sealed class VaultSynchronizationTests
     }
 
     [TestMethod]
+    public async Task Idempotency_ReintentoDevuelveElPrimerCommitYCaducaALas24Horas()
+    {
+        var clock = new Clock();
+        using var repo = new Fixture(clock);
+        var key = new VaultSyncRequest("clave-1", "datos");
+        var first = await repo.Sync.WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (A, "primera")), Valid, key);
+        var commits = Git(repo.Clone, "rev-list", "--count", "HEAD");
+
+        var replay = await repo.Sync.WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (A, "distinta")),
+            (_, _, _) => throw new AssertFailedException("Un reintento no vuelve a validar."), key);
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, replay.Outcome);
+        Assert.IsTrue(replay.Replayed);
+        Assert.AreEqual(first.Revision, replay.Revision);
+        Assert.AreEqual("datos", replay.Payload);
+        Assert.AreEqual(commits, Git(repo.Clone, "rev-list", "--count", "HEAD"));
+        Assert.AreEqual("primera", repo.Read(repo.Sync.Revision, A));
+
+        clock.Advance(VaultSyncRequest.Retention + TimeSpan.FromSeconds(1));
+        var expired = await repo.Open().WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (A, "distinta")),
+            Valid, key);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, expired.Outcome);
+        Assert.IsFalse(expired.Replayed);
+        Assert.AreNotEqual(first.Revision, expired.Revision);
+    }
+
+    [TestMethod]
+    public async Task Idempotency_ValidacionFallidaNoSeGuardaYConflictoSeReproduceSinDuplicarlo()
+    {
+        using var repo = new Fixture();
+        var key = new VaultSyncRequest("clave-invalida");
+        var invalid = await repo.Sync.WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (A, "mal")),
+            (_, _, _) => ["error simulado"], key);
+        Assert.AreEqual(VaultSyncWriteOutcome.Invalid, invalid.Outcome);
+        var fixedWrite = await repo.Sync.WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (A, "bien")), Valid, key);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, fixedWrite.Outcome);
+        Assert.IsFalse(fixedWrite.Replayed);
+
+        var basis = repo.Sync.Revision;
+        await repo.Write(A, "actual");
+        var conflictKey = new VaultSyncRequest("clave-conflicto");
+        var conflict = await repo.Sync.WriteAsync(Request(basis, VaultSyncActor.Agent, (A, "dentro")), Valid, conflictKey);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, conflict.Outcome);
+
+        var again = await repo.Open().WriteAsync(Request(basis, VaultSyncActor.Agent, (A, "dentro")), Valid, conflictKey);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, again.Outcome);
+        Assert.IsTrue(again.Replayed);
+        Assert.AreEqual(conflict.ConflictId, again.ConflictId);
+        Assert.AreEqual(conflict.ConflictId, Assert.ContainsSingle(repo.Sync.ListConflicts()));
+    }
+
+    [TestMethod]
+    public async Task Idempotency_InterrupcionTrasMoverLaRamaRecuperaElRecibidoSinSegundoCommit()
+    {
+        using var repo = new Fixture();
+        var key = new VaultSyncRequest("clave-interrumpida");
+        repo.StateSql("""
+            CREATE TRIGGER interrumpir_recibo BEFORE UPDATE ON vault_sync_state
+            WHEN OLD.transition IS NOT NULL AND NEW.transition IS NULL
+            BEGIN SELECT RAISE(ABORT, 'interrupción simulada'); END;
+            """);
+
+        await Assert.ThrowsExactlyAsync<Microsoft.Data.Sqlite.SqliteException>(() =>
+            repo.Sync.WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (A, "confirmada")), Valid, key));
+        repo.StateSql("DROP TRIGGER interrumpir_recibo;");
+        var head = Git(repo.Clone, "rev-parse", "HEAD");
+        var commits = Git(repo.Clone, "rev-list", "--count", "HEAD");
+
+        var recovered = repo.Open();
+        var retry = await recovered.WriteAsync(Request(recovered.Revision, VaultSyncActor.Agent, (A, "confirmada")),
+            (_, _, _) => throw new AssertFailedException("Un reintento recuperado no vuelve a validar."), key);
+
+        Assert.IsTrue(retry.Replayed);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, retry.Outcome);
+        Assert.AreEqual(head, retry.Revision);
+        Assert.AreEqual(commits, Git(repo.Clone, "rev-list", "--count", "HEAD"));
+        Assert.AreEqual("confirmada", repo.Read(recovered.Revision, A));
+    }
+
+    [TestMethod]
+    public async Task Idempotency_LlamadasConcurrentesConLaMismaClaveConfirmanUnaSolaVez()
+    {
+        using var repo = new Fixture();
+        var key = new VaultSyncRequest("clave-concurrente");
+        var basis = repo.Sync.Revision;
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(index =>
+            repo.Sync.WriteAsync(Request(basis, VaultSyncActor.Agent, (A, "concurrente")), Valid, key)));
+
+        Assert.AreEqual(1, results.Count(result => !result.Replayed));
+        Assert.AreEqual(1, results.Select(result => result.Revision).Distinct().Count());
+        Assert.IsTrue(results.All(result => result.Outcome == VaultSyncWriteOutcome.Confirmed));
+        Assert.AreEqual(basis, Git(repo.Clone, "rev-parse", "HEAD~1"));
+    }
+
+    [TestMethod]
     public async Task Rewrite_DetieneAlPerderUltimoPublicadoYAdoptaSoloConBundleYConfirmacion()
     {
         using var repo = new Fixture();

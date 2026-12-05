@@ -31,7 +31,15 @@ public enum VaultSyncWriteOutcome { Confirmed, Conflict, Stale, Invalid, Confirm
 
 public sealed record VaultSyncWriteResult(VaultSyncWriteOutcome Outcome, string Revision, string? ConflictId = null,
     IReadOnlyList<VaultSyncConflictFile>? Files = null, IReadOnlyList<string>? Errors = null,
-    IReadOnlyList<VaultSyncChoice>? Choices = null);
+    IReadOnlyList<VaultSyncChoice>? Choices = null, bool Replayed = false, string? Payload = null);
+
+/// <summary>Reintento idempotente (MCP-018). <paramref name="Key"/> identifica herramienta, token y <c>request_id</c>;
+/// <paramref name="Payload"/> es el dato propio del llamador que se devuelve tal cual al repetir. Solo se guardan los
+/// resultados confirmados y los conflictos; una validación fallida no escribe nada y se vuelve a evaluar.</summary>
+public sealed record VaultSyncRequest(string Key, string? Payload = null)
+{
+    public static readonly TimeSpan Retention = TimeSpan.FromHours(24);
+}
 
 public enum VaultSyncConflictOrigin { AgentWrite, Proposal, Sync }
 public enum VaultSyncConflictStatus { Open, Resolved }

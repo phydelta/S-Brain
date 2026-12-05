@@ -35,7 +35,8 @@ public sealed class SourceCatalog
 }
 
 public sealed record SourceRegistration(
-    string OriginalName, Stream Content, string? Folder = null, string? CiteKey = null, string? IngestNote = null);
+    string OriginalName, Stream Content, string? Folder = null, string? CiteKey = null, string? IngestNote = null,
+    string? AgentToken = null);
 
 public sealed record SourcePublicationTarget(string Remote, string Branch);
 
@@ -45,7 +46,8 @@ public sealed record SourceRegistrationResult(
     SourceTextResult? Text,
     IReadOnlyList<SourceDiagnostic> Errors,
     bool Published = false,
-    string? PublicationError = null)
+    string? PublicationError = null,
+    bool Replayed = false)
 {
     public bool PendingPublication => Commit is not null && !Published;
 }

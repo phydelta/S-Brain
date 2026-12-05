@@ -112,7 +112,7 @@ public sealed partial class SourceRepository
         var extracted = SourceTextExtractor.Extract(extension, staged);
         staged.Position = 0;
         var commit = CommitSource(fullPath, destination, staged, catalog.Revision, size, hash, expectedLfs, vault, path, citeKey, note,
-            options, time, commitPrepared);
+                    request.AgentToken, options, time, commitPrepared);
         var history = FirstAddition(commit, fullPath);
         var source = new RegisteredSource(vaultName, citeKey, path, extension, size, hash, expectedLfs, history.Date,
             ReadNote(history.Message, vaultName, citeKey));
@@ -152,7 +152,7 @@ public sealed partial class SourceRepository
 
     private string CommitSource(string relativePath, string destination, Stream staged, string revision,
         long size, string hash, bool expectedLfs, DiscoveredVault vault, string path, string citeKey, string? note,
-        VaultSyncOptions? options, TimeProvider? time, Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
+                string? agentToken, VaultSyncOptions? options, TimeProvider? time, Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
     {
         if (Head() != revision)
         {
@@ -195,7 +195,8 @@ public sealed partial class SourceRepository
                 throw new IOException($"Git no preparó '{relativePath}' byte a byte con el almacenamiento previsto.");
             }
 
-            var operation = new VaultSyncCommit(VaultSyncOperation.RegisterSource, vault.Name, Body: note, Source: citeKey);
+            var operation = new VaultSyncCommit(VaultSyncOperation.RegisterSource, vault.Name, Body: note, Source: citeKey,
+                Actor: agentToken is null ? VaultSyncActor.Owner : VaultSyncActor.Agent, Token: agentToken);
             var author = VaultCommitMessage.Author(operation, options ?? new("local", "main")) with { Date = date };
             var commit = files.Commit(revision, VaultCommitMessage.Format(operation), changes, relativePath, date, author, commitPrepared);
             committed = true;

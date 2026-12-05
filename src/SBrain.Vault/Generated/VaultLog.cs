@@ -58,6 +58,14 @@ public static partial class VaultLog
     internal static bool IsValidEntry(VaultLogOperation operation, string title, IReadOnlyDictionary<string, string> fields) =>
         TryGrammar(operation.ToString().ToLowerInvariant(), title, fields, out _);
 
+    /// <summary>Indica si una entrada leída cumple la gramática de IDX-017 con sus campos en orden canónico.</summary>
+    internal static bool IsValidEntry(VaultLogEntry entry) =>
+        TryGrammar(entry.Operation, entry.Title, entry.Fields, out var ordered) && entry.Fields.SequenceEqual(ordered);
+
+    /// <summary>Campos cuyo valor es una lista separada por ", " (IDX-017).</summary>
+    internal static bool IsListField(string name) =>
+        name is "created" or "modified" or "assets" or "referenced-by" or "rewritten";
+
     public static VaultLogReadResult Read(ReadOnlySpan<byte> content)
     {
         string markdown;

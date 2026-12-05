@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SBrain.Service" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Diagrams\Engine\package.json" LogicalName="SBrain.Mermaid.Package" />
   </ItemGroup>
 

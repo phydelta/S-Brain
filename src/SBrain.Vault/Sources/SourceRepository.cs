@@ -76,15 +76,20 @@ public sealed partial class SourceRepository
 
     internal SourceCatalog ReadCatalog(DiscoveredVault vault, string commit) => ReadCatalog(VaultPrefix(vault), commit);
 
-    public Stream OpenOriginal(DiscoveredVault vault, string citeKey)
+    public Stream OpenOriginal(DiscoveredVault vault, string citeKey) => OpenOriginal(vault, citeKey, Head());
+
+    /// <summary>Abre el original de una fuente tal como estaba en <paramref name="commit"/>.</summary>
+    internal Stream OpenOriginal(DiscoveredVault vault, string citeKey, string commit)
     {
-        var catalog = ReadCatalog(vault);
+        var catalog = ReadCatalog(vault, commit);
         var source = catalog.Find(citeKey) ??
             throw new InvalidOperationException($"La fuente '{citeKey}' no existe o es ambigua en '{vault.Name}'.");
         return OpenOriginal(catalog.Revision, $"{vault.Name}/{source.Path}");
     }
 
-    public Stream OpenRawFile(DiscoveredVault vault, string path)
+    public Stream OpenRawFile(DiscoveredVault vault, string path) => OpenRawFile(vault, path, Head());
+
+    internal Stream OpenRawFile(DiscoveredVault vault, string path, string commit)
     {
         var prefix = VaultPrefix(vault);
         if (!path.StartsWith("raw/", StringComparison.Ordinal) || path.Split('/').Any(segment => !SourcePaths.IsPortableSegment(segment)))
@@ -92,12 +97,14 @@ public sealed partial class SourceRepository
             throw new ArgumentException("La ruta debe identificar un fichero dentro de raw/.", nameof(path));
         }
 
-        return OpenOriginal(Head(), $"{prefix}/{path}");
+        return OpenOriginal(commit, $"{prefix}/{path}");
     }
 
-    public SourceTextResult ReadText(DiscoveredVault vault, string citeKey)
+    public SourceTextResult ReadText(DiscoveredVault vault, string citeKey) => ReadText(vault, citeKey, Head());
+
+    internal SourceTextResult ReadText(DiscoveredVault vault, string citeKey, string commit)
     {
-        var catalog = ReadCatalog(vault);
+        var catalog = ReadCatalog(vault, commit);
         var source = catalog.Find(citeKey) ??
             throw new InvalidOperationException($"La fuente '{citeKey}' no existe o es ambigua en '{vault.Name}'.");
         using var original = OpenOriginal(catalog.Revision, $"{vault.Name}/{source.Path}");
@@ -105,7 +112,11 @@ public sealed partial class SourceRepository
     }
 
     public IReadOnlyList<PendingSource> ListPending(
-        IEnumerable<DiscoveredVault> vaults, IEnumerable<SourcePageEvidence> pages)
+        IEnumerable<DiscoveredVault> vaults, IEnumerable<SourcePageEvidence> pages) => ListPending(vaults, pages, Head());
+
+    /// <summary>Fuentes pendientes de los vaults de este repositorio en <paramref name="revision"/>.</summary>
+    internal IReadOnlyList<PendingSource> ListPending(
+        IEnumerable<DiscoveredVault> vaults, IEnumerable<SourcePageEvidence> pages, string revision)
     {
         var pageEvidence = pages.ToArray();
         var summaries = pageEvidence.Where(page => page.SummaryOf?.Vault == page.Vault)
@@ -115,7 +126,6 @@ public sealed partial class SourceRepository
             .ToLookup(item => item.Source, item => item.Page);
         var pending = new List<PendingSource>();
 
-        var revision = Head();
         foreach (var vault in vaults)
         {
             var catalog = ReadCatalog(VaultPrefix(vault), revision);

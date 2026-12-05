@@ -15,10 +15,35 @@ public sealed partial class VaultSynchronization
 
     public Task<SourceRegistrationResult> RegisterSourceAsync(DiscoveredVault vault, SourceRegistration request,
         long maxBytes = SourceRepository.DefaultMaxBytes, CancellationToken cancellationToken = default) =>
+        RegisterSourceAsync(vault, request, null, maxBytes, cancellationToken);
+
+    /// <summary>Con <paramref name="idempotency"/>, un reintento dentro del plazo devuelve la fuente ya registrada sin
+    /// volver a escribir; el <c>Payload</c> guardado es la clave de cita confirmada.</summary>
+    public Task<SourceRegistrationResult> RegisterSourceAsync(DiscoveredVault vault, SourceRegistration request,
+        VaultSyncRequest? idempotency, long maxBytes = SourceRepository.DefaultMaxBytes,
+        CancellationToken cancellationToken = default) =>
         InTurn(() =>
         {
+            var sources = new SourceRepository(_git.Root, maxBytes);
+            if (idempotency is not null && _store.Receipt(idempotency.Key, ReceiptCutoff()) is { } receipt)
+            {
+                var commit = _store.ResolveRemap(receipt.Revision);
+                var source = sources.ReadCatalog(vault).Find(receipt.Payload!);
+                return new SourceRegistrationResult(source, commit, null, source is null
+                    ? [new("source-not-found", receipt.Payload!, "La fuente registrada con ese request_id ya no está en el catálogo.")]
+                    : [], Replayed: true);
+            }
+
             _git.CheckClean();
-            return new SourceRepository(_git.Root, maxBytes).Register(vault, request, null, _options, _time, CommitPrepared);
+            _pending = idempotency;
+            try
+            {
+                return sources.Register(vault, request, null, _options, _time, CommitPrepared);
+            }
+            finally
+            {
+                _pending = null;
+            }
         }, cancellationToken);
 
     public Task<string?> RegenerateIndexAsync(DiscoveredVault vault, CancellationToken cancellationToken = default) =>
@@ -31,18 +56,45 @@ public sealed partial class VaultSynchronization
     private string CommitPrepared(string parent, string tree, string message, GitAuthor author, DateTimeOffset date)
     {
         var commit = _git.Commit(tree, parent, message, author, date);
-        Activate(parent, commit, State(), worktreePrepared: true);
+        var receipt = _pending is { } pending
+            ? Receipt(pending with { Payload = VaultCommitMessage.Trailer(VaultCommitMessage.Trailers(_git.Git, message), "Source") },
+                VaultSyncWriteOutcome.Confirmed, commit, null)
+            : null;
+        Activate(parent, commit, State(), worktreePrepared: true, receipt: receipt);
         Wake();
         return commit;
     }
 
     public Task<VaultSyncWriteResult> WriteAsync(VaultSyncWrite write, VaultSyncValidator validate,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => WriteAsync(write, validate, null, cancellationToken);
+
+    /// <summary>Con <paramref name="idempotency"/>, un reintento en las 24 horas siguientes devuelve el resultado
+    /// confirmado o el conflicto guardado sin volver a validar, confirmar ni registrar nada.</summary>
+    public Task<VaultSyncWriteResult> WriteAsync(VaultSyncWrite write, VaultSyncValidator validate,
+        VaultSyncRequest? idempotency, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(write);
         ArgumentNullException.ThrowIfNull(validate);
-        return InTurn(() => Write(write, validate), cancellationToken);
+        return InTurn(() => Replay(idempotency) ?? Write(write, validate, idempotency), cancellationToken);
     }
+
+    private VaultSyncWriteResult? Replay(VaultSyncRequest? idempotency)
+    {
+        if (idempotency is null || _store.Receipt(idempotency.Key, ReceiptCutoff()) is not { } receipt)
+        {
+            return null;
+        }
+
+        return receipt.Outcome == VaultSyncWriteOutcome.Conflict
+            ? new(VaultSyncWriteOutcome.Conflict, Revision, receipt.Conflict, _store.Conflict(receipt.Conflict!)?.Files,
+                Replayed: true, Payload: receipt.Payload)
+            : new(receipt.Outcome, _store.ResolveRemap(receipt.Revision), Replayed: true, Payload: receipt.Payload);
+    }
+
+    private DateTimeOffset ReceiptCutoff() => _time.GetUtcNow() - VaultSyncRequest.Retention;
+
+    private VaultSyncReceipt Receipt(VaultSyncRequest request, VaultSyncWriteOutcome outcome, string revision,
+        string? conflict) => new(request.Key, outcome, revision, conflict, request.Payload, _time.GetUtcNow());
 
     public Task<VaultSyncWriteResult> ResolveAsync(string id, string openedAt, IReadOnlyList<VaultSyncChoice> choices,
         VaultSyncValidator validate, bool confirmDiscard = false, CancellationToken cancellationToken = default)
@@ -52,7 +104,7 @@ public sealed partial class VaultSynchronization
         return InTurn(() => Resolve(id, openedAt, choices, validate, confirmDiscard), cancellationToken);
     }
 
-    private VaultSyncWriteResult Write(VaultSyncWrite write, VaultSyncValidator validate)
+    private VaultSyncWriteResult Write(VaultSyncWrite write, VaultSyncValidator validate, VaultSyncRequest? idempotency = null)
     {
         var head = Revision;
         if (write.Commit.Operation is VaultSyncOperation.CreateVault or VaultSyncOperation.RegisterSource)
@@ -109,8 +161,9 @@ public sealed partial class VaultSynchronization
                 return new(VaultSyncWriteOutcome.Stale, head, Files: conflict.Files);
             }
 
-            _store.Save(conflict);
-            return new(VaultSyncWriteOutcome.Conflict, head, conflict.Id, conflict.Files);
+            _store.Save(conflict, idempotency is null ? null
+                : Receipt(idempotency, VaultSyncWriteOutcome.Conflict, head, conflict.Id));
+            return new(VaultSyncWriteOutcome.Conflict, head, conflict.Id, conflict.Files, Payload: idempotency?.Payload);
         }
 
         if (candidateBase != head)
@@ -129,9 +182,10 @@ public sealed partial class VaultSynchronization
         }
 
         var commit = _git.Commit(candidate, head, message, author, now);
-        Activate(head, commit, State());
+        Activate(head, commit, State(), receipt: idempotency is null ? null
+            : Receipt(idempotency, VaultSyncWriteOutcome.Confirmed, commit, null));
         Wake();
-        return new(VaultSyncWriteOutcome.Confirmed, commit);
+        return new(VaultSyncWriteOutcome.Confirmed, commit, Payload: idempotency?.Payload);
     }
 
     private VaultSyncWriteResult Resolve(string id, string openedAt, IReadOnlyList<VaultSyncChoice> choices,

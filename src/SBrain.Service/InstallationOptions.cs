@@ -10,10 +10,14 @@ internal sealed record RepositoryOptions(string Id, string Remote, string Branch
 
 internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<RepositoryOptions> Repositories,
     int SyncIntervalSeconds = 60, int SyncRetryMaxSeconds = 900, int LintFullIntervalHours = 24,
-    string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", int ResponseChars = 40_000)
+    string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", int ResponseChars = 40_000,
+    int RawFileMib = 100, int SourceInlineMib = 5)
 {
     private static readonly Regex Identifier = new(@"\A[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant);
     private static readonly Regex ScpRemote = new(@"\A[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[^\s]+\z", RegexOptions.CultureInvariant);
+
+    internal long RawFileBytes => RawFileMib * 1024L * 1024L;
+    internal long SourceInlineBytes => SourceInlineMib * 1024L * 1024L;
 
     internal VaultSyncOptions Synchronization(RepositoryOptions repo) =>
         new(repo.Id, repo.Branch, SyncIntervalSeconds, SyncRetryMaxSeconds, OwnerName, OwnerEmail);
@@ -80,18 +84,21 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         var sync = Section(settings, "sync", errors, "interval_seconds", "retry_max_seconds");
         var lint = Section(settings, "lint", errors, "full_interval_hours");
         var git = Section(settings, "git", errors, "owner_name", "owner_email");
-        var limits = Section(settings, "limits", errors, "mcp_response_chars");
+        var limits = Section(settings, "limits", errors, "mcp_response_chars", "raw_file_mib",
+            "source_inline_mib");
         var interval = Integer(sync, "interval_seconds", "sync", 60, 15, 3600, errors);
         var retry = Integer(sync, "retry_max_seconds", "sync", 900, 1, (int)(uint.MaxValue / 1000), errors);
         var full = Integer(lint, "full_interval_hours", "lint", 24, 1, 8760, errors);
         var owner = Text(git, "owner_name", "git", errors, optional: true) ?? "Propietario";
         var email = Text(git, "owner_email", "git", errors, optional: true) ?? "owner@s-brain.invalid";
         var responseChars = Integer(limits, "mcp_response_chars", "limits", 40_000, 1, int.MaxValue, errors);
+        var rawFile = Integer(limits, "raw_file_mib", "limits", 100, 1, 1_000_000, errors);
+        var inline = Integer(limits, "source_inline_mib", "limits", 5, 1, 1_000_000, errors);
         if (errors.Count != 0)
         {
             throw new InvalidDataException(string.Join(Environment.NewLine, errors));
         }
-        return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email, responseChars);
+        return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email, responseChars, rawFile, inline);
     }
 
     private static bool ValidRemote(string remote)

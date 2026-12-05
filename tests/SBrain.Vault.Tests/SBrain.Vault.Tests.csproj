@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\SBrain.Mcp\SBrain.Mcp.csproj" />
     <ProjectReference Include="..\..\src\SBrain.Service\SBrain.Service.csproj" />
     <ProjectReference Include="..\..\src\SBrain.Vault\SBrain.Vault.csproj" />
   </ItemGroup>
