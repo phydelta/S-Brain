@@ -22,6 +22,7 @@ Este repositorio es público y contiene la especificación aprobada del sistema,
 - [Manual de operación](docs/operacion.md): HTTPS, secretos, copias, restauración y bundles.
 - [Instrucciones compartidas para agentes](AGENTS.md): fuente común para trabajar en este repositorio.
 - [Instrucciones específicas de Copilot](.github/copilot-instructions.md): solo contexto propio de la integración; no duplica las reglas comunes.
+- [Instrucciones específicas de Claude Code](CLAUDE.md): orquestador, agentes de desarrollo y pruebas (`.claude/agents/`) y skills de .NET por área; importa `AGENTS.md` sin duplicarlo.
 
 ## Colaboración en GitHub
 
