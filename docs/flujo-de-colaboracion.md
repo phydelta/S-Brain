@@ -44,3 +44,11 @@ Los milestones agrupan incrementos funcionales, no fechas:
 ## Regla de gobierno
 
 No se configuran bots, workflows externos ni automatizaciones que muevan estados. Las transiciones y las etiquetas son deliberadas para mantener una trazabilidad visible y adecuada a un solo desarrollador.
+
+Sí se permite un workflow interno de GitHub Actions que valide mediante build y pruebas las pull requests dirigidas a `main`, sin crear servicios ni mover estados del Project. Para ejecutar localmente la suite completa:
+
+```powershell
+dotnet test SBrain.sln --nologo
+```
+
+En una PR, el resultado de este workflow se consulta en la pestaña **Actions** o en la sección **Checks**.
