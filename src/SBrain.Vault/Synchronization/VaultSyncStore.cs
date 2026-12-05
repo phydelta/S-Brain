@@ -1,0 +1,215 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace SBrain.Vault;
+
+internal sealed record SyncState(string Upstream, string? Published = null, string? PushInFlight = null,
+    VaultSyncPhase Phase = VaultSyncPhase.Ok, DateTimeOffset? LastSuccess = null, DateTimeOffset? NextAttempt = null,
+    string? Error = null, int Failures = 0, string? LastBundle = null);
+
+internal sealed record SyncTransition(string Old, string New, SyncState State,
+    IReadOnlyDictionary<string, string> Remaps, IReadOnlyList<VaultSyncConflict> Conflicts);
+
+internal sealed class VaultSyncStore
+{
+    private readonly string _connection;
+    private readonly string _id;
+
+    internal VaultSyncStore(string databasePath, string clone, VaultSyncOptions options)
+    {
+        _id = options.Id;
+        _connection = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString();
+        using var connection = Open();
+        Execute(connection, """
+            CREATE TABLE IF NOT EXISTS vault_sync_state (
+                repository TEXT PRIMARY KEY, remote TEXT NOT NULL, branch TEXT NOT NULL,
+                clone TEXT NOT NULL UNIQUE, state TEXT NOT NULL, transition TEXT
+            );
+            CREATE TABLE IF NOT EXISTS vault_sync_remap (
+                repository TEXT NOT NULL, old TEXT NOT NULL, new TEXT NOT NULL,
+                PRIMARY KEY (repository, old)
+            );
+            CREATE TABLE IF NOT EXISTS vault_sync_conflict (
+                repository TEXT NOT NULL, id TEXT NOT NULL, created TEXT NOT NULL,
+                batch TEXT, sequence INTEGER NOT NULL, opened INTEGER NOT NULL, value TEXT NOT NULL,
+                PRIMARY KEY (repository, id)
+            );
+            """);
+        var target = Scalar(connection, "SELECT remote || '/' || branch FROM vault_sync_state WHERE repository=$repo");
+        if (target is not null && target != $"{options.Remote}/{options.Branch}")
+        {
+            throw new InvalidOperationException("El estado de sincronización pertenece a otra rama o remoto.");
+        }
+
+        var boundClone = Scalar(connection, "SELECT clone FROM vault_sync_state WHERE repository=$repo");
+        if (boundClone is not null && !string.Equals(boundClone, clone, VaultSyncGit.PathComparison))
+        {
+            throw new InvalidOperationException("Ya hay un clon vinculado al estado del repositorio.");
+        }
+    }
+
+    internal SyncState? Read()
+    {
+        using var connection = Open();
+        return Deserialize<SyncState>(Scalar(connection, "SELECT state FROM vault_sync_state WHERE repository=$repo"));
+    }
+
+    internal void Initialize(SyncState state, string clone, VaultSyncOptions options)
+    {
+        using var connection = Open();
+        Execute(connection, """
+            INSERT INTO vault_sync_state (repository, remote, branch, clone, state)
+            VALUES ($repo, $remote, $branch, $clone, $state)
+            """, ("$state", JsonSerializer.Serialize(state)), ("$remote", options.Remote), ("$branch", options.Branch), ("$clone", clone));
+    }
+
+    internal void Save(SyncState state)
+    {
+        using var connection = Open();
+        Execute(connection, "UPDATE vault_sync_state SET state=$state WHERE repository=$repo",
+            ("$state", JsonSerializer.Serialize(state)));
+    }
+
+    internal SyncTransition? Transition()
+    {
+        using var connection = Open();
+        return Deserialize<SyncTransition>(Scalar(connection, "SELECT transition FROM vault_sync_state WHERE repository=$repo"));
+    }
+
+    internal void Plan(SyncTransition transition)
+    {
+        using var connection = Open();
+        Execute(connection, "UPDATE vault_sync_state SET transition=$change WHERE repository=$repo",
+            ("$change", JsonSerializer.Serialize(transition)));
+    }
+
+    internal void Finish(SyncTransition change)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using (var command = Command(connection,
+            "UPDATE vault_sync_state SET state=$state, transition=NULL WHERE repository=$repo",
+            ("$state", JsonSerializer.Serialize(change.State))))
+        {
+            command.Transaction = transaction;
+            command.ExecuteNonQuery();
+        }
+
+        foreach (var (old, next) in change.Remaps)
+        {
+            using var command = Command(connection,
+                "INSERT INTO vault_sync_remap (repository, old, new) VALUES ($repo, $old, $new)",
+                ("$old", old), ("$new", next));
+            command.Transaction = transaction;
+            command.ExecuteNonQuery();
+        }
+
+        foreach (var conflict in change.Conflicts)
+        {
+            PutConflict(connection, transaction, conflict);
+        }
+
+        transaction.Commit();
+    }
+
+    internal string ResolveRemap(string revision)
+    {
+        using var connection = Open();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        while (seen.Add(revision))
+        {
+            var next = Scalar(connection, "SELECT new FROM vault_sync_remap WHERE repository=$repo AND old=$old", ("$old", revision));
+            if (next is null)
+            {
+                return revision;
+            }
+
+            revision = next;
+        }
+
+        throw new IOException("La correspondencia de revisiones contiene un ciclo.");
+    }
+
+    internal VaultSyncConflict? Conflict(string id)
+    {
+        using var connection = Open();
+        return Deserialize<VaultSyncConflict>(Scalar(connection,
+            "SELECT value FROM vault_sync_conflict WHERE repository=$repo AND id=$id", ("$id", id)));
+    }
+
+    internal IReadOnlyList<string> ConflictIds(bool onlyOpen)
+    {
+        using var connection = Open();
+        using var command = Command(connection, """
+            SELECT id FROM vault_sync_conflict WHERE repository=$repo AND ($open=0 OR opened=1)
+            ORDER BY created, COALESCE(batch,id), sequence, id
+            """, ("$open", onlyOpen ? 1 : 0));
+        using var reader = command.ExecuteReader();
+        var ids = new List<string>();
+        while (reader.Read())
+        {
+            ids.Add(reader.GetString(0));
+        }
+
+        return ids;
+    }
+
+    internal void Save(VaultSyncConflict conflict)
+    {
+        using var connection = Open();
+        PutConflict(connection, null, conflict);
+    }
+
+    private void PutConflict(SqliteConnection connection, SqliteTransaction? transaction, VaultSyncConflict conflict)
+    {
+        using var command = Command(connection, """
+            INSERT INTO vault_sync_conflict (repository,id,created,batch,sequence,opened,value)
+            VALUES ($repo,$id,$created,$batch,$sequence,$open,$value)
+            ON CONFLICT(repository,id) DO UPDATE SET opened=excluded.opened,value=excluded.value
+            """, ("$id", conflict.Id), ("$created", conflict.Created.UtcDateTime.ToString("O")),
+            ("$batch", conflict.Batch), ("$sequence", conflict.Sequence), ("$open", conflict.Resolution is null ? 1 : 0),
+            ("$value", JsonSerializer.Serialize(conflict)));
+        command.Transaction = transaction;
+        command.ExecuteNonQuery();
+    }
+
+    private SqliteConnection Open()
+    {
+        var connection = new SqliteConnection(_connection);
+        connection.Open();
+        return connection;
+    }
+
+    private SqliteCommand Command(SqliteConnection connection, string sql, params (string Key, object? Value)[] parameters)
+    {
+        var command = connection.CreateCommand();
+        command.CommandText = sql;
+        if (sql.Contains("$repo", StringComparison.Ordinal))
+        {
+            command.Parameters.AddWithValue("$repo", _id);
+        }
+
+        foreach (var (key, value) in parameters)
+        {
+            command.Parameters.AddWithValue(key, value ?? DBNull.Value);
+        }
+
+        return command;
+    }
+
+    private string? Scalar(SqliteConnection connection, string sql, params (string Key, object? Value)[] parameters)
+    {
+        using var command = Command(connection, sql, parameters);
+        return command.ExecuteScalar() as string;
+    }
+
+    private void Execute(SqliteConnection connection, string sql, params (string Key, object? Value)[] parameters)
+    {
+        using var command = Command(connection, sql, parameters);
+        command.ExecuteNonQuery();
+    }
+
+    private static T? Deserialize<T>(string? value) where T : class =>
+        value is null ? null : JsonSerializer.Deserialize<T>(value) ??
+            throw new IOException("No se pudo leer el estado de sincronización guardado.");
+}

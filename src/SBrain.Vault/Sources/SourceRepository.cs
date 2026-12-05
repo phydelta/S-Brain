@@ -348,13 +348,14 @@ public sealed partial class SourceRepository
 
     private static string? ReadNote(string message, string vault, string citeKey)
     {
-        var title = $"source({vault}): {citeKey}\n\n";
+        var title = $"source({vault}): ";
+        var first = message.IndexOf("\n\n", StringComparison.Ordinal) + 2;
         const string marker = "S-Brain-Operation: register-source\n";
         var trailers = message.LastIndexOf("\n\n" + marker, StringComparison.Ordinal);
-        return message.StartsWith(title, StringComparison.Ordinal) && trailers >= title.Length &&
+        return message.StartsWith(title, StringComparison.Ordinal) && first > title.Length && trailers >= first &&
             message.AsSpan(trailers + 2).StartsWith($"{marker}S-Brain-Vault: {vault}\nS-Brain-Source: {citeKey}\n",
                 StringComparison.Ordinal)
-            ? message[title.Length..trailers]
+            ? message[first..trailers]
             : null;
     }
 

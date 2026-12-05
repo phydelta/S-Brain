@@ -1,0 +1,72 @@
+namespace SBrain.Vault;
+
+public enum VaultSyncOperation
+{
+    WritePage, Ingest, RegisterSource, Query, Rename, Delete, Retire, AddAsset, EditRules,
+    AcceptLintException, CreateVault, RegenerateIndex, Review, Migrate
+}
+
+public enum VaultSyncActor { Owner, Agent, System }
+
+public sealed record VaultSyncCommit(
+    VaultSyncOperation Operation, string Vault, string? Subject = null, string? Body = null,
+    string? Page = null, string? Source = null, string? From = null, string? Path = null,
+    string? Rule = null, string? Migration = null, VaultSyncActor Actor = VaultSyncActor.Owner,
+    string? Token = null, string? Proposal = null, IReadOnlyList<string>? AdditionalVaults = null);
+
+public sealed record VaultSyncOptions(
+    string Id, string Branch, int IntervalSeconds = 60, int RetryMaxSeconds = 900,
+    string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", string Remote = "origin");
+
+/// <summary>Ruta relativa al repositorio; un contenido nulo representa la eliminación.</summary>
+public sealed record VaultSyncEdit(string Path, byte[]? Content);
+
+public sealed record VaultSyncLogEntry(string Vault, DateOnly Date, VaultLogOperation Operation,
+    string Title, IReadOnlyDictionary<string, string> Fields);
+
+public sealed record VaultSyncWrite(string Base, VaultSyncCommit Commit, IReadOnlyList<VaultSyncEdit> Files,
+    IReadOnlyList<VaultSyncLogEntry>? Log = null);
+
+public enum VaultSyncWriteOutcome { Confirmed, Conflict, Stale, Invalid, ConfirmationRequired, Discarded, Unchanged }
+
+public sealed record VaultSyncWriteResult(VaultSyncWriteOutcome Outcome, string Revision, string? ConflictId = null,
+    IReadOnlyList<VaultSyncConflictFile>? Files = null, IReadOnlyList<string>? Errors = null,
+    IReadOnlyList<VaultSyncChoice>? Choices = null);
+
+public enum VaultSyncConflictOrigin { AgentWrite, Proposal, Sync }
+public enum VaultSyncConflictStatus { Open, Resolved }
+public enum VaultSyncChoiceKind { Incoming, Current, Edited }
+
+public sealed record VaultSyncChoice(string Path, VaultSyncChoiceKind Kind, byte[]? Content = null);
+
+/// <summary>Contenido original, nunca un puntero LFS. Un objeto ausente mantiene la referencia y su diagnóstico.</summary>
+public sealed record VaultSyncVersion(string Mode, string ObjectId, byte[]? Content, string? Unavailable = null);
+
+public sealed record VaultSyncConflictFile(string Path, VaultSyncVersion? Base, VaultSyncVersion? Current,
+    VaultSyncVersion? Incoming, bool Collides);
+
+public sealed record VaultSyncResolution(DateTimeOffset ResolvedAt, string? Commit,
+    IReadOnlyList<VaultSyncChoice> Choices);
+
+public sealed record VaultSyncConflict(string Id, string Repository, string Vault, VaultSyncConflictOrigin Origin,
+    VaultSyncCommit? Operation, string? WithdrawnCommit, string Message, VaultSyncActor Actor, string? Token,
+    string? Proposal, string Base, DateTimeOffset Created, IReadOnlyList<VaultSyncConflictFile> Files,
+    IReadOnlyList<VaultSyncLogEntry> Log, string? Batch, int Sequence, VaultSyncResolution? Resolution,
+    string AuthorName, string AuthorEmail, DateTimeOffset AuthorDate, string? Obstruction = null)
+{
+    public VaultSyncConflictStatus Status => Resolution is null ? VaultSyncConflictStatus.Open : VaultSyncConflictStatus.Resolved;
+}
+
+public enum VaultSyncPhase { Ok, Retrying, Stopped }
+
+public sealed record VaultSyncStatus(VaultSyncPhase Phase, DateTimeOffset? LastSuccess,
+    DateTimeOffset? NextAttempt, string? LastError, IReadOnlyList<string> Unpublished,
+    DateTimeOffset? OldestUnpublished, IReadOnlyList<string> OpenConflicts, bool WarnUnpublished, string? LastBundle);
+
+/// <summary>Versiones inmutables que un consumidor prepara antes de publicar la revisión nueva.
+/// La preparación se puede repetir tras una interrupción y no debe volver a solicitar el turno de escritura.</summary>
+public sealed record VaultSyncRevisionChange(string Previous, string Current, IReadOnlyList<string> Paths);
+
+/// <summary>Valida con las reglas de la operación (también al resolverla), contra el árbol Git candidato.</summary>
+public delegate IReadOnlyList<string> VaultSyncValidator(VaultSyncCommit operation, string candidateTree,
+    IReadOnlyList<string> paths);

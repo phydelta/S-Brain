@@ -12,8 +12,16 @@ public sealed class VaultRepository
     private readonly string _root;
     private readonly SourceGit _git;
     private readonly VaultGitFiles _files;
+    private readonly VaultSyncOptions? _options;
+    private readonly TimeProvider _time;
+    private readonly Func<string, string, string, GitAuthor, DateTimeOffset, string>? _commitPrepared;
 
-    public VaultRepository(string repositoryPath)
+    public VaultRepository(string repositoryPath) : this(repositoryPath, null, TimeProvider.System, null)
+    {
+    }
+
+    internal VaultRepository(string repositoryPath, VaultSyncOptions? options, TimeProvider time,
+        Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
     {
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryPath));
         _git = new SourceGit(_root);
@@ -23,6 +31,9 @@ public sealed class VaultRepository
         }
 
         _files = new VaultGitFiles(_root, _git);
+        _options = options;
+        _time = time;
+        _commitPrepared = commitPrepared;
     }
 
     public VaultCreation Create(string name, string language, string? title = null,
@@ -103,7 +114,7 @@ public sealed class VaultRepository
         try
         {
             Directory.CreateDirectory(schema);
-            var commit = _files.Commit(revision, $"vault({name}): create\n\nS-Brain-Operation: create-vault\nS-Brain-Vault: {name}\n", changes);
+            var commit = Commit(revision, new(VaultSyncOperation.CreateVault, name), changes);
             return new(vault, commit);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -131,9 +142,7 @@ public sealed class VaultRepository
             return null;
         }
 
-        return _files.Commit(revision,
-            $"index({vault.Name}): regenerate\n\nS-Brain-Operation: regenerate-index\nS-Brain-Vault: {vault.Name}\n",
-            [new(index, generated)]);
+        return Commit(revision, new(VaultSyncOperation.RegenerateIndex, vault.Name), [new(index, generated)]);
     }
 
     public string ReadInstructions(DiscoveredVault vault, string systemVersion, IEnumerable<string> availableVaults)
@@ -179,6 +188,14 @@ public sealed class VaultRepository
 
     private string RequiredHead() => _files.Head() ??
         throw new IOException("El repositorio de contenido no tiene ningún commit.");
+
+    private string Commit(string? revision, VaultSyncCommit operation, IReadOnlyList<VaultGitFiles.Change> changes)
+    {
+        var date = _time.GetLocalNow();
+        var actor = VaultCommitMessage.Author(operation, _options ?? new("local", "main")) with { Date = date };
+        return _files.Commit(revision, VaultCommitMessage.Format(operation), changes, date: date, author: actor,
+            commitPrepared: _commitPrepared);
+    }
 
     private static bool SamePath(string first, string second) =>
         string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(first)),

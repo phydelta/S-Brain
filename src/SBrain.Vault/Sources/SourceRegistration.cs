@@ -8,6 +8,11 @@ public sealed partial class SourceRepository
     // El llamador serializa las mutaciones del clon, como para cualquier escritura del vault.
     public SourceRegistrationResult Register(
         DiscoveredVault vault, SourceRegistration request, SourcePublicationTarget? publication = null)
+        => Register(vault, request, publication, null, null, null);
+
+    internal SourceRegistrationResult Register(DiscoveredVault vault, SourceRegistration request,
+        SourcePublicationTarget? publication, VaultSyncOptions? options, TimeProvider? time,
+        Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Content);
@@ -106,7 +111,8 @@ public sealed partial class SourceRepository
         staged.Position = 0;
         var extracted = SourceTextExtractor.Extract(extension, staged);
         staged.Position = 0;
-        var commit = CommitSource(fullPath, destination, staged, catalog.Revision, size, hash, expectedLfs, vault, path, citeKey, note);
+        var commit = CommitSource(fullPath, destination, staged, catalog.Revision, size, hash, expectedLfs, vault, path, citeKey, note,
+            options, time, commitPrepared);
         var history = FirstAddition(commit, fullPath);
         var source = new RegisteredSource(vaultName, citeKey, path, extension, size, hash, expectedLfs, history.Date,
             ReadNote(history.Message, vaultName, citeKey));
@@ -145,7 +151,8 @@ public sealed partial class SourceRepository
     }
 
     private string CommitSource(string relativePath, string destination, Stream staged, string revision,
-        long size, string hash, bool expectedLfs, DiscoveredVault vault, string path, string citeKey, string? note)
+        long size, string hash, bool expectedLfs, DiscoveredVault vault, string path, string citeKey, string? note,
+        VaultSyncOptions? options, TimeProvider? time, Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
     {
         if (Head() != revision)
         {
@@ -154,7 +161,7 @@ public sealed partial class SourceRepository
 
         var files = new VaultGitFiles(_root, _git);
         var currentVault = files.WithConfig(vault, revision);
-        var date = _git.CommitterDate();
+        var date = (time ?? TimeProvider.System).GetLocalNow();
         var log = files.State(revision, $"{vault.Name}/{VaultFiles.Log}");
         var changes = new List<VaultGitFiles.Change>
         {
@@ -188,10 +195,9 @@ public sealed partial class SourceRepository
                 throw new IOException($"Git no preparó '{relativePath}' byte a byte con el almacenamiento previsto.");
             }
 
-            var message = $"source({vault.Name}): {citeKey}\n\n" +
-                (string.IsNullOrEmpty(note) ? "" : $"{note}\n\n") +
-                $"S-Brain-Operation: register-source\nS-Brain-Vault: {vault.Name}\nS-Brain-Source: {citeKey}\n";
-            var commit = files.Commit(revision, message, changes, relativePath, date);
+            var operation = new VaultSyncCommit(VaultSyncOperation.RegisterSource, vault.Name, Body: note, Source: citeKey);
+            var author = VaultCommitMessage.Author(operation, options ?? new("local", "main")) with { Date = date };
+            var commit = files.Commit(revision, VaultCommitMessage.Format(operation), changes, relativePath, date, author, commitPrepared);
             committed = true;
             return commit;
         }

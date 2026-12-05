@@ -105,7 +105,8 @@ internal sealed class VaultGitFiles(string root, SourceGit git)
     }
 
     internal string Commit(string? revision, string message, IReadOnlyList<Change> changes,
-        string? additionalPath = null, DateTimeOffset? date = null)
+        string? additionalPath = null, DateTimeOffset? date = null, GitAuthor? author = null,
+        Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared = null)
     {
         if (Head() != revision)
         {
@@ -137,9 +138,14 @@ internal sealed class VaultGitFiles(string root, SourceGit git)
                 }
             }
 
+            if (commitPrepared is not null && revision is not null && author is not null && date is not null)
+            {
+                return commitPrepared(revision, git.Text("write-tree").Trim(), message, author, date.Value);
+            }
+
             git.Run([.. ExactBytes, "commit", "--only", "--cleanup=verbatim", "-F", "-", "--",
                 .. paths, .. (additionalPath is null ? [] : new[] { additionalPath })],
-                PageDocument.Utf8.GetBytes(message), committerDate: date);
+                PageDocument.Utf8.GetBytes(message), committerDate: date, author: author, systemCommitter: author is not null);
         }
         catch (Exception error) when (written.Count > 0 && error is IOException or UnauthorizedAccessException)
         {

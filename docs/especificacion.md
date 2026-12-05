@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 1.0.0 |
+| Versión | 1.0.1 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -47,6 +47,7 @@
 | 0.25.1 | 2026-12-04 | Las instrucciones compartidas del repositorio pasan a `AGENTS.md`; las instrucciones de Copilot quedan reducidas a una capa específica sin duplicación. Se aclara, solo como redacción, que SCH-022 prohíbe crear ficheros nativos de instrucciones del cliente en repositorios de contenido, sin afectar a las instrucciones del repositorio de desarrollo. | — (autorizado sin PR) |
 | 0.25.2 | 2026-12-04 | Cierre documental de los hallazgos de auditoría de #2: ADR 0114–0116 quedan aceptados por su adopción inequívoca en el contenido vigente; las referencias a issues/PR de Gitea pasan a trazabilidad histórica no enlazable; cinco notas remiten a las decisiones ya tomadas. Los 706 requisitos permanecen `Propuesto` hasta la aprobación del propietario. | — (corrección conservadora, sin PR) |
 | 1.0.0 | 2026-12-04 | Aprobación formal de la especificación tras el cierre de #1 y #2. Todos los ADR quedan en estado final; los 700 requisitos comprometidos de v0 y v1 pasan a `Aprobado`; los 6 requisitos `Futuro` conservan estado `Propuesto`. Anexo A y Anexo B verificados, sin pendientes ni desalineaciones. Queda autorizado iniciar el desarrollo por issues técnicas. | #1, #2 |
+| 1.0.1 | 2026-12-05 | Aclara cómo truncar la primera línea de un mensaje de commit cuando un ámbito válido no deja espacio para el resumen (SYNC-037, ADR-0117). | #15 |
 
 ### 0.2 Versionado
 
@@ -4346,7 +4347,7 @@ S-Brain-Vault: <vault>
 S-Brain-Source: <cite-key>
 ```
 
-- `<título>` es el de la entrada de `log.md`. Si la primera línea pasa de 72 caracteres, el título se corta y se termina con `…`.
+- `<título>` es el de la entrada de `log.md`; se trunca según SYNC-037.
 - El párrafo del resumen se omite si no hay resumen.
 - Las tres últimas líneas son *trailers* de git (`git interpret-trailers`) y van siempre en el último párrafo del mensaje.
 
@@ -7562,6 +7563,7 @@ Decisiones que acotan esta sección:
 [ADR-0110](adr/0110-conflictos-por-fichero-y-por-operacion.md) (conflicto por fichero, agrupado por operación),
 [ADR-0111](adr/0111-version-del-vault-es-un-commit.md) (la versión del vault es un commit),
 [ADR-0112](adr/0112-autoria-con-trailers.md) (autoría con *trailers*),
+[ADR-0117](adr/0117-ambito-integro-en-mensajes-de-commit.md) (truncado del resumen),
 [ADR-0113](adr/0113-remoto-no-disponible-escrituras-locales.md) (escrituras con el remoto caído).
 
 El servicio es el único escritor de sus clones (ARQ-005, ARQ-006), así que dentro del sistema no hay escrituras concurrentes sobre git: las peticiones esperan su turno. Esta sección fija lo que queda: qué es la versión sobre la que se prepara una escritura y cuándo está superada, cómo se intercambian cambios con GitHub, qué es un conflicto y cómo se resuelve, y cómo se registran en git la operación y su autoría.
@@ -7938,7 +7940,7 @@ Si el propietario elige la versión actual para todos los ficheros que han choca
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0112; ADR-0038; Gitea \#17 (histórico) | Test | Aprobado |
+| DEBE | v0 | ADR-0112; ADR-0117; ADR-0038; Gitea \#17 (histórico); #15 | Test | Aprobado |
 
 El mensaje de todo commit que haga el sistema **DEBE** tener esta forma:
 
@@ -7951,7 +7953,7 @@ El mensaje de todo commit que haga el sistema **DEBE** tener esta forma:
 ```
 
 - `<tipo>` y `<resumen>` son los de la operación (SYNC-038). `<ámbito>` es el vault de la operación o, en una migración de contenido, el identificador del repositorio.
-- Si la primera línea pasa de 72 caracteres, el resumen se corta y se termina con `…`.
+- Si la primera línea pasa de 72 caracteres, solo se corta el resumen y se termina con `…`, conservando íntegros el prefijo `<tipo>(<ámbito>): ` y los *trailers*. Si el prefijo con `…` ya supera 72 caracteres, el resumen queda en `…` y se admite ese exceso mínimo.
 - El párrafo del cuerpo se omite si no hay cuerpo.
 - Los *trailers* van todos en el último párrafo (`git interpret-trailers`), en este orden: los de la operación (SYNC-038), los de autoría (SYNC-039), los de aprobación (SYNC-041) y los de resolución (SYNC-042).
 
@@ -9767,7 +9769,7 @@ Dónde se trata cada sección del borrador v0.6. Cuando una sección de la espec
 | §4.1 | `config/repos.yaml` | §6.1.1, §6.1.2 | Gitea \#4 (histórico) | **Sustituido en parte**: los vaults ya no se listan (ADR-0014), sin `visibility` (ADR-0016), fichero de la instalación (ADR-0015) |
 | §4.2 | Repo multi-vault | §6.1.3 | Gitea \#4 (histórico) | Cubierto (vault = carpeta de primer nivel con `vault.yaml`, ADR-0014) |
 | §4.3 | Clones independientes por consumidor | §5.1 | Gitea \#24 (histórico) | **Sustituido**: un solo clon por repositorio, en el servicio central (ADR-0067, ARQ-005); el servidor MCP no tiene clon propio (ADR-0055, MCP-002) |
-| §4.4 | Sincronización ("solo el MCP escribe") | §11, §13.2 | Gitea \#17 (histórico), Gitea \#24 (histórico), Gitea \#21 (histórico) | Cubierto. **Sustituido en parte** por ADR-0002: escriben la web y los agentes, siempre a través del único escritor del servicio (ARQ-006). Sincronización automática (ADR-0116) por sondeo cada 60 s y publicación tras cada commit (ADR-0116), sin *webhooks*; integración lineal reaplicando los commits sin publicar, sin *merge* ni *push* forzado (ADR-0109); conflictos por fichero, agrupados por operación y resueltos por el propietario (ADR-0011, ADR-0110); versión base = commit (ADR-0111); autoría en *trailers* (ADR-0112); escrituras con el remoto caído (ADR-0113). Latencia máxima de los cambios del remoto: NFR-012 |
+| §4.4 | Sincronización ("solo el MCP escribe") | §11, §13.2 | Gitea \#17 (histórico), Gitea \#24 (histórico), Gitea \#21 (histórico), #15 | Cubierto. **Sustituido en parte** por ADR-0002: escriben la web y los agentes, siempre a través del único escritor del servicio (ARQ-006). Sincronización automática (ADR-0116) por sondeo cada 60 s y publicación tras cada commit (ADR-0116), sin *webhooks*; integración lineal reaplicando los commits sin publicar, sin *merge* ni *push* forzado (ADR-0109); conflictos por fichero, agrupados por operación y resueltos por el propietario (ADR-0011, ADR-0110); versión base = commit (ADR-0111); autoría en *trailers* (ADR-0112) y ámbito íntegro en el titular (ADR-0117); escrituras con el remoto caído (ADR-0113). Latencia máxima de los cambios del remoto: NFR-012 |
 | §5 | Estructura de un vault | §6.2 | Gitea \#5 (histórico) | **Sustituido en parte**: sin carpetas por tipo en `wiki/` (ADR-0017); `vault.yaml` añadido (ADR-0014); `.kb/` solo si los derivados se guardan en el clon (VAULT-004) |
 | §5, §12 (`schema/AGENTS.md`) | Reglas del agente por vault | §6.8, Anexo C | Gitea \#10 (histórico) | Cubierto. **Sustituido en parte**: las reglas comunes las genera el sistema y `AGENTS.md` solo contiene lo propio del vault (ADR-0033); sin parte de máquina en `AGENTS.md` (ADR-0032) |
 | §5, §7 (`index.md`, `log.md`) | Catálogo y registro cronológico del vault | §6.7 | Gitea \#14 (histórico) | Cubierto. **Sustituido en parte**: `index.md` lo genera el sistema, no el agente (ADR-0049); resumen en la clave `summary` (ADR-0051); `log.md` lo escribe solo el sistema, que también registra el registro y la retirada de fuentes, los renombrados y los borrados (ADR-0053) |
@@ -10439,7 +10441,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | SYNC-034 | Resolver un conflicto | DEBE | v0 | §11.4 | ALC-043; CU-11; UI-053; ADR-0110; Gitea \#17 (histórico) | Aprobado |
 | SYNC-035 | Resolución sobre una versión superada | DEBE | v0 | §11.4 | UI-039; UI-040; ALC-042; Gitea \#17 (histórico) | Aprobado |
 | SYNC-036 | Quedarse con la versión actual | DEBE | v0 | §11.4 | ALC-042; ADR-0011; Gitea \#17 (histórico) | Aprobado |
-| SYNC-037 | Forma del mensaje | DEBE | v0 | §11.5 | ADR-0112; ADR-0038; Gitea \#17 (histórico) | Aprobado |
+| SYNC-037 | Forma del mensaje | DEBE | v0 | §11.5 | ADR-0112; ADR-0117; ADR-0038; Gitea \#17 (histórico); #15 | Aprobado |
 | SYNC-038 | Catálogo de operaciones | DEBE | v0 | §11.5 | ADR-0112; IDX-017; Gitea \#17 (histórico) | Aprobado |
 | SYNC-039 | *Trailers* de autoría | DEBE | v0 | §11.5 | ALC-027; SEC-043; MCP-007; PERM-001; ADR-0112; Gitea \#17 (histórico) | Aprobado |
 | SYNC-040 | Autor y *committer* | DEBE | v0 | §11.5 | ALC-027; SEC-025; ADR-0112; Gitea \#17 (histórico) | Aprobado |
