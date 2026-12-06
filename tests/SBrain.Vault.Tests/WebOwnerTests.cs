@@ -109,17 +109,22 @@ public sealed class WebOwnerTests
     }
 
     [TestMethod]
-    public void MermaidWebIncluyeDocumentoDedicadoYSinCdn()
+    [Description("Issue #42, DIAG-015 y ADR-0121: la web dibuja Mermaid con el componente de Ph4Blazor y ya no conserva el render propio en iframe ni su copia de Mermaid")]
+    public void MermaidWebUsaElComponenteDelPaqueteYNoConservaElRenderPropio()
     {
         var root = FindRepository(AppContext.BaseDirectory);
-        var render = Path.Combine(root, "src", "SBrain.Service", "wwwroot", "mermaid", "render.html");
-        var script = Path.Combine(root, "src", "SBrain.Service", "wwwroot", "mermaid", "render.mjs");
-        Assert.IsTrue(File.Exists(render));
-        Assert.IsTrue(File.Exists(script));
-        StringAssert.Contains(File.ReadAllText(render), "Content-Security-Policy");
-        var source = File.ReadAllText(script);
-        Assert.IsFalse(source.Contains("cdn.", StringComparison.OrdinalIgnoreCase));
-        Assert.IsFalse(source.Contains("https://", StringComparison.OrdinalIgnoreCase));
+        var wwwroot = Path.Combine(root, "src", "SBrain.Service", "wwwroot");
+        foreach (var retirado in new[] { "host.js", "render.html", "render.mjs" })
+        {
+            Assert.IsFalse(File.Exists(Path.Combine(wwwroot, "mermaid", retirado)), $"wwwroot/mermaid/{retirado} está retirado (ADR-0121).");
+        }
+        Assert.IsFalse(Directory.Exists(Path.Combine(wwwroot, "mermaid")), "Ya no hay un wwwroot/mermaid propio.");
+        var proyecto = File.ReadAllText(Path.Combine(root, "src", "SBrain.Service", "SBrain.Service.csproj"));
+        Assert.Contains("Phydelta.Ph4Blazor.Integrations.Diagrams", proyecto);
+        Assert.DoesNotContain("PrepareMermaidWebAssets", proyecto);
+        Assert.IsTrue(File.Exists(Path.Combine(root, "src", "SBrain.Service", "Components", "DiagramBlock.razor")));
+        Assert.IsFalse(File.Exists(Path.Combine(root, "src", "SBrain.Service", "Components", "MermaidDiagram.razor")));
+        Assert.IsFalse(File.ReadAllText(Path.Combine(root, "src", "SBrain.Service", "Components", "DiagramBlock.razor")).Contains("cdn.", StringComparison.OrdinalIgnoreCase));
     }
 
     [TestMethod]

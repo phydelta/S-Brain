@@ -6,6 +6,9 @@ using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Phydelta.Ph4Blazor.Integrations.Diagrams;
+using Phydelta.Ph4Blazor.Theming;
+using SBrain.Service.Reading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using SBrain.Service;
@@ -56,23 +59,42 @@ public sealed class WebReadingTests : BunitContext
         public ShellCounters Counters() => new(0, 0);
     }
 
-    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
+    private const string ModuloMermaid = "./_content/Phydelta.Ph4Blazor.Integrations.Diagrams/MermaidDiagram.razor.js";
 
-    private static JsonElement Svg(int width = 200, int height = 100) =>
-        Json($"{{\"type\":\"sbrain-mermaid-svg\",\"id\":\"x\",\"svg\":\"data:image/svg+xml;base64,AAAA\",\"width\":{width},\"height\":{height}}}");
+    // El resultado de dibujar es interno del paquete: se construye por reflexión para poder simular un error de Mermaid.
+    private static readonly Type s_resultadoRender =
+        typeof(MermaidDiagram).Assembly.GetType("Phydelta.Ph4Blazor.Integrations.Diagrams.MermaidRenderResult")!;
 
-    private void PrepararJs(string tema = "default", JsonElement? render = null)
+    private BunitJSModuleInterop _asa = null!;
+
+    /// <summary>
+    /// Simula el módulo JS del componente de Ph4Blazor: <c>create</c> devuelve un asa y <c>render</c> responde con el
+    /// resultado indicado (válido, o un error de Mermaid con su mensaje y línea). Las llamadas quedan en <see cref="_asa"/>.
+    /// </summary>
+    private void PrepararJs(bool correcto = true, string? mensaje = null, int? linea = null, string? titulo = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        JSInterop.Setup<string>("sbrainMermaidTheme").SetResult(tema);
-        JSInterop.Setup<int>("sbrainWatchTheme", _ => true).SetResult(7);
-        JSInterop.SetupVoid("sbrainUnwatchTheme", _ => true).SetVoidResult();
-        JSInterop.Setup<JsonElement>("sbrainMermaidRender", _ => true).SetResult(render ?? Svg());
+        var modulo = JSInterop.SetupModule(ModuloMermaid);
+        _asa = modulo.SetupModule("create", _ => true);
+        var resultado = Activator.CreateInstance(s_resultadoRender, nonPublic: true)!;
+        void Poner(string propiedad, object? valor) => s_resultadoRender.GetProperty(propiedad)!.SetValue(resultado, valor);
+        Poner("Ok", correcto);
+        Poner("Message", mensaje);
+        Poner("Line", linea);
+        Poner("Title", titulo);
+        var setup = typeof(BunitJSInteropSetupExtensions).GetMethods().Single(metodo => metodo.Name == "Setup" &&
+            metodo.IsGenericMethodDefinition && metodo.GetParameters() is [{ ParameterType: var primero }, { ParameterType: var segundo }, { ParameterType: var tercero }] &&
+            primero == typeof(BunitJSInterop) && segundo == typeof(string) && tercero == typeof(InvocationMatcher));
+        var manejador = setup.MakeGenericMethod(s_resultadoRender).Invoke(null, [_asa, "render", (InvocationMatcher)(_ => true)])!;
+        manejador.GetType().GetMethod("SetResult", [s_resultadoRender])!.Invoke(manejador, [resultado]);
     }
 
-    private void Preparar(RunningInstallation? instalacion = null, string tema = "default", params ShellVault[] vaults)
+    private IEnumerable<string> DefinicionesDibujadas() =>
+        _asa.Invocations.Where(llamada => llamada.Identifier == "render").Select(llamada => (string)llamada.Arguments[0]!);
+
+    private void Preparar(RunningInstallation? instalacion = null, params ShellVault[] vaults)
     {
-        PrepararJs(tema);
+        PrepararJs();
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
@@ -94,77 +116,63 @@ public sealed class WebReadingTests : BunitContext
     private IRenderedComponent<VaultView> Pagina(string vault, string slug) =>
         Render<VaultView>(p => p.Add(c => c.vaultName, vault).Add(c => c.slug, slug));
 
-    // ---------- DIAG-015 a DIAG-018: MermaidDiagram ----------
+    // ---------- DIAG-015 a DIAG-018: DiagramBlock (componente MermaidDiagram de Ph4Blazor, ADR-0121) ----------
 
-    private IRenderedComponent<MermaidDiagram> Diagrama(string? invalid = null, string source = "flowchart TD\nA --> B",
+    private IRenderedComponent<DiagramBlock> Diagrama(string? invalid = null, string source = "flowchart TD\nA --> B",
         string title = "Título del diagrama", string description = "Descripción del diagrama") =>
-        Render<MermaidDiagram>(p => p.Add(c => c.Source, source).Add(c => c.Title, title).Add(c => c.Description, description)
+        Render<DiagramBlock>(p => p.Add(c => c.Source, source).Add(c => c.Title, title).Add(c => c.Description, description)
             .Add(c => c.InvalidReason, invalid));
 
     [TestMethod]
-    [Description("Issue #42, DIAG-017: un bloque que el núcleo marca inválido muestra su fuente y el motivo, sin intentar dibujarlo")]
-    public void Diag017_UnBloqueInvalidoMuestraSuFuenteYElMotivoSinDibujar()
+    [Description("Issue #42, DIAG-017: un bloque que el núcleo marca inválido muestra su fuente y el motivo, sin montar el componente del paquete")]
+    public void Diag017_UnBloqueInvalidoMuestraSuFuenteYElMotivoSinMontarElComponente()
     {
         Preparar();
         var cut = Diagrama(invalid: "Parse error on line 2: se esperaba un nodo", source: "flowchart TD\nA -->");
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("p[role=alert]")));
 
         Assert.AreEqual("flowchart TD\nA -->", cut.Find("pre.sb-diagram-source code").TextContent.ReplaceLineEndings("\n"));
         var error = cut.Find("p[role=alert]");
         StringAssert.Contains(error.TextContent, "Parse error on line 2: se esperaba un nodo");
         StringAssert.Contains(error.TextContent, Textos["Reading_Diagram_Failed"].Value);
-        Assert.IsEmpty(cut.FindAll("img"), "Un diagrama que falla no dibuja nada.");
-        Assert.IsEmpty(cut.FindAll("[role=status]"));
-        // DIAG-015: ni siquiera se pide al navegador que lo dibuje.
-        Assert.IsFalse(JSInterop.Invocations.Any(invocation => invocation.Identifier == "sbrainMermaidRender"));
+        Assert.IsEmpty(cut.FindComponents<MermaidDiagram>(), "Un bloque inválido no monta el componente del paquete.");
+        // DIAG-015: ni siquiera se carga el módulo de Mermaid.
+        Assert.IsFalse(JSInterop.Invocations.Any(invocation => invocation.Identifier == "import"));
+        Assert.IsEmpty(_asa.Invocations);
         // La figura sigue teniendo su título accesible y su pie.
         Assert.AreEqual("Título del diagrama", cut.Find("figure").GetAttribute("aria-label"));
         StringAssert.Contains(cut.Find("figcaption").TextContent, "Descripción del diagrama");
     }
 
     [TestMethod]
-    [Description("Issue #42, DIAG-017 control positivo: el mismo componente sin motivo de invalidez sí pide el dibujo y no muestra error")]
-    public void Diag017_ControlPositivo_UnBloqueValidoSiPideElDibujoYNoMuestraError()
+    [Description("Issue #42, DIAG-017 control positivo: el mismo bloque sin motivo de invalidez monta el componente, lo dibuja y no muestra error")]
+    public void Diag017_ControlPositivo_UnBloqueValidoMontaElComponenteYLoDibujaSinError()
     {
         Preparar();
         var cut = Diagrama();
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("img")));
-        Assert.IsTrue(JSInterop.Invocations.Any(invocation => invocation.Identifier == "sbrainMermaidRender"));
+        cut.WaitForAssertion(() => Assert.HasCount(1, DefinicionesDibujadas()));
+        Assert.HasCount(1, cut.FindComponents<MermaidDiagram>());
+        Assert.IsTrue(JSInterop.Invocations.Any(invocation => invocation.Identifier == "import"));
         Assert.IsEmpty(cut.FindAll("p[role=alert]"));
         Assert.IsEmpty(cut.FindAll("pre.sb-diagram-source"));
     }
 
     [TestMethod]
-    [Description("Issue #42, DIAG-017: si el navegador no puede dibujar el bloque se muestra su fuente y el mensaje real del error")]
-    public void Diag017_UnFalloDeRenderEnElNavegadorMuestraFuenteYMensajeYNoRompeLaPagina()
+    [Description("Issue #42, DIAG-017: si Mermaid no puede dibujar el bloque, sin diagrama previo se muestra su fuente y el mensaje real del error con su línea")]
+    public void Diag017_UnFalloDeMermaidSinDiagramaPrevioMuestraFuenteYMensajeYNoRompeLaPagina()
     {
-        PrepararJs();
-        JSInterop.Setup<JsonElement>("sbrainMermaidRender", _ => true)
-            .SetResult(Json("{\"type\":\"sbrain-mermaid-error\",\"id\":\"x\",\"message\":\"Parse error on line 3\"}"));
+        PrepararJs(correcto: false, mensaje: "Parse error on line 3", linea: 3);
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
+        Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
         var cut = Diagrama(source: "flowchart TD\nA -->");
         cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("p[role=alert]")));
-        StringAssert.Contains(cut.Find("p[role=alert]").TextContent, "Parse error on line 3");
-        StringAssert.Contains(cut.Find("pre code").TextContent, "A -->");
-        Assert.IsEmpty(cut.FindAll("img"));
-    }
-
-    [TestMethod]
-    [Description("Issue #42, DIAG-017: una excepción de interop o una respuesta sin mensaje también acaban mostrando la fuente")]
-    public void Diag017_UnaExcepcionDeInteropOUnaRespuestaSinMensajeMuestranLaFuente()
-    {
-        PrepararJs();
-        Services.AddLocalization(o => o.ResourcesPath = "Resources");
-        Services.AddPh4Blazor();
-        JSInterop.Setup<JsonElement>("sbrainMermaidRender", _ => true).SetException(new JSException("fallo del navegador"));
-        var conExcepcion = Diagrama();
-        conExcepcion.WaitForAssertion(() => StringAssert.Contains(conExcepcion.Find("p[role=alert]").TextContent, "fallo del navegador"));
-        Assert.IsNotEmpty(conExcepcion.FindAll("pre code"));
-
-        JSInterop.Setup<JsonElement>("sbrainMermaidRender", _ => true).SetResult(Json("{\"type\":\"sbrain-mermaid-error\",\"id\":\"x\"}"));
-        var sinMensaje = Diagrama();
-        sinMensaje.WaitForAssertion(() => StringAssert.Contains(sinMensaje.Find("p[role=alert]").TextContent, Textos["Reading_Diagram_Unknown"].Value));
+        var alerta = cut.Find("p[role=alert]").TextContent;
+        StringAssert.Contains(alerta, "Parse error on line 3");
+        StringAssert.Contains(alerta, "(3)");
+        StringAssert.Contains(alerta, Textos["Reading_Diagram_Failed"].Value);
+        Assert.AreEqual("flowchart TD\nA -->", cut.Find("pre.sb-diagram-source code").TextContent.ReplaceLineEndings("\n"));
+        Assert.HasCount(1, cut.FindComponents<MermaidDiagram>());
+        Assert.IsNotEmpty(cut.FindAll("figure div[hidden]"), "El componente queda oculto, no desmontado.");
     }
 
     [TestMethod]
@@ -173,86 +181,130 @@ public sealed class WebReadingTests : BunitContext
     {
         Preparar();
         var cut = Diagrama(invalid: "<img src=x onerror=alert(1)>", source: "<script>alert(1)</script>\nflowchart TD");
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("p[role=alert]")));
         Assert.IsEmpty(cut.FindAll("script, img"));
         StringAssert.Contains(cut.Find("pre code").TextContent, "<script>alert(1)</script>");
         StringAssert.Contains(cut.Find("p[role=alert]").TextContent, "<img src=x onerror=alert(1)>");
     }
 
     [TestMethod]
-    [Description("Issue #42, DIAG-018: el diagrama dibujado tiene título y descripción accesibles, medidas y un visor con zoom")]
-    public void Diag018_ElDiagramaDibujadoTieneTituloDescripcionMedidasYVisorConZoom()
+    [Description("Issue #42, DIAG-016: al componente solo llega la definición filtrada, sin directivas ni más frontmatter que el título")]
+    public void Diag016_ElComponenteRecibeLaDefinicionFiltrada()
+    {
+        Preparar();
+        const string fuente = "---\nconfig:\n  securityLevel: loose\ntitle: Mapa\n---\n%%{init: {\"securityLevel\": \"loose\"}}%%\nflowchart TD\nA --> B";
+        var cut = Diagrama(source: fuente);
+        var esperada = MermaidDefinitionFilter.Strip(fuente);
+        Assert.AreEqual("---\ntitle: \"Mapa\"\n---\n\nflowchart TD\nA --> B", esperada.ReplaceLineEndings("\n"));
+        Assert.AreEqual(esperada, cut.FindComponent<MermaidDiagram>().Instance.Definition);
+        cut.WaitForAssertion(() => Assert.HasCount(1, DefinicionesDibujadas()));
+        Assert.AreEqual(esperada, DefinicionesDibujadas().Single(), "Lo que se envía a Mermaid es lo filtrado.");
+        Assert.IsFalse(DefinicionesDibujadas().Single().Contains("securityLevel", StringComparison.Ordinal));
+        // Control positivo: el filtro cambia el texto original, así que la comprobación anterior podía fallar.
+        Assert.AreNotEqual(fuente, esperada);
+    }
+
+    [TestMethod]
+    [Description("Issue #42, DIAG-016: cambiar la fuente vuelve a filtrar y a dibujar con la definición nueva")]
+    public void Diag016_CambiarLaFuenteRedibujaConLaDefinicionNuevaFiltrada()
+    {
+        Preparar();
+        var cut = Diagrama(source: "flowchart TD\nA --> B");
+        cut.WaitForAssertion(() => Assert.HasCount(1, DefinicionesDibujadas()));
+        cut.Render(p => p.Add(c => c.Source, "%%{init: {}}%%flowchart TD\nC --> D").Add(c => c.Title, "T").Add(c => c.Description, "D"));
+        cut.WaitForAssertion(() => Assert.HasCount(2, DefinicionesDibujadas()), TimeSpan.FromSeconds(5));
+        Assert.AreEqual("flowchart TD\nC --> D", DefinicionesDibujadas().Last());
+    }
+
+    [TestMethod]
+    [Description("Issue #42, DIAG-017: un bloque cuyo contenido el filtro deja vacío (solo directiva o configuración) se trata como inválido: fuente y motivo visibles, sin montar el componente")]
+    [DataRow("%%{init: {\"securityLevel\": \"loose\"}}%%")]
+    [DataRow("---\nconfig:\n  theme: dark\n---\n%%{init: {}}%%\n  \n")]
+    [DataRow("%%{init: {\"theme\": \"dark\"}")]
+    public void Diag017_UnBloqueQueElFiltroDejaVacioMuestraFuenteYMotivoSinMontarElComponente(string fuente)
+    {
+        Preparar();
+        var cut = Diagrama(source: fuente);
+        Assert.AreEqual(fuente, cut.Find("pre.sb-diagram-source code").TextContent.ReplaceLineEndings("\n"));
+        var alerta = cut.Find("p[role=alert]").TextContent;
+        StringAssert.Contains(alerta, Textos["Reading_Diagram_Failed"].Value);
+        StringAssert.Contains(alerta, Textos["Reading_Diagram_OnlyConfiguration"].Value);
+        Assert.IsEmpty(cut.FindComponents<MermaidDiagram>());
+        Assert.IsFalse(JSInterop.Invocations.Any(invocation => invocation.Identifier == "import"));
+        Assert.IsEmpty(_asa.Invocations);
+    }
+
+    [TestMethod]
+    [Description("Issue #42, DIAG-017: con InvalidReason informado y la fuente solo con directiva, gana el motivo del núcleo")]
+    public void Diag017_ElMotivoDelNucleoGanaAlDeSoloConfiguracion()
+    {
+        Preparar();
+        var cut = Diagrama(invalid: "Parse error del núcleo", source: "%%{init: {}}%%");
+        var alerta = cut.Find("p[role=alert]").TextContent;
+        StringAssert.Contains(alerta, "Parse error del núcleo");
+        Assert.DoesNotContain(Textos["Reading_Diagram_OnlyConfiguration"].Value, alerta);
+        Assert.IsEmpty(cut.FindComponents<MermaidDiagram>());
+    }
+
+    [TestMethod]
+    [Description("Issue #42, DIAG-017: al pasar de una fuente solo con directiva a una válida (vista previa del editor) se monta el componente y se pide render")]
+    public void Diag017_AlCorregirUnaFuenteSoloConDirectivaSeMontaElComponenteYSeDibuja()
+    {
+        Preparar();
+        var cut = Diagrama(source: "%%{init: {}}%%");
+        Assert.IsEmpty(cut.FindComponents<MermaidDiagram>());
+        Assert.IsNotEmpty(cut.FindAll("p[role=alert]"));
+        cut.Render(p => p.Add(c => c.Source, "%%{init: {}}%%\nflowchart TD\nA --> B").Add(c => c.Title, "T").Add(c => c.Description, "D"));
+        Assert.HasCount(1, cut.FindComponents<MermaidDiagram>());
+        Assert.IsEmpty(cut.FindAll("pre.sb-diagram-source"));
+        Assert.IsEmpty(cut.FindAll("p[role=alert]"));
+        cut.WaitForAssertion(() => Assert.HasCount(1, DefinicionesDibujadas()));
+        Assert.AreEqual("\nflowchart TD\nA --> B", DefinicionesDibujadas().Single().ReplaceLineEndings("\n"));
+    }
+
+    [TestMethod]
+    [Description("Issue #42, DIAG-018: el componente recibe el título y la descripción del núcleo y se dibuja con zoom, errores visibles y sin barra de herramientas")]
+    public void Diag018_ElComponenteRecibeTituloYDescripcionDelNucleoConZoomYSinBarra()
     {
         Preparar();
         var cut = Diagrama(title: "Flujo del compostaje", description: "Pasos desde los restos hasta el compost.");
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("img")));
+        var componente = cut.FindComponent<MermaidDiagram>();
+        Assert.AreEqual("Flujo del compostaje", componente.Instance.Title);
+        Assert.AreEqual("Pasos desde los restos hasta el compost.", componente.Instance.Description);
+        Assert.IsTrue(componente.Instance.Zoomable);
+        Assert.IsTrue(componente.Instance.ShowErrors);
+        Assert.IsFalse(componente.Instance.ShowToolbar);
+        // El visor con zoom tiene su propia barra (zoom); la de copiar y descargar es la del componente y no debe estar.
+        var control = Render<MermaidDiagram>(p => p.Add(c => c.Definition, "flowchart TD\nA --> B").Add(c => c.ShowToolbar, true));
+        var textosDeLaBarra = control.FindAll("[role=toolbar] button").Select(boton => boton.TextContent.Trim()).Where(texto => texto.Length > 0).ToArray();
+        Assert.IsGreaterThanOrEqualTo(3, textosDeLaBarra.Length, "Control positivo: con ShowToolbar el componente sí pinta Copiar, SVG y PNG.");
+        var textosDelBloque = cut.FindAll("button").Select(boton => boton.TextContent.Trim()).ToArray();
+        Assert.IsEmpty(textosDelBloque.Intersect(textosDeLaBarra).ToArray(), "Sin barra de copiar y descargar.");
+        Assert.IsNotNull(cut.Find("[role=img]").Closest("figure.sb-diagram"), "El lienzo va dentro de la figura.");
+        Assert.AreEqual("Flujo del compostaje", cut.Find("[role=img]").GetAttribute("aria-label"));
 
         var figura = cut.Find("figure.sb-diagram");
         Assert.AreEqual("group", figura.GetAttribute("role"));
         Assert.AreEqual("Flujo del compostaje", figura.GetAttribute("aria-label"));
-        var imagen = cut.Find("img");
-        Assert.AreEqual("Flujo del compostaje", imagen.GetAttribute("alt"));
-        Assert.AreEqual("200", imagen.GetAttribute("width"));
-        Assert.AreEqual("100", imagen.GetAttribute("height"));
-        StringAssert.StartsWith(imagen.GetAttribute("src"), "data:image/svg+xml;base64,");
         var pie = cut.Find("figcaption");
-        Assert.AreEqual(pie.Id, imagen.GetAttribute("aria-describedby"));
         StringAssert.Contains(pie.TextContent, "Flujo del compostaje");
         StringAssert.Contains(pie.TextContent, "Pasos desde los restos hasta el compost.");
-        // ZoomPanViewer envuelve la imagen.
-        Assert.IsNotNull(imagen.Closest(".sb-diagram-viewer"), "La imagen debe ir dentro del visor con zoom.");
-        Assert.IsTrue(figura.Contains(imagen), "La imagen está dentro de su figura.");
     }
 
     [TestMethod]
-    [Description("Issue #42, DIAG-018: mientras el navegador dibuja se anuncia que está cargando")]
-    public void Diag018_MientrasSeDibujaSeAnunciaLaCarga()
+    [DataRow(ColorScheme.Light)]
+    [DataRow(ColorScheme.Dark)]
+    [Description("Issue #42, criterio 4: al cambiar de tema el componente del paquete vuelve a pintar cada diagrama de la página")]
+    public async Task Criterio4_AlCambiarDeTemaCadaDiagramaPideRepintarse(ColorScheme esquema)
     {
-        Preparar();
-        var pendiente = JSInterop.Setup<JsonElement>("sbrainMermaidRender", _ => true);
-        var cut = Diagrama();
-        cut.WaitForAssertion(() => StringAssert.Contains(cut.Find("p[role=status]").TextContent, Textos["Reading_Diagram_Loading"].Value));
-        Assert.IsEmpty(cut.FindAll("img"));
-        pendiente.SetResult(Svg());
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("img")));
-        Assert.IsEmpty(cut.FindAll("p[role=status]"));
-    }
-
-    [TestMethod]
-    [DataRow("default")]
-    [DataRow("dark")]
-    [Description("Issue #42: el diagrama se dibuja con el tema claro u oscuro de la web y se vuelve a dibujar al cambiar de tema")]
-    public async Task Diag016_ElDiagramaSeDibujaConElTemaDeLaWebYSeRedibujaAlCambiarlo(string tema)
-    {
-        Preparar(tema: tema);
-        var cut = Diagrama();
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("img")));
-        string TemaDeLaUltima() => (string)JSInterop.Invocations.Where(invocation => invocation.Identifier == "sbrainMermaidRender").Last().Arguments[1]!;
-        Assert.AreEqual(tema, TemaDeLaUltima());
-        Assert.AreEqual(1, JSInterop.Invocations.Count(invocation => invocation.Identifier == "sbrainMermaidRender"));
-        // Un aviso con el mismo tema no redibuja; uno con el otro sí.
-        await cut.InvokeAsync(() => cut.Instance.OnThemeChanged(tema));
-        Assert.AreEqual(1, JSInterop.Invocations.Count(invocation => invocation.Identifier == "sbrainMermaidRender"));
-        var otro = tema == "dark" ? "default" : "dark";
-        await cut.InvokeAsync(() => cut.Instance.OnThemeChanged(otro));
-        Assert.AreEqual(2, JSInterop.Invocations.Count(invocation => invocation.Identifier == "sbrainMermaidRender"));
-        Assert.AreEqual(otro, TemaDeLaUltima());
-        Assert.IsNotEmpty(cut.FindAll("img"));
-    }
-
-    [TestMethod]
-    [Description("Issue #42, DIAG-015: cambiar el código fuente redibuja y retirar el componente quita el observador de tema")]
-    public async Task Diag015_CambiarElCodigoRedibujaYRetirarElComponenteLiberaElObservador()
-    {
-        Preparar();
-        var cut = Diagrama(source: "flowchart TD\nA --> B");
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("img")));
-        cut.Render(p => p.Add(c => c.Source, "flowchart TD\nC --> D").Add(c => c.Title, "T").Add(c => c.Description, "D"));
-        cut.WaitForAssertion(() => Assert.AreEqual(2, JSInterop.Invocations.Count(invocation => invocation.Identifier == "sbrainMermaidRender")));
-        Assert.AreEqual("flowchart TD\nC --> D", (string)JSInterop.Invocations.Where(invocation => invocation.Identifier == "sbrainMermaidRender").Last().Arguments[0]!);
-        await cut.Instance.DisposeAsync();
-        var retirada = JSInterop.Invocations.Single(invocation => invocation.Identifier == "sbrainUnwatchTheme");
-        Assert.AreEqual(7, Convert.ToInt32(retirada.Arguments[0]));
+        Preparar(s_syntheticRunning);
+        var cut = Pagina("personal", "diagramas");
+        cut.WaitForAssertion(() => Assert.HasCount(4, cut.FindAll("figure.sb-diagram")));
+        cut.WaitForAssertion(() => Assert.HasCount(4, _asa.Invocations.Where(llamada => llamada.Identifier == "render")));
+        var tema = Services.GetRequiredService<ThemeState>();
+        var otro = tema.EffectiveColorScheme == esquema ? (esquema == ColorScheme.Dark ? ColorScheme.Light : ColorScheme.Dark) : esquema;
+        await cut.InvokeAsync(() => tema.SetColorSchemeAsync(otro));
+        cut.WaitForAssertion(() => Assert.HasCount(4, _asa.Invocations.Where(llamada => llamada.Identifier == "refreshTheme")));
+        Assert.HasCount(4, cut.FindAll("figure.sb-diagram"));
     }
 
     // ---------- UI-016: PageMetadataCard ----------
@@ -410,7 +462,7 @@ public sealed class WebReadingTests : BunitContext
     {
         Preparar(s_syntheticRunning);
         var cut = Pagina("personal", "diagramas");
-        cut.WaitForAssertion(() => Assert.AreEqual(4, cut.FindAll("figure.sb-diagram img").Count));
+        cut.WaitForAssertion(() => Assert.AreEqual(4, cut.FindAll("figure.sb-diagram").Count));
         var articulo = cut.Find("article");
         // Hijos directos del artículo: bloques de prosa (div.p4b-prose) y figuras, en el orden del documento.
         var forma = string.Concat(articulo.Children.Select(hijo => hijo.LocalName == "figure" ? 'D' : 'H'));
@@ -430,11 +482,13 @@ public sealed class WebReadingTests : BunitContext
     {
         Preparar(s_syntheticRunning);
         var cut = Pagina("personal", "diagrama-accesible");
-        cut.WaitForAssertion(() => Assert.AreEqual(1, cut.FindAll("figure.sb-diagram img").Count));
+        cut.WaitForAssertion(() => Assert.AreEqual(1, cut.FindAll("figure.sb-diagram").Count));
         var figura = cut.Find("figure.sb-diagram");
         Assert.AreEqual("Título propio del bloque", figura.GetAttribute("aria-label"));
         StringAssert.Contains(cut.Find("figcaption").TextContent, "Descripción propia del bloque");
-        Assert.AreEqual("Título propio del bloque", cut.Find("figure img").GetAttribute("alt"));
+        Assert.AreEqual("Título propio del bloque", cut.Find("figure [role=img]").GetAttribute("aria-label"));
+        Assert.AreEqual("Título propio del bloque", cut.FindComponent<MermaidDiagram>().Instance.Title);
+        Assert.AreEqual("Descripción propia del bloque", cut.FindComponent<MermaidDiagram>().Instance.Description);
     }
 
     [TestMethod]
@@ -535,7 +589,7 @@ public sealed class WebReadingTests : BunitContext
     [Description("Issue #42, UI-018 y REPO-013: con un vault no disponible, las referencias hacia él se distinguen de las rotas en la vista")]
     public void Ui018_UnVaultNoDisponibleSeDistingueEnLaVista()
     {
-        Preparar(s_syntheticRunning, "default", new ShellVault("personal", "personal"), new ShellVault("remoto", "remoto", false, "sin red"));
+        Preparar(s_syntheticRunning, new ShellVault("personal", "personal"), new ShellVault("remoto", "remoto", false, "sin red"));
         var cut = Pagina("personal", "inicio");
         Assert.IsNotNull(cut.Find("article [data-sb-preview^='unavailable|']"));
         Assert.IsNotEmpty(cut.FindAll("article .sb-unavailable"));
@@ -556,11 +610,12 @@ public sealed class WebReadingTests : BunitContext
 
     [TestMethod]
     [Description("Issue #42, criterio 4: las 19 páginas del vault de ejemplo se leen sin errores en tema claro y oscuro, con todos sus diagramas")]
-    [DataRow("default")]
-    [DataRow("dark")]
-    public void Criterio4_LasPaginasDelVaultDeEjemploSeLeenSinErroresEnTemaClaroYOscuro(string tema)
+    [DataRow(ColorScheme.Light)]
+    [DataRow(ColorScheme.Dark)]
+    public async Task Criterio4_LasPaginasDelVaultDeEjemploSeLeenSinErroresEnTemaClaroYOscuro(ColorScheme esquema)
     {
-        Preparar(s_demoRunning, tema);
+        Preparar(s_demoRunning);
+        await Services.GetRequiredService<ThemeState>().SetColorSchemeAsync(esquema);
         var snapshot = s_demoRunning.Content.Read();
         var target = snapshot.Find("demo")!;
         var paginas = snapshot.Catalog(target).Pages;
@@ -572,7 +627,7 @@ public sealed class WebReadingTests : BunitContext
         {
             var esperados = PageReading.Build(snapshot, target, pagina, new HashSet<string>(), key => key).Body.Segments.OfType<DiagramSegment>().Count();
             var cut = Pagina("demo", pagina.Slug);
-            cut.WaitForAssertion(() => Assert.AreEqual(esperados, cut.FindAll("article figure.sb-diagram img").Count, $"{pagina.Slug}: diagramas dibujados"));
+            cut.WaitForAssertion(() => Assert.AreEqual(esperados, cut.FindAll("article figure.sb-diagram").Count, $"{pagina.Slug}: diagramas dibujados"));
             Assert.IsEmpty(cut.FindAll(".alert"), $"{pagina.Slug}: no debe haber avisos de error");
             Assert.AreEqual(pagina.Frontmatter.Title, cut.Find("h1").TextContent, pagina.Slug);
             Assert.IsNotEmpty(cut.FindAll("aside .card"), $"{pagina.Slug}: metadatos");
@@ -592,13 +647,11 @@ public sealed class WebReadingTests : BunitContext
             rotas += cut.FindAll("article .sb-broken").Count;
             citas += cut.FindAll("article a.sb-cite-link").Count;
             diagramas += esperados;
-            // El tema se pasó a cada diagrama.
-            Assert.IsTrue(JSInterop.Invocations.Where(i => i.Identifier == "sbrainMermaidRender").All(i => (string)i.Arguments[1]! == tema));
         }
         Assert.AreEqual(1, rotas, "Solo el enlace roto deliberado de «control-biologico».");
         Assert.AreEqual(17, citas, "Todas las citas del vault de ejemplo son válidas y navegables.");
         Assert.IsGreaterThanOrEqualTo(6, diagramas);
-        Assert.IsGreaterThan(0, JSInterop.Invocations.Count(i => i.Identifier == "sbrainMermaidRender"));
+        Assert.IsGreaterThan(0, _asa.Invocations.Count(i => i.Identifier == "render"), "El componente del paquete dibuja los diagramas válidos.");
     }
 
     [TestMethod]
@@ -623,23 +676,6 @@ public sealed class WebReadingTests : BunitContext
     }
 
     [TestMethod]
-    [Description("Issue #42, criterio 4: al cambiar de tema, todos los diagramas de la página se vuelven a dibujar con el tema nuevo")]
-    public async Task Criterio4_AlCambiarDeTemaTodosLosDiagramasDeLaPaginaSeRedibujan()
-    {
-        Preparar(s_syntheticRunning, "default");
-        var cut = Pagina("personal", "diagramas");
-        cut.WaitForAssertion(() => Assert.AreEqual(4, cut.FindAll("figure.sb-diagram img").Count));
-        foreach (var diagrama in cut.FindComponents<MermaidDiagram>())
-        {
-            await diagrama.InvokeAsync(() => diagrama.Instance.OnThemeChanged("dark"));
-        }
-        var llamadas = JSInterop.Invocations.Where(i => i.Identifier == "sbrainMermaidRender").Select(i => (string)i.Arguments[1]!).ToArray();
-        Assert.AreEqual(8, llamadas.Length);
-        Assert.AreEqual(4, llamadas.Count(tema => tema == "dark"));
-        Assert.AreEqual(4, cut.FindAll("figure.sb-diagram img").Count);
-    }
-
-    [TestMethod]
     [Description("Issue #42, criterio 4: los estilos de lectura usan las variables del tema y no colores fijos, así que sirven en claro y oscuro")]
     public void Criterio4_LosEstilosDeLecturaNoFijanColores()
     {
@@ -649,7 +685,7 @@ public sealed class WebReadingTests : BunitContext
         Assert.IsEmpty(Regex.Matches(bloque, @"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(").Select(match => match.Value).ToArray(), "Color fijo en los estilos de lectura.");
         Assert.Contains("var(--bs-", bloque);
         // Sin estilos en línea en el cuerpo de la vista (la CSP no admite <style>).
-        Assert.DoesNotContain("<style", File.ReadAllText(Path.Combine(ReadingWorld.FindRoot(), "src", "SBrain.Service", "Components", "MermaidDiagram.razor")));
+        Assert.DoesNotContain("<style", File.ReadAllText(Path.Combine(ReadingWorld.FindRoot(), "src", "SBrain.Service", "Components", "DiagramBlock.razor")));
     }
 
     // ---------- UI-013, IDX-013, IDX-028: inicio, catálogo y cronología ----------

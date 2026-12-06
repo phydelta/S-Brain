@@ -19,9 +19,7 @@
   <data name="Reading_Reason_MissingPage" xml:space="preserve"><value>No existe la página «{0}» en «{1}».</value></data>
   <data name="Reading_Create" xml:space="preserve"><value>Crear la página</value></data>
   <data name="Reading_Diagram_Failed" xml:space="preserve"><value>No se pudo dibujar el diagrama.</value></data>
-  <data name="Reading_Diagram_HostOutdated" xml:space="preserve"><value>No se pudo cargar el módulo de dibujo del navegador (versión antigua en caché). Recarga la página con Ctrl+F5.</value></data>
-  <data name="Reading_Diagram_Loading" xml:space="preserve"><value>Dibujando el diagrama…</value></data>
-  <data name="Reading_Diagram_Unknown" xml:space="preserve"><value>Error desconocido al dibujar el diagrama.</value></data>
+  <data name="Reading_Diagram_OnlyConfiguration" xml:space="preserve"><value>El bloque solo contiene configuración o directivas, que la web no aplica.</value></data>
   <data name="Reading_Meta_Title" xml:space="preserve"><value>Detalles de la página</value></data>
   <data name="Reading_Meta_Invalid" xml:space="preserve"><value>El frontmatter no es válido</value></data>
   <data name="Reading_Meta_Type" xml:space="preserve"><value>Tipo</value></data>

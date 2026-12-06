@@ -129,10 +129,7 @@ app.Use(async (context, next) =>
 {
     var nonce = CspPolicy.NewNonce();
     context.Items[CspPolicy.NonceItem] = nonce;
-    // El documento de render de Mermaid lleva su propia política, que sustituye a la general (ADR-0120).
-    context.Response.Headers["Content-Security-Policy"] = CspPolicy.IsMermaidRenderDocument(context.Request.Path)
-        ? CspPolicy.MermaidRender
-        : CspPolicy.Build(nonce);
+    context.Response.Headers["Content-Security-Policy"] = CspPolicy.Build(nonce);
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "same-origin";
     if (options.AllowHttp)

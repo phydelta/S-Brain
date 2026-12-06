@@ -1,0 +1,72 @@
+@using Phydelta.Ph4Blazor.Integrations.Diagrams
+@using SBrain.Service.Reading
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Diagrama Mermaid de una página (DIAG-015 a DIAG-019). Lo dibuja el componente de Ph4Blazor en el documento principal
+   (ADR-0121), con securityLevel 'strict'. Como ese componente no admite configuración, la definición pasa antes por
+   MermaidDefinitionFilter, que retira directivas y configuración del bloque (DIAG-016). Si no se puede dibujar, se muestra
+   el código fuente y el motivo (DIAG-017); la página sigue con normalidad. *@
+<figure class="sb-diagram" role="group" aria-label="@Title">
+    @if (EffectiveInvalidReason is { } reason)
+    {
+        <pre class="sb-diagram-source" tabindex="0"><code>@Source</code></pre>
+        <p role="alert" class="sb-diagram-error"><strong>@Text["Reading_Diagram_Failed"]</strong> @reason</p>
+    }
+    else
+    {
+        @* Sin diagrama válido, el componente queda oculto (atributo hidden, no style) y se ve la fuente con el error. Se
+           mantiene montado para que, al corregir el texto en la vista previa del editor, vuelva a dibujar. *@
+        <div hidden="@(_error is not null && !_hasDiagram)">
+            <MermaidDiagram Definition="@_definition" Title="@Title" Description="@Description" Zoomable="true"
+                            ShowErrors="true" OnRendered="OnRendered" OnError="OnError" />
+        </div>
+        @if (_error is not null && !_hasDiagram)
+        {
+            <pre class="sb-diagram-source" tabindex="0"><code>@Source</code></pre>
+            <p role="alert" class="sb-diagram-error"><strong>@Text["Reading_Diagram_Failed"]</strong> @_error</p>
+        }
+    }
+    <figcaption><strong>@Title</strong>. @Description</figcaption>
+</figure>
+
+@code {
+    private string _definition = "";
+    private string? _filteredFrom;
+    private string? _error;
+    private bool _hasDiagram;
+
+    [Parameter, EditorRequired] public string Source { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "Diagrama";
+    [Parameter] public string Description { get; set; } = "Diagrama Mermaid.";
+
+    /// <summary>Motivo por el que el núcleo ya sabe que el bloque no es válido: no se intenta dibujar.</summary>
+    [Parameter] public string? InvalidReason { get; set; }
+
+    // InvalidReason manda; si no, una fuente con contenido que el filtro deja vacía (solo configuración o directivas) no
+    // se monta: se trata como bloque inválido para no dejar un lienzo vacío (DIAG-017).
+    private string? EffectiveInvalidReason =>
+        InvalidReason
+        ?? (string.IsNullOrWhiteSpace(_definition) && !string.IsNullOrWhiteSpace(Source)
+            ? Text["Reading_Diagram_OnlyConfiguration"].Value
+            : null);
+
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(_filteredFrom, Source, StringComparison.Ordinal))
+        {
+            _filteredFrom = Source;
+            _definition = MermaidDefinitionFilter.Strip(Source);
+        }
+    }
+
+    private void OnRendered()
+    {
+        _hasDiagram = true;
+        _error = null;
+    }
+
+    private void OnError(MermaidErrorEventArgs error)
+    {
+        _error = error.Line is { } line ? $"{error.Message} ({line})" : error.Message;
+    }
+}

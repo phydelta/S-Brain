@@ -17,37 +17,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor" Version="1.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Icons" Version="1.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Themes.Bootstrap" Version="1.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.CodeEditor" Version="1.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Charts" Version="1.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor" Version="1.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Icons" Version="1.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Themes.Bootstrap" Version="1.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.CodeEditor" Version="1.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.Diagrams" Version="1.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Charts" Version="1.1.0" />
   </ItemGroup>
-
-  <!-- Copia de Mermaid (DIAG-015): se instala el motor si falta node_modules y se copia dist/ a wwwroot/mermaid/mermaid/
-       (ignorada por git, #53). Debe correr antes de que el SDK descubra los static web assets, que parten de @(Content)
-       evaluado antes de ejecutar los targets; por eso los ficheros copiados se incorporan a Content aquí. -->
-  <PropertyGroup>
-    <MermaidEngineDir>$(MSBuildThisFileDirectory)..\SBrain.Vault\Diagrams\Engine\</MermaidEngineDir>
-  </PropertyGroup>
-
-  <Target Name="PrepareMermaidWebAssets"
-          BeforeTargets="ResolveStaticWebAssetsConfiguration;AssignTargetPaths;BeforeBuild"
-          Condition="Exists('$(MermaidEngineDir)package.json')">
-    <Exec Command="npm ci --ignore-scripts" WorkingDirectory="$(MermaidEngineDir)"
-          Condition="!Exists('$(MermaidEngineDir)node_modules')" />
-    <ItemGroup>
-      <MermaidDist Include="$(MermaidEngineDir)node_modules\mermaid\dist\**\*" />
-    </ItemGroup>
-    <MakeDir Directories="$(MSBuildProjectDirectory)\wwwroot\mermaid\mermaid" Condition="'@(MermaidDist)' != ''" />
-    <Copy SourceFiles="@(MermaidDist)"
-          DestinationFiles="@(MermaidDist->'$(MSBuildProjectDirectory)\wwwroot\mermaid\mermaid\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <MermaidCopied Include="wwwroot\mermaid\mermaid\**\*" />
-      <Content Remove="@(MermaidCopied)" />
-      <Content Include="@(MermaidCopied)" />
-    </ItemGroup>
-  </Target>
 
 </Project>
