@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta |
+| Estado | Aceptada |
 | Fecha | 2026-12-05 |
 | Decisor | phydelta |
 | Issue | #39 |
