@@ -114,7 +114,7 @@ app.Use(async (context, next) =>
     context.Response.Headers["Content-Security-Policy"] =
         "default-src 'self'; script-src 'self'; script-src-elem 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+    context.Response.Headers["Referrer-Policy"] = "same-origin";
     if (options.AllowHttp)
     {
         context.Response.Headers["X-SBrain-Insecure-Transport"] = "authorized";
@@ -158,7 +158,12 @@ app.MapGet("/login", (InstallationState state, HttpContext context, IAntiforgery
 app.MapPost("/login", async (HttpContext context, InstallationState state, TimeProvider clock,
     IAntiforgery antiforgery) =>
 {
-    await antiforgery.ValidateRequestAsync(context);
+    if (!await antiforgery.IsRequestValidAsync(context))
+    {
+        // Token antifalsificación ausente o inválido: 400 sin detalles.
+        return Results.Text("Solicitud no válida.", "text/plain; charset=utf-8",
+            statusCode: StatusCodes.Status400BadRequest);
+    }
     var form = await context.Request.ReadFormAsync();
     var address = context.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
     var password = form["password"].ToString();
