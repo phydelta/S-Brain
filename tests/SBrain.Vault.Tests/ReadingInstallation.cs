@@ -39,6 +39,8 @@ internal static class ReadingInstallation
             WorkingDirectory = directory,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
             UseShellExecute = false
         };
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -72,7 +74,9 @@ internal sealed class RunningInstallation : IAsyncDisposable
     internal ServiceContent Content { get; }
     internal InstallationOptions Options { get; }
 
-    internal static async Task<RunningInstallation> StartAsync(ReadingWorld world)
+    /// <param name="mermaid">Validador Mermaid de la instalación (el de los candidatos de escritura); sin él, un bloque Mermaid
+    /// no se puede guardar (<c>validator-unavailable</c>).</param>
+    internal static async Task<RunningInstallation> StartAsync(ReadingWorld world, IMermaidValidator? mermaid = null)
     {
         var directory = Directory.CreateTempSubdirectory("sbrain-lectura-");
         var data = Directory.CreateDirectory(Path.Combine(directory.FullName, "data")).FullName;
@@ -80,7 +84,7 @@ internal sealed class RunningInstallation : IAsyncDisposable
         var options = new InstallationOptions(data,
             [new RepositoryOptions(ReadingInstallation.RepositoryId, ReadingInstallation.RemoteUrl, "main")]);
         var installation = new VaultInstallation(options, new InstallationState(data), TimeProvider.System,
-            NullLogger<VaultInstallation>.Instance);
+            NullLogger<VaultInstallation>.Instance, mermaid);
         var running = new RunningInstallation(directory, installation, new ServiceContent(installation, options), options);
         await installation.StartAsync(CancellationToken.None);
         var limit = DateTime.UtcNow.AddSeconds(90);

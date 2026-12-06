@@ -38,6 +38,12 @@ public static class ShellRoutes
     public static string Editor(string vault, string slug) =>
         "/editar/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));
 
+    /// <summary>Editor en modo creación (UI-038): la página con ese slug no existe todavía y se crea al guardar, en la
+    /// carpeta y con el tipo y el título indicados.</summary>
+    public static string EditorNew(string vault, string slug, string folder, string type, string title) =>
+        Editor(vault, slug) + "?carpeta=" + Uri.EscapeDataString(folder) + "&tipo=" + Uri.EscapeDataString(type) +
+        "&titulo=" + Uri.EscapeDataString(title);
+
     /// <summary>Estado de un repositorio (UI-055): su sección de la página de sincronización.</summary>
     public static string Repository(string id) => Sync + "#repo-" + Uri.EscapeDataString(id);
 

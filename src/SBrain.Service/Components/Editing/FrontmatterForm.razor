@@ -1,0 +1,188 @@
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Formulario de frontmatter (UI-034). No escribe YAML: cada cambio avisa al editor, que reescribe el bloque con el
+   serializador canónico del núcleo (FM-022). Los errores de validación salen junto a su campo (UI-037). *@
+@if (!Available)
+{
+    <Alert Color="Color.Warning" HeadingLevel="3">
+        <Heading>@Text["Form_Unavailable"]</Heading>
+        <ChildContent>@Text[Problem == "missing" ? "Form_Unavailable_Missing" : "Form_Unavailable_Invalid"]</ChildContent>
+    </Alert>
+}
+else
+{
+    <EditForm Model="Draft" OnSubmit="NoSubmit" FormName="frontmatter">
+        @if (_unsupported.Count > 0)
+        {
+            <Alert Color="Color.Warning" HeadingLevel="3">
+                <ChildContent>
+                    @string.Format(Text["Form_Unsupported"].Value, Draft.Type, string.Join(", ", _unsupported))
+                </ChildContent>
+            </Alert>
+        }
+        <div class="row g-3">
+            <div class="col-12 col-md-4">
+                <FormField Label="@Label("type")" Help="@Text["Form_Type_Help"]">
+                    <FormSelect TValue="string" @bind-Value="Draft.Type" @bind-Value:after="TypeChanged">
+                        <option value="">@Text["Form_None"]</option>
+                        @foreach (var type in FrontmatterDraft.Types)
+                        {
+                            <option value="@type">@Text["Type_" + type]</option>
+                        }
+                    </FormSelect>
+                    <FieldProblems Field="type" Issues="Issues" />
+                </FormField>
+            </div>
+            <div class="col-12 col-md-4">
+                <FormField Label="@Label("lang")" Help="@Text["Form_Lang_Help"]">
+                    <FormSelect TValue="string" @bind-Value="Draft.Language" @bind-Value:after="Changed">
+                        <option value="">@Text["Form_Lang_Default"]</option>
+                        @foreach (var language in FrontmatterDraft.Languages)
+                        {
+                            <option value="@language">@Text["Lang_" + language]</option>
+                        }
+                    </FormSelect>
+                    <FieldProblems Field="lang" Issues="Issues" />
+                </FormField>
+            </div>
+            @if (Draft.Type == "diagram" || !string.IsNullOrEmpty(Draft.Engine))
+            {
+                <div class="col-12 col-md-4">
+                    <FormField Label="@Label("engine")">
+                        <FormSelect TValue="string" @bind-Value="Draft.Engine" @bind-Value:after="Changed">
+                            <option value="">@Text["Form_None"]</option>
+                            <option value="mermaid">mermaid</option>
+                        </FormSelect>
+                        <FieldProblems Field="engine" Issues="Issues" />
+                    </FormField>
+                </div>
+            }
+            <div class="col-12">
+                <FormField Label="@Label("title")" Help="@Text["Form_Title_Help"]">
+                    <FormInput @bind-Value="Draft.Title" @bind-Value:after="Changed" maxlength="200" />
+                    <FieldProblems Field="title" Issues="Issues" />
+                </FormField>
+            </div>
+            <div class="col-12">
+                <FormField Label="@Label("summary")" Help="@Text["Form_Summary_Help"]">
+                    <FormInput @bind-Value="Draft.Summary" @bind-Value:after="Changed" maxlength="200" />
+                    <FieldProblems Field="summary" Issues="Issues" />
+                </FormField>
+            </div>
+            @if (Draft.Type == "source" || !string.IsNullOrEmpty(Draft.Source))
+            {
+                <div class="col-12">
+                    <FormField Label="@Label("source")" Help="@Text["Form_Source_Help"]">
+                        <Select TItem="RefOption" TValue="string" Items="Options.Sources" @bind-Value="Draft.Source"
+                                @bind-Value:after="Changed" ValueSelector="@(option => option.Value)"
+                                TextSelector="@(option => option.Text)" Clearable="true"
+                                Placeholder="@Text["Form_Pick_Source"]" />
+                        <FieldProblems Field="source" Issues="Issues" />
+                    </FormField>
+                </div>
+            }
+            <div class="col-12 col-lg-6">
+                <FormField Label="@Label("sources")" Help="@Text["Form_Sources_Help"]">
+                    <MultiSelect TItem="RefOption" TValue="string" Items="@(WithCurrent(Options.Sources, Draft.Sources))"
+                                 @bind-Value="Draft.Sources" @bind-Value:after="Changed"
+                                 ValueSelector="@(option => option.Value)" TextSelector="@(option => option.Text)"
+                                 Placeholder="@Text["Form_Pick_Source"]" />
+                    <FieldProblems Field="sources" Issues="Issues" />
+                </FormField>
+            </div>
+            <div class="col-12 col-lg-6">
+                <FormField Label="@Label("based_on")" Help="@Text["Form_BasedOn_Help"]">
+                    <MultiSelect TItem="RefOption" TValue="string" Items="@(WithCurrent(Options.Pages, Draft.BasedOn))"
+                                 @bind-Value="Draft.BasedOn" @bind-Value:after="Changed"
+                                 ValueSelector="@(option => option.Value)" TextSelector="@(option => option.Text)"
+                                 Placeholder="@Text["Form_Pick_Page"]" />
+                    <FieldProblems Field="based_on" Issues="Issues" />
+                </FormField>
+            </div>
+            <div class="col-12">
+                <FormField Label="@Label("tags")" Help="@Text["Form_Tags_Help"]">
+                    <MultiSelect TItem="string" TValue="string" Items="@(WithCurrentTags(Options.Tags, Draft.Tags))"
+                                 @bind-Value="Draft.Tags" @bind-Value:after="Changed" AllowCreate="true"
+                                 CreateItem="NewTag" Placeholder="@Text["Form_Pick_Tags"]" />
+                    <FieldProblems Field="tags" Issues="Issues" />
+                </FormField>
+            </div>
+            <div class="col-12">
+                <FormField Label="@Label("extra")" Help="@Text["Form_Extra_Help"]">
+                    <FormTextArea @bind-Value="Draft.ExtraText" @bind-Value:after="Changed" Rows="4" spellcheck="false"
+                                  class="font-monospace" />
+                    <FieldProblems Field="extra" Issues="Issues" />
+                </FormField>
+            </div>
+        </div>
+    </EditForm>
+}
+
+@code {
+    private IReadOnlyList<string> _unsupported = [];
+
+    [Parameter, EditorRequired] public FrontmatterDraft Draft { get; set; } = new();
+
+    /// <summary>Si el bloque del texto se pudo leer: si no, el formulario se deshabilita y manda el texto (decisión de
+    /// UI-034 para un YAML que no se puede interpretar).</summary>
+    [Parameter] public bool Available { get; set; } = true;
+
+    /// <summary><c>missing</c> (sin bloque) o <c>invalid</c> (YAML no válido) cuando <see cref="Available"/> es falso.</summary>
+    [Parameter] public string? Problem { get; set; }
+
+    [Parameter] public EditorOptions Options { get; set; } = EditorOptions.Empty;
+
+    /// <summary>Errores de la última validación; cada uno sale junto al campo al que pertenece.</summary>
+    [Parameter] public IReadOnlyList<EditorIssue> Issues { get; set; } = [];
+
+    /// <summary>El propietario cambió un campo: el editor reescribe el bloque de frontmatter del texto.</summary>
+    [Parameter] public EventCallback<FrontmatterDraft> OnChanged { get; set; }
+
+    protected override void OnParametersSet() => _unsupported = Draft.UnsupportedKeys();
+
+    private string Label(string key)
+    {
+        var required = FrontmatterDraft.RequiredKeys(Draft.Type).Contains(key);
+        return key + (required ? " *" : "");
+    }
+
+    private Task NoSubmit() => Task.CompletedTask;
+
+    private Task TypeChanged()
+    {
+        // Al elegir un tipo se añaden sus claves obligatorias que falten (UI-038).
+        if (Draft.Type == "source" && Draft.Source is null)
+        {
+            Draft.Source = "";
+        }
+        if (Draft.Type == "diagram" && string.IsNullOrEmpty(Draft.Engine))
+        {
+            Draft.Engine = "mermaid";
+        }
+        _unsupported = Draft.UnsupportedKeys();
+        return Changed();
+    }
+
+    private Task Changed()
+    {
+        _unsupported = Draft.UnsupportedKeys();
+        return OnChanged.InvokeAsync(Draft);
+    }
+
+    /// <summary>Las opciones más los valores actuales que no están entre ellas (por ejemplo una referencia rota), para
+    /// que se vean y se puedan quitar.</summary>
+    private static IReadOnlyList<RefOption> WithCurrent(IReadOnlyList<RefOption> options, IReadOnlyList<string> values) =>
+        [.. options, .. values.Where(value => options.All(option => option.Value != value)).Select(value => new RefOption(value, value))];
+
+    private static IReadOnlyList<string> WithCurrentTags(IReadOnlyList<string> options, IReadOnlyList<string> values) =>
+        [.. options, .. values.Where(value => !options.Contains(value))];
+
+    /// <summary>Etiqueta nueva escrita por el propietario: se normaliza a minúsculas y se rechaza si no cumple el formato
+    /// de las etiquetas (el núcleo la valida otra vez al guardar).</summary>
+    private static string? NewTag(string text)
+    {
+        var tag = text.Trim().ToLowerInvariant().Replace(' ', '-');
+        return tag.Length is > 0 and <= 50 && tag.All(character => char.IsAsciiLetterOrDigit(character) || character == '-')
+            ? tag : null;
+    }
+}

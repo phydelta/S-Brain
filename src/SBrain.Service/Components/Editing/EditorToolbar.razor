@@ -1,0 +1,40 @@
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Barra del editor (UI-032, UI-037): formato de Markdown, validar, guardar y descartar el borrador. *@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <div class="btn-group" role="group" aria-label="@Text["Toolbar_Format"]">
+        @foreach (var (kind, label) in Formats)
+        {
+            <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="Disabled"
+                    OnClick="() => OnFormat.InvokeAsync(kind)">@Text[label]</Button>
+        }
+    </div>
+    <div class="ms-auto d-flex flex-wrap gap-2">
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="@(!CanDiscard || Disabled)"
+                OnClick="() => OnDiscard.InvokeAsync()">@Text["Toolbar_Discard"]</Button>
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Disabled="Disabled"
+                OnClick="() => OnValidate.InvokeAsync()">@Text["Toolbar_Validate"]</Button>
+        <Button Size="Size.Small" Disabled="Disabled" Loading="Saving" OnClick="() => OnSave.InvokeAsync()">@Text["Toolbar_Save"]</Button>
+    </div>
+</div>
+
+@code {
+    private static readonly (MarkdownFormatKind Kind, string Label)[] Formats =
+    [
+        (MarkdownFormatKind.Bold, "Format_Bold"),
+        (MarkdownFormatKind.Italic, "Format_Italic"),
+        (MarkdownFormatKind.Link, "Format_Link"),
+        (MarkdownFormatKind.Wikilink, "Format_Wikilink"),
+        (MarkdownFormatKind.Mermaid, "Format_Mermaid"),
+        (MarkdownFormatKind.Table, "Format_Table")
+    ];
+
+    /// <summary>Sin acciones mientras el choque (UI-040) espera una elección: nada se guarda a ciegas.</summary>
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool Saving { get; set; }
+    [Parameter] public bool CanDiscard { get; set; }
+    [Parameter] public EventCallback<MarkdownFormatKind> OnFormat { get; set; }
+    [Parameter] public EventCallback OnValidate { get; set; }
+    [Parameter] public EventCallback OnSave { get; set; }
+    [Parameter] public EventCallback OnDiscard { get; set; }
+}

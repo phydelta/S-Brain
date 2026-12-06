@@ -45,7 +45,9 @@ internal sealed record AdapterOptions(
             }
             root = mapping;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or YamlDotNet.Core.YamlException)
+        // YamlDotNet lanza InvalidOperationException desde su analizador léxico (p. ej. lista sin cerrar).
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException
+            or YamlDotNet.Core.YamlException or InvalidOperationException)
         {
             errors.Add($"{file}: no se pudo leer ({error.Message}).");
             return null;

@@ -14,20 +14,20 @@ using SBrain.Vault;
 namespace SBrain.Service;
 
 /// <summary>Trozo del cuerpo de una página, en el orden del documento.</summary>
-internal abstract record PageSegment;
+public abstract record PageSegment;
 
 /// <summary>HTML ya saneado: lo genera siempre <see cref="PageRenderer"/> desde el árbol de Markdown, con el texto
 /// escapado, así que se puede pintar tal cual.</summary>
-internal sealed record HtmlSegment(string Html) : PageSegment;
+public sealed record HtmlSegment(string Html) : PageSegment;
 
 /// <summary>Bloque Mermaid de primer nivel. Solo lleva su código fuente (datos, no marcado): el diagrama lo dibuja el
 /// entorno aislado de §6.6.</summary>
-internal sealed record DiagramSegment(MermaidBlock Block) : PageSegment;
+public sealed record DiagramSegment(MermaidBlock Block) : PageSegment;
 
 /// <summary>Encabezado del cuerpo con el <c>id</c> de su ancla (para el índice de la página).</summary>
-internal sealed record PageHeading(string Id, string Text, int Level);
+public sealed record PageHeading(string Id, string Text, int Level);
 
-internal sealed record RenderedPage(IReadOnlyList<PageSegment> Segments, IReadOnlyList<PageHeading> Headings);
+public sealed record RenderedPage(IReadOnlyList<PageSegment> Segments, IReadOnlyList<PageHeading> Headings);
 
 /// <summary>Título y resumen de la página de destino de una referencia.</summary>
 internal sealed record PageSummary(string Title, string? Summary);

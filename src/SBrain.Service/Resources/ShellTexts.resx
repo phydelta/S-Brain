@@ -63,4 +63,5 @@
   <data name="PageTitleSuffix" xml:space="preserve"><value>S-Brain</value></data>
   <data name="Nav_Index" xml:space="preserve"><value>Índice</value></data>
   <data name="Nav_Timeline" xml:space="preserve"><value>Cronología</value></data>
+  <data name="Palette_Action_NewPage" xml:space="preserve"><value>Nueva página</value></data>
 </root>

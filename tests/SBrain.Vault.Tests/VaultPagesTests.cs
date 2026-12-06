@@ -204,6 +204,24 @@ public sealed class VaultPagesTests
     }
 
     [TestMethod]
+    [Description("VAULT-012: una lista sin cerrar en el frontmatter da invalid_yaml en validación y escritura, sin lanzar excepción")]
+    public void PrepareUpdate_ListaSinCerrarEnElFrontmatterDaInvalidYamlSinExcepcion()
+    {
+        var vault = MakeVault("personal");
+        Put(vault, "wiki/nota.md", Minimum);
+        var pages = Pages(vault);
+        const string sinCerrar = "---\ntype: concept\ntitle: [sin cerrar\n---\ncuerpo\n";
+
+        var result = pages.PrepareUpdate("wiki/nota.md", sinCerrar, PageAuthor.Owner);
+
+        Assert.IsNull(result.Write);
+        Assert.Contains(error => error.Field == "title" && error.Code == "invalid_yaml", result.Diagnostics,
+            string.Join("; ", result.Diagnostics));
+        Assert.IsNotNull(pages.PrepareUpdate("wiki/nota.md", Minimum + "cuerpo\n", PageAuthor.Owner).Write,
+            "Control positivo: el mismo frontmatter cerrado se acepta.");
+    }
+
+    [TestMethod]
     public void PrepareCreate_AccumulatesFieldValueAndReferenceErrorsDeterministically()
     {
         var vault = MakeVault("personal");

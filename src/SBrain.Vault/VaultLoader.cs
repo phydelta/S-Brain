@@ -125,7 +125,8 @@ public sealed class VaultLoader
 
             return VaultLoadResult.Success(new VaultConfig(1, language!, title, policy, lint));
         }
-        catch (YamlException ex)
+        // YamlDotNet lanza InvalidOperationException desde su analizador léxico (p. ej. lista sin cerrar).
+        catch (Exception ex) when (ex is YamlException or InvalidOperationException)
         {
             return VaultLoadResult.Failure(
                 Error("document", "$", $"YAML inválido: {ex.Message}", "invalid_yaml"));

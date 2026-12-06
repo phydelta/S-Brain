@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="New_Dialog_Title" xml:space="preserve"><value>New page</value></data>
+  <data name="New_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="New_Folder" xml:space="preserve"><value>Folder in wiki/</value></data>
+  <data name="New_Folder_Help" xml:space="preserve"><value>Pick an existing folder or type a new one (for example, wiki/networking).</value></data>
+  <data name="New_Folder_Placeholder" xml:space="preserve"><value>wiki</value></data>
+  <data name="New_Type" xml:space="preserve"><value>Type</value></data>
+  <data name="New_Title" xml:space="preserve"><value>Title</value></data>
+  <data name="New_Slug" xml:space="preserve"><value>Page slug: {0}</value></data>
+  <data name="New_Slug_Invalid" xml:space="preserve"><value>The title does not produce a valid slug (1 to 80 letters or digits).</value></data>
+  <data name="New_Slug_Exists" xml:space="preserve"><value>A page with slug "{0}" already exists in this vault.</value></data>
+  <data name="New_Folder_Invalid" xml:space="preserve"><value>The folder must be inside wiki/ and use lowercase letters, digits and hyphens.</value></data>
+  <data name="New_Create" xml:space="preserve"><value>Create and edit</value></data>
+  <data name="New_Button" xml:space="preserve"><value>New page</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Type_entity" xml:space="preserve"><value>Entity</value></data>
+  <data name="Type_concept" xml:space="preserve"><value>Concept</value></data>
+  <data name="Type_source" xml:space="preserve"><value>Source</value></data>
+  <data name="Type_synthesis" xml:space="preserve"><value>Synthesis</value></data>
+  <data name="Type_diagram" xml:space="preserve"><value>Diagram</value></data>
+  <data name="Lang_es" xml:space="preserve"><value>Spanish</value></data>
+  <data name="Lang_en" xml:space="preserve"><value>English</value></data>
+  <data name="Form_Unavailable" xml:space="preserve"><value>The form is disabled</value></data>
+  <data name="Form_Unavailable_Missing" xml:space="preserve"><value>The text does not start with a frontmatter block between "---" lines. Write it in the text to use the form again.</value></data>
+  <data name="Form_Unavailable_Invalid" xml:space="preserve"><value>The frontmatter YAML is not valid. The text takes precedence: fix it there and the form will be enabled again.</value></data>
+  <data name="Form_Unsupported" xml:space="preserve"><value>The type "{0}" does not accept these keys: {1}. They will be flagged as errors when saving; clear their field to remove them.</value></data>
+  <data name="Form_Type_Help" xml:space="preserve"><value>Closed values from the schema.</value></data>
+  <data name="Form_None" xml:space="preserve"><value>(none)</value></data>
+  <data name="Form_Lang_Help" xml:space="preserve"><value>If omitted, the vault language is used.</value></data>
+  <data name="Form_Lang_Default" xml:space="preserve"><value>Vault language</value></data>
+  <data name="Form_Title_Help" xml:space="preserve"><value>1 to 200 characters, on a single line.</value></data>
+  <data name="Form_Summary_Help" xml:space="preserve"><value>Optional one-line summary.</value></data>
+  <data name="Form_Source_Help" xml:space="preserve"><value>Registered source that this page summarizes.</value></data>
+  <data name="Form_Pick_Source" xml:space="preserve"><value>Pick a source…</value></data>
+  <data name="Form_Sources_Help" xml:space="preserve"><value>Registered sources the page relies on.</value></data>
+  <data name="Form_BasedOn_Help" xml:space="preserve"><value>Pages this page is based on.</value></data>
+  <data name="Form_Pick_Page" xml:space="preserve"><value>Pick a page…</value></data>
+  <data name="Form_Tags_Help" xml:space="preserve"><value>Lowercase letters, digits and hyphens. Type to create a new tag.</value></data>
+  <data name="Form_Pick_Tags" xml:space="preserve"><value>Add tags…</value></data>
+  <data name="Form_Extra_Help" xml:space="preserve"><value>YAML map with your own data. It is validated when validating or saving.</value></data>
+  <data name="Merge_Title" xml:space="preserve"><value>The page changed while you were editing it</value></data>
+  <data name="Merge_Help" xml:space="preserve"><value>Nothing has been saved. Compare the versions and choose: your text is kept until you decide to save.</value></data>
+  <data name="Merge_Base" xml:space="preserve"><value>Base version (when opened)</value></data>
+  <data name="Merge_Current" xml:space="preserve"><value>Current version</value></data>
+  <data name="Merge_Mine" xml:space="preserve"><value>Your draft</value></data>
+  <data name="Merge_KeepMine" xml:space="preserve"><value>Keep my version</value></data>
+  <data name="Merge_KeepCurrent" xml:space="preserve"><value>Keep the current version</value></data>
+  <data name="Merge_UseMerged" xml:space="preserve"><value>Use the merge</value></data>
+  <data name="Merge_Resolved" xml:space="preserve"><value>Text updated on top of the current version. Save when you are ready.</value></data>
+  <data name="Merge_Gone" xml:space="preserve"><value>The page was deleted or renamed</value></data>
+  <data name="Merge_Gone_Help" xml:space="preserve"><value>It no longer exists at this address. Your text is kept and you can save it as a new page.</value></data>
+  <data name="Merge_SaveAsNew" xml:space="preserve"><value>Save as a new page</value></data>
+  <data name="Merge_AsNew" xml:space="preserve"><value>The text will be saved as a new page.</value></data>
+  <data name="Toolbar_Format" xml:space="preserve"><value>Format</value></data>
+  <data name="Toolbar_Discard" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="Toolbar_Validate" xml:space="preserve"><value>Validate</value></data>
+  <data name="Toolbar_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Format_Bold" xml:space="preserve"><value>Bold</value></data>
+  <data name="Format_Italic" xml:space="preserve"><value>Italic</value></data>
+  <data name="Format_Link" xml:space="preserve"><value>Link</value></data>
+  <data name="Format_Wikilink" xml:space="preserve"><value>Wikilink</value></data>
+  <data name="Format_Mermaid" xml:space="preserve"><value>Mermaid</value></data>
+  <data name="Format_Table" xml:space="preserve"><value>Table</value></data>
+  <data name="Editor_VaultMissing" xml:space="preserve"><value>The vault is not available</value></data>
+  <data name="Editor_VaultMissing_Home" xml:space="preserve"><value>Back to the vaults</value></data>
+  <data name="Editor_Creating" xml:space="preserve"><value>The page "{0}" does not exist yet: it will be created in {1} when you save.</value></data>
+  <data name="Editor_SaveFailed" xml:space="preserve"><value>Could not save</value></data>
+  <data name="Editor_Frontmatter" xml:space="preserve"><value>Frontmatter</value></data>
+  <data name="Editor_Text" xml:space="preserve"><value>Full Markdown</value></data>
+  <data name="Editor_Text_Help" xml:space="preserve"><value>Frontmatter and body. The body is saved exactly as you write it.</value></data>
+  <data name="Editor_Description" xml:space="preserve"><value>Change description (optional)</value></data>
+  <data name="Editor_Description_Help" xml:space="preserve"><value>It goes in the commit message. {0} of {1} characters.</value></data>
+  <data name="Editor_Issues" xml:space="preserve"><value>Problems</value></data>
+  <data name="Editor_Line" xml:space="preserve"><value>Line {0}</value></data>
+  <data name="Editor_Preview" xml:space="preserve"><value>Preview</value></data>
+  <data name="Validate_Ok" xml:space="preserve"><value>The page is valid.</value></data>
+  <data name="Validate_Errors" xml:space="preserve"><value>Validation found {0} errors.</value></data>
+  <data name="Save_Ok" xml:space="preserve"><value>Page saved.</value></data>
+  <data name="Save_Unchanged" xml:space="preserve"><value>There are no changes to save.</value></data>
+  <data name="Save_Invalid" xml:space="preserve"><value>Not saved: fix the marked errors.</value></data>
+  <data name="Save_Failed" xml:space="preserve"><value>The page could not be saved.</value></data>
+  <data name="Discard_Title" xml:space="preserve"><value>Discard changes</value></data>
+  <data name="Discard_Message" xml:space="preserve"><value>Changes you have not saved will be lost.</value></data>
+  <data name="Discard_Confirm" xml:space="preserve"><value>Discard</value></data>
+</root>

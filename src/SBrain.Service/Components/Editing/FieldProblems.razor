@@ -1,0 +1,13 @@
+@* Errores y avisos de un campo del frontmatter, junto al propio campo (UI-037). Salen de la misma validación que el
+   margen del editor: no hay una segunda. *@
+@foreach (var issue in Issues.Where(issue => issue.Field == Field))
+{
+    <div class="@(issue.Severity == EditorIssueSeverity.Error ? "invalid-feedback d-block" : "form-text text-warning")">
+        @issue.Message
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Field { get; set; } = "";
+    [Parameter] public IReadOnlyList<EditorIssue> Issues { get; set; } = [];
+}

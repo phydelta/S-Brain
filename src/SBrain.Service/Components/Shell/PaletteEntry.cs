@@ -4,7 +4,8 @@ namespace SBrain.Service.Components.Shell;
 public enum PaletteAction
 {
     None,
-    ShowShortcuts
+    ShowShortcuts,
+    NewPage
 }
 
 /// <summary>Elemento de la paleta de órdenes: un destino (<see cref="Href"/>) o una acción.</summary>

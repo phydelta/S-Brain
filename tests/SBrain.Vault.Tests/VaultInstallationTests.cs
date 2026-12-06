@@ -200,6 +200,40 @@ public sealed partial class VaultInstallationTests
         Snapshot(montaje.Host.Lint.Status, montaje);
     }
 
+    [TestMethod]
+    public void Configuracion_ListaYamlSinCerrar_LanzaInvalidDataExceptionYElYamlCorregidoSeAcepta()
+    {
+        var carpeta = Directory.CreateTempSubdirectory("sbrain-config-");
+        try
+        {
+            var repos = Path.Combine(carpeta.FullName, "repos.yaml");
+            var ajustes = Path.Combine(carpeta.FullName, "settings.yaml");
+            const string Corregido = "version: 1\nrepos:\n  - id: alfa\n    remote: https://github.com/owner/alfa.git\n    provider: github\n";
+
+            // Control positivo: el YAML corregido se acepta.
+            File.WriteAllText(repos, Corregido);
+            Assert.AreEqual("alfa", InstallationOptions.Load(repos, ajustes, carpeta.FullName).Repositories.Single().Id);
+
+            // Lista sin cerrar seguida de otra clave: YamlDotNet lanza InvalidOperationException (sin ella, YamlException), que se traduce a InvalidDataException.
+            File.WriteAllText(repos, "version: 1\nrepos: [a\nbackup: 1\n");
+            var error = Assert.Throws<InvalidDataException>(() => InstallationOptions.Load(repos, ajustes, carpeta.FullName));
+            Assert.AreEqual("repos.yaml: YAML no válido.", error.Message);
+            Assert.IsInstanceOfType<InvalidOperationException>(error.InnerException);
+
+            // Lo mismo en settings.yaml.
+            File.WriteAllText(repos, Corregido);
+            File.WriteAllText(ajustes, "server: [a\nbackup: 1\n");
+            error = Assert.Throws<InvalidDataException>(() => InstallationOptions.Load(repos, ajustes, carpeta.FullName));
+            Assert.AreEqual("settings.yaml: YAML no válido.", error.Message);
+            File.WriteAllText(ajustes, "server:\n  allow_http: true\n");
+            Assert.IsTrue(InstallationOptions.Load(repos, ajustes, carpeta.FullName).AllowHttp);
+        }
+        finally
+        {
+            carpeta.Delete(recursive: true);
+        }
+    }
+
     private static string Pagina(string texto, string? diagrama = null) =>
         DerivedFixture.Note("Muestra", diagrama is null ? texto : $"{texto}\n\n```mermaid\nflowchart TD\n{diagrama}\n```");
 

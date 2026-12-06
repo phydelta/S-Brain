@@ -1,0 +1,56 @@
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Choque al guardar (UI-039, UI-040): la página cambió desde la versión con la que se abrió el editor. Nada se guarda
+   hasta que el propietario elige: su versión, la actual o la combinación a tres vías (base, actual y la suya). El
+   resultado vuelve al editor; guardar es una decisión aparte. Si la página se borró o se renombró, se indica y se
+   ofrece guardarla como página nueva. *@
+<section class="sb-merge" aria-label="@Text["Merge_Title"]">
+    @if (CurrentText is null)
+    {
+        <Alert Color="Color.Warning" HeadingLevel="2">
+            <Heading>@Text["Merge_Gone"]</Heading>
+            <ChildContent>
+                <p>@Text["Merge_Gone_Help"]</p>
+                <Button OnClick="() => OnSaveAsNew.InvokeAsync()">@Text["Merge_SaveAsNew"]</Button>
+            </ChildContent>
+        </Alert>
+    }
+    else
+    {
+        <Alert Color="Color.Warning" HeadingLevel="2">
+            <Heading>@Text["Merge_Title"]</Heading>
+            <ChildContent>@Text["Merge_Help"]</ChildContent>
+        </Alert>
+        <MergeView BaseText="@BaseText" LeftText="@CurrentText" RightText="@MineText"
+                   @bind-Value="_merged" @bind-AllResolved="_resolved"
+                   BaseVersion="@(new DiffVersion { Title = Text["Merge_Base"].Value })"
+                   LeftVersion="@(new DiffVersion { Title = Text["Merge_Current"].Value })"
+                   RightVersion="@(new DiffVersion { Title = Text["Merge_Mine"].Value })"
+                   ShowResult="true" />
+        <div class="d-flex flex-wrap gap-2 my-3">
+            <Button Variant="ButtonVariant.Outline" OnClick="() => OnResolved.InvokeAsync(MineText)">@Text["Merge_KeepMine"]</Button>
+            <Button Variant="ButtonVariant.Outline" OnClick="() => OnResolved.InvokeAsync(CurrentText)">@Text["Merge_KeepCurrent"]</Button>
+            <Button Disabled="@(!_resolved)" OnClick="() => OnResolved.InvokeAsync(_merged)">@Text["Merge_UseMerged"]</Button>
+        </div>
+    }
+</section>
+
+@code {
+    private string _merged = "";
+    private bool _resolved;
+
+    /// <summary>Texto de la página cuando se abrió el editor (la base común).</summary>
+    [Parameter, EditorRequired] public string BaseText { get; set; } = "";
+
+    /// <summary>Versión guardada por otro, o <c>null</c> si la página ya no existe en esa dirección.</summary>
+    [Parameter] public string? CurrentText { get; set; }
+
+    /// <summary>Texto del propietario, que se conserva.</summary>
+    [Parameter, EditorRequired] public string MineText { get; set; } = "";
+
+    /// <summary>El propietario eligió un texto: vuelve al editor y la base pasa a ser la versión actual.</summary>
+    [Parameter] public EventCallback<string> OnResolved { get; set; }
+
+    /// <summary>La página se borró o se renombró y el propietario quiere guardar su texto como página nueva.</summary>
+    [Parameter] public EventCallback OnSaveAsNew { get; set; }
+}

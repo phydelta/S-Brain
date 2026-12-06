@@ -66,16 +66,22 @@ internal sealed class PageReading
         var vault = target.Vault.Name;
         var references = graph?.References.Where(item => item.From.Vault == vault && item.From.Path == page.Path).ToArray() ?? [];
         PageSummary? Find(string name, string slug) => FindPage(snapshot, name, slug);
-        var body = PageRenderer.Render(page, new PageRenderContext
-        {
-            References = references,
-            FindPage = Find,
-            UnavailableVaults = unavailable,
-            Text = text
-        });
+        var body = RenderBody(snapshot, page, references, unavailable, text);
         return new(snapshot, target, page, text, unavailable, body,
             ReadMetadata(target, page, references, Find), ReadBacklinks(snapshot, graph, target, page));
     }
+
+    /// <summary>Render del cuerpo con el contexto de la lectura. Lo comparten la vista de la página y la vista previa
+    /// del editor (UI-033), para que no puedan diferir.</summary>
+    internal static RenderedPage RenderBody(ContentSnapshot snapshot, VaultPage page, IReadOnlyList<VaultReference> references,
+        IReadOnlySet<string> unavailable, Func<string, string> text) =>
+        PageRenderer.Render(page, new PageRenderContext
+        {
+            References = references,
+            FindPage = (name, slug) => FindPage(snapshot, name, slug),
+            UnavailableVaults = unavailable,
+            Text = text
+        });
 
     private static PageSummary? FindPage(ContentSnapshot snapshot, string vault, string slug) =>
         snapshot.Find(vault) is { } target && snapshot.Catalog(target).Find(slug) is { } page

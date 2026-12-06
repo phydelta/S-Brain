@@ -1,0 +1,28 @@
+@* Cuerpo de una página: las piezas vienen en el orden del documento (HTML ya saneado de PageRenderer y diagramas Mermaid
+   en el sitio de su bloque). Lo usan la lectura (UI-015 a UI-019) y la vista previa del editor (UI-033, DIAG-020), así que
+   el render no puede diferir entre las dos. *@
+@foreach (var segment in Body.Segments)
+{
+    @switch (segment)
+    {
+        case HtmlSegment html:
+            <Prose Html="@html.Html" FullWidth="true" />
+            break;
+        case DiagramSegment diagram:
+            <MermaidDiagram Source="@diagram.Block.Source"
+                            Title="@diagram.Block.AccessibleTitle"
+                            Description="@diagram.Block.AccessibleDescription"
+                            InvalidReason="@InvalidReason(diagram.Block)" />
+            break;
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public RenderedPage Body { get; set; } = new([], []);
+
+    /// <summary>Un bloque que el núcleo ya sabe que no es válido no se envía a dibujar: se muestra su fuente y el
+    /// motivo (DIAG-017).</summary>
+    private static string? InvalidReason(MermaidBlock block) => block.Validation.Status is
+        MermaidValidationStatus.Invalid or MermaidValidationStatus.TooLarge or MermaidValidationStatus.TimedOut
+        ? block.Validation.Message : null;
+}

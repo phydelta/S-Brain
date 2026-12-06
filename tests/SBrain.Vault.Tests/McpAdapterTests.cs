@@ -25,6 +25,28 @@ public sealed partial class VaultInstallationTests
     ];
 
     [TestMethod]
+    public void Mcp_ConfiguracionConListaYamlSinCerrar_DevuelveErrorYElYamlCorregidoSeAcepta()
+    {
+        using var local = new CarpetaLocal();
+        var ruta = Path.Combine(local.Raiz, "mcp.yaml");
+        var token = local.Token.Replace("\\", "/");
+
+        // Control positivo: el YAML corregido se acepta.
+        File.WriteAllText(ruta, $"service_url: \"http://127.0.0.1:1/\"\nallow_http: true\ntoken_file: \"{token}\"\nallowed_read_dirs: []\n");
+        var errores = new List<string>();
+        Assert.IsNotNull(AdapterOptions.Load(ruta, _ => null, errores));
+        Assert.AreEqual(0, errores.Count);
+
+        // Lista sin cerrar seguida de otra clave: YamlDotNet lanza InvalidOperationException; se informa sin lanzar.
+        File.WriteAllText(ruta, $"service_url: \"http://127.0.0.1:1/\"\nallow_http: true\ntoken_file: \"{token}\"\nallowed_read_dirs: [a\nlog: {{}}\n");
+        errores = [];
+        Assert.IsNull(AdapterOptions.Load(ruta, _ => null, errores));
+        var unico = Assert.ContainsSingle(errores);
+        Assert.StartsWith($"{ruta}: no se pudo leer (", unico);
+        Assert.EndsWith(").", unico);
+    }
+
+    [TestMethod]
     public async Task Mcp_CatalogoPromptsYLecturas_ExponenElContratoYPaginanAncladasAlCommit()
     {
         await using var montaje = new Montaje();

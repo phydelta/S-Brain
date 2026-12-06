@@ -3,10 +3,19 @@
 @inject ServiceContent Content
 @inject VaultInstallation Installation
 @inject IStringLocalizer<ReadingTexts> Text
+@inject IStringLocalizer<EditingTexts> EditText
+@inject NewPageLauncher NewPage
 
 @* Inicio de un vault (UI-013): título, idioma, páginas, fuentes pendientes, hallazgos del lint y últimas entradas de
    la cronología. Las propuestas pendientes y las páginas no revisadas son de v1 y todavía no existen. *@
-<ViewHeader Title="@(_home?.Title ?? _vaultName)" Subtitle="@Subtitle" />
+<ViewHeader Title="@(_home?.Title ?? _vaultName)" Subtitle="@Subtitle">
+    <Actions>
+        @if (_home is not null)
+        {
+            <Button OnClick="() => NewPage.OpenAsync(_vaultName)">@EditText["New_Button"]</Button>
+        }
+    </Actions>
+</ViewHeader>
 @if (_home is null)
 {
     <Alert Color="Color.Warning" HeadingLevel="2">
