@@ -6,11 +6,13 @@ El servicio debe compartir una instancia de `NodeMermaidValidator` entre sus `Va
 
 Al arrancar, el servicio debe comparar la última versión validada con `MermaidEngine.Version` y pasar **todos** sus vaults a `MermaidEngine.InspectAfterUpgrade`. Debe registrar la nueva versión solo tras completar los chequeos, sin marcar como comprobados los bloques cuyo validador no estuvo disponible. El núcleo no persiste esta marca ni modifica el contenido; cada `Inspect()` revalida con el motor activo.
 
-## Integración web (#20)
+## Integración web
 
-El módulo `Engine/render.mjs` llama al render real de la misma dependencia, con `Engine/config.mjs` compartido con el validador. El host debe servir localmente los módulos y el directorio `mermaid/dist` con sus chunks, conservando las rutas de importación o resolviéndolas al empaquetar. Debe ejecutar el render en un documento dedicado con `rendererCsp` como cabecera HTTP: Mermaid crea nodos temporales antes de devolver el SVG, por lo que no basta con sanear el resultado. No se invocan las funciones de interacción de Mermaid.
+La web no usa `Engine/render.mjs`. Dibuja los diagramas con `MermaidDiagram` del paquete `Phydelta.Ph4Blazor.Integrations.Diagrams`, que sirve su propia copia de Mermaid desde el origen de la web, con `securityLevel: 'strict'` y estilos en hojas adoptadas, sin `iframe` ni política propia (ADR-0121). Esa copia **DEBE** ser de la misma versión que fija `Engine/package.json` (DIAG-008); una prueba lo comprueba. Al actualizar Mermaid aquí hay que actualizar también el paquete, y al revés.
 
-La web debe mostrar el `Blob` resultado únicamente como imagen inerte, nunca insertando su SVG como HTML, y asociar el título y descripción calculados del bloque como texto. La integración del documento aislado, la carga de la imagen bajo la CSP de la aplicación, los atributos accesibles y la presentación del texto fuente y del error al fallar pertenecen a #20. No se escribe ninguna imagen en el vault.
+El componente no aplica la configuración de `Engine/config.mjs`. Por eso el servicio filtra cada bloque con `MermaidDefinitionFilter` antes de dibujarlo: quita las directivas `%%{…}%%` y la configuración del frontmatter, y solo conserva `title` (DIAG-016). El validador sigue validando el bloque original con `config.mjs`. Ph4Blazor#137 pide que el componente admita la configuración segura; cuando lo haga, el filtro podrá retirarse.
+
+`Engine/render.mjs` y sus pruebas se conservan como render de referencia del núcleo (#20). No se escribe ninguna imagen en el vault.
 
 ## Pruebas
 

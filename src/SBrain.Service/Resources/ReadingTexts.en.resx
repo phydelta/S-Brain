@@ -19,9 +19,7 @@
   <data name="Reading_Reason_MissingPage" xml:space="preserve"><value>The page "{0}" does not exist in "{1}".</value></data>
   <data name="Reading_Create" xml:space="preserve"><value>Create the page</value></data>
   <data name="Reading_Diagram_Failed" xml:space="preserve"><value>The diagram could not be drawn.</value></data>
-  <data name="Reading_Diagram_HostOutdated" xml:space="preserve"><value>The browser could not load the diagram module (stale cached version). Reload the page with Ctrl+F5.</value></data>
-  <data name="Reading_Diagram_Loading" xml:space="preserve"><value>Drawing the diagram…</value></data>
-  <data name="Reading_Diagram_Unknown" xml:space="preserve"><value>Unknown error while drawing the diagram.</value></data>
+  <data name="Reading_Diagram_OnlyConfiguration" xml:space="preserve"><value>The block only contains configuration or directives, which the web does not apply.</value></data>
   <data name="Reading_Meta_Title" xml:space="preserve"><value>Page details</value></data>
   <data name="Reading_Meta_Invalid" xml:space="preserve"><value>The frontmatter is not valid</value></data>
   <data name="Reading_Meta_Type" xml:space="preserve"><value>Type</value></data>

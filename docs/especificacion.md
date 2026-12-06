@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.1.0 |
+| Versión | 2.2.0 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -51,6 +51,7 @@
 | 2.0.0 | 2026-12-05 | Sustituye la igualdad de versiones mayores HTTP y MCP por versiones independientes; el estado público distingue ambas. Las entregas incrementales solo publican las rutas operativas, sin reducir el catálogo comprometido del hito (API-002, API-003, API-005, API-010, DEP-037, ADR-0118). | #16 |
 | 2.0.1 | 2026-12-05 | La web se construye con la librería de componentes Ph4Blazor, consumida solo desde nuget.org con licencia MIT y tema Bootstrap, sin fuentes privadas ni credenciales en el desarrollo, el CI ni la imagen Docker. Notas de DEP-004 y DEP-005 y riesgo nuevo en §15.5; ningún requisito cambia de significado (ADR-0119). | #39 |
 | 2.1.0 | 2026-12-06 | El documento aislado de render de Mermaid tiene su propia política de seguridad de contenidos: admite estilos en línea y ser incrustado solo por el propio origen, sin conexiones ni scripts en línea; el resto de respuestas conserva la política general (nota de SEC-038, ADR-0120, que sustituye a ADR-0094). | #42 |
+| 2.2.0 | 2026-12-06 | La web dibuja los diagramas Mermaid en la propia página con el componente de diagramas de Ph4Blazor, que trae la versión fijada de Mermaid, y quita de cada bloque las directivas y la configuración del frontmatter antes de dibujarlo. Se retira el documento aislado de render y su excepción en la política de seguridad de contenidos: todas las respuestas llevan la política general (notas de DIAG-008, DIAG-016 y SEC-038; ADR-0121, que sustituye a ADR-0120). | #42 |
 
 ### 0.2 Versionado
 
@@ -2866,11 +2867,12 @@ El sistema **DEBE** leer, escribir, renombrar y borrar las páginas con bloques 
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0013; ADR-0028; DEP-008; Gitea \#9 (histórico) | Inspección | Aprobado |
+| DEBE | v0 | ADR-0013; ADR-0028; ADR-0121; DEP-008; Gitea \#9 (histórico) | Inspección | Aprobado |
 
 Cada versión del sistema **DEBE** fijar una única versión exacta de Mermaid, y **DEBE** usar esa misma versión para validar los bloques y para renderizarlos en la web.
 
 *Justificación:* la sintaxis de Mermaid cambia entre versiones. Validar con una y renderizar con otra rompe DEP-008.
+*Notas:* la web dibuja con la copia de Mermaid que trae el paquete de diagramas de Ph4Blazor, y el validador usa la que fija `Engine/package.json`. Ambas versiones **DEBEN** coincidir, y una prueba lo comprueba (ADR-0121).
 *Notas:* la web muestra qué versión está en uso (UI-057).
 
 #### DIAG-009 — Bloque válido
@@ -2950,12 +2952,12 @@ La web **NO DEBE** cargar Mermaid ni ninguno de sus recursos desde internet. El 
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0028; Gitea \#9 (histórico) | Test | Aprobado |
+| DEBE | v0 | ADR-0028; ADR-0121; Gitea \#9 (histórico) | Test | Aprobado |
 
 La web **DEBE** renderizar los bloques Mermaid con el nivel de seguridad `strict` de Mermaid (sin HTML en las etiquetas ni acciones `click` que ejecuten código). Las directivas y la configuración escritas dentro de un bloque **NO DEBEN** poder relajarlo.
 
 *Justificación:* el contenido lo escriben agentes o llega por edición externa, y se renderiza en el navegador del propietario, que tiene sesión en la web.
-*Notas:* `securityLevel` está entre las claves que Mermaid no deja cambiar desde un diagrama. Los enlaces desde nodos de un diagrama a páginas quedan fuera de v1 (§6.6.5). El resto de la seguridad del render está en §10.7 (SEC-036 a SEC-039).
+*Notas:* `securityLevel` está entre las claves que Mermaid no deja cambiar desde un diagrama. Para que ninguna otra clave lo relaje, la web quita de cada bloque las directivas `%%{…}%%` y la configuración del frontmatter, salvo `title`, antes de dibujarlo. El validador valida el bloque original (ADR-0121). Los enlaces desde nodos de un diagrama a páginas quedan fuera de v1 (§6.6.5). El resto de la seguridad del render está en §10.7 (SEC-036 a SEC-039).
 
 #### DIAG-017 — Bloque que no se puede renderizar
 
@@ -7470,11 +7472,11 @@ La web **NO DEBE** cargar ningún recurso que no sirva el propio servicio: ni im
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0076; ADR-0094; ADR-0120; Gitea \#18 (histórico); Gitea \#20 (histórico) | Test | Aprobado |
+| DEBE | v0 | ADR-0076; ADR-0094; ADR-0121; Gitea \#18 (histórico); Gitea \#20 (histórico) | Test | Aprobado |
 
 Todas las respuestas de la web **DEBEN** llevar una política de seguridad de contenidos (`Content-Security-Policy`) que solo admita scripts, hojas de estilo, imágenes y conexiones del propio origen; sin scripts en línea salvo los que exija Blazor o el tema, con *nonce* o hash; sin elementos `<style>` en línea; con los atributos `style` admitidos (`style-src-attr 'unsafe-inline'`), y con `frame-ancestors 'none'`, además de `X-Content-Type-Options: nosniff`.
 
-*Notas:* los atributos `style` se admiten porque Blazor los fija al actualizar la página (ADR-0094, ADR-0120). El contenido no los aporta: el saneado de SEC-036 no los conserva. Única excepción: el documento aislado de render de Mermaid (`/mermaid/render.html`, DIAG-016) lleva su propia política, que admite estilos en línea y ser incrustado solo por el propio origen (`frame-ancestors 'self'`), sin conexiones (`connect-src 'none'`) ni scripts en línea; la página que muestra el diagrama conserva la política general (ADR-0120).
+*Notas:* los atributos `style` se admiten porque Blazor los fija al actualizar la página (ADR-0094). El contenido no los aporta: el saneado de SEC-036 no los conserva. No hay excepciones por ruta. Los estilos que genera Mermaid al dibujar un diagrama en la página se aplican como hojas adoptadas, no como elementos `<style>` (ADR-0121).
 
 #### SEC-039 — Ficheros de `raw/` sin ejecutar
 
@@ -10067,7 +10069,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | DIAG-005 | Descripción del diagrama | DEBERÍA | v0 | §6.6.1 | Gitea \#9 (histórico) | Aprobado |
 | DIAG-006 | Sin ficheros asociados en v1 | DEBE | v0 | §6.6.1 | Borrador §6.5; ADR-0029; VAULT-010; Gitea \#9 (histórico) | Aprobado |
 | DIAG-007 | Sin operaciones específicas | DEBE | v0 | §6.6.1 | Borrador §6.1; Gitea \#9 (histórico) | Aprobado |
-| DIAG-008 | Versión de Mermaid fijada | DEBE | v0 | §6.6.2 | ADR-0013; ADR-0028; DEP-008; Gitea \#9 (histórico) | Aprobado |
+| DIAG-008 | Versión de Mermaid fijada | DEBE | v0 | §6.6.2 | ADR-0013; ADR-0028; ADR-0121; DEP-008; Gitea \#9 (histórico) | Aprobado |
 | DIAG-009 | Bloque válido | DEBE | v0 | §6.6.2 | Borrador §6.4; ADR-0013; ADR-0028; DEP-008; Gitea \#9 (histórico) | Aprobado |
 | DIAG-010 | Validación al escribir | DEBE | v0 | §6.6.2 | Borrador §6.4; ALC-026; ADR-0028; Gitea \#9 (histórico) | Aprobado |
 | DIAG-011 | Validador no disponible | NO DEBE | v0 | §6.6.2 | ALC-026; ADR-0028; DEP-007; Gitea \#9 (histórico) | Aprobado |
@@ -10075,7 +10077,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | DIAG-013 | Diagramas inválidos por edición externa | DEBE | v0 | §6.6.2 | Borrador §6.4, §7; ALC-012; ALC-025; Gitea \#9 (histórico) | Aprobado |
 | DIAG-014 | Cambio de versión de Mermaid | DEBE | v0 | §6.6.2 | ADR-0028; Gitea \#9 (histórico) | Aprobado |
 | DIAG-015 | Mermaid servido por el sistema | NO DEBE | v0 | §6.6.3 | ADR-0004; ADR-0028; Gitea \#9 (histórico) | Aprobado |
-| DIAG-016 | Render con seguridad estricta | DEBE | v0 | §6.6.3 | ADR-0028; Gitea \#9 (histórico) | Aprobado |
+| DIAG-016 | Render con seguridad estricta | DEBE | v0 | §6.6.3 | ADR-0028; ADR-0121; Gitea \#9 (histórico) | Aprobado |
 | DIAG-017 | Bloque que no se puede renderizar | DEBE | v0 | §6.6.3 | ALC-005; Gitea \#9 (histórico) | Aprobado |
 | DIAG-018 | Texto alternativo | DEBE | v0 | §6.6.3 | Gitea \#9 (histórico) | Aprobado |
 | DIAG-019 | Zoom y desplazamiento | DEBERÍA | v1 | §6.6.3 | Borrador §6.3; Gitea \#9 (histórico) | Aprobado |
@@ -10404,7 +10406,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | SEC-035 | Carpetas locales permitidas | DEBE | v0 | §10.7 | ADR-0076; MCP-034; MCP-035; Gitea \#18 (histórico) | Aprobado |
 | SEC-036 | HTML saneado | DEBE | v0 | §10.7 | ADR-0076; Gitea \#18 (histórico) | Aprobado |
 | SEC-037 | Sin recursos externos en la web | NO DEBE | v0 | §10.7 | ADR-0076; ADR-0004; DIAG-015; Gitea \#18 (histórico) | Aprobado |
-| SEC-038 | Política de seguridad de contenidos | DEBE | v0 | §10.7 | ADR-0076; ADR-0094; ADR-0120; Gitea \#18 (histórico); Gitea \#20 (histórico) | Aprobado |
+| SEC-038 | Política de seguridad de contenidos | DEBE | v0 | §10.7 | ADR-0076; ADR-0094; ADR-0121; Gitea \#18 (histórico); Gitea \#20 (histórico) | Aprobado |
 | SEC-039 | Ficheros de `raw/` sin ejecutar | NO DEBE | v0 | §10.7 | ADR-0076; BIN-008; API-009; Gitea \#18 (histórico) | Aprobado |
 | SEC-040 | Contenido entre repositorios | DEBE | v0 | §10.8 | ADR-0078; QRY-015; LNK-010; Gitea \#18 (histórico) | Aprobado |
 | SEC-041 | Sin cifrado propio del contenido | NO DEBE | v0 | §10.8 | ADR-0077; ALC-012; ALC-028; Gitea \#18 (histórico) | Aprobado |

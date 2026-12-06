@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aceptada |
+| Estado | Sustituida por ADR-0121 |
 | Fecha | 2026-12-06 |
 | Decisor | phydelta |
 | Issue | #42 |

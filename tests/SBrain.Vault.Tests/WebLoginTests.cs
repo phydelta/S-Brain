@@ -186,6 +186,8 @@ public sealed partial class WebLoginTests
             var (respuesta, _) = await servicio.GetAsync(ruta, cookie: cookie);
             using var __ = respuesta;
             Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode, ruta);
+            Assert.IsTrue(respuesta.Headers.TryGetValues("Content-Security-Policy", out var cabeceras) && cabeceras.Any(c => c.Contains("script-src", StringComparison.Ordinal)),
+                $"{ruta} ({(int)respuesta.StatusCode}): sin la política general; cabeceras CSP: [{(respuesta.Headers.TryGetValues("Content-Security-Policy", out var otras) ? string.Join(" ; ", otras) : "ninguna")}]");
             var csp = Csp(respuesta);
             Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
             Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src-elem"), ruta);
@@ -500,6 +502,8 @@ public sealed partial class WebLoginTests
             using var _ = respuesta;
             Assert.IsTrue(respuesta.StatusCode is HttpStatusCode.OK or HttpStatusCode.NotFound, $"{ruta}: {respuesta.StatusCode}");
             Assert.Contains("data-counter=\"conflicts\"", html, $"{ruta}: falta el marco.");
+            Assert.IsTrue(respuesta.Headers.TryGetValues("Content-Security-Policy", out var cabeceras) && cabeceras.Any(c => c.Contains("script-src", StringComparison.Ordinal)),
+                $"{ruta} ({(int)respuesta.StatusCode}): sin la política general; cabeceras CSP: [{(respuesta.Headers.TryGetValues("Content-Security-Policy", out var otras) ? string.Join(" ; ", otras) : "ninguna")}]");
             var csp = Csp(respuesta);
             Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
             Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "style-src"), ruta);
@@ -630,6 +634,8 @@ public sealed partial class WebLoginTests
             var (respuesta, html) = await servicio.GetAsync(ruta, cookie: sesion);
             using var _ = respuesta;
             Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode, ruta);
+            Assert.IsTrue(respuesta.Headers.TryGetValues("Content-Security-Policy", out var cabeceras) && cabeceras.Any(c => c.Contains("script-src", StringComparison.Ordinal)),
+                $"{ruta} ({(int)respuesta.StatusCode}): sin la política general; cabeceras CSP: [{(respuesta.Headers.TryGetValues("Content-Security-Policy", out var otras) ? string.Join(" ; ", otras) : "ninguna")}]");
             var csp = Csp(respuesta);
             Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
             Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "style-src"), ruta);
@@ -718,88 +724,72 @@ public sealed partial class WebLoginTests
     }
 
     [TestMethod]
-    [Description("Issue #42 (DIAG-015, SEC-038): el documento de render de Mermaid se sirve desde el propio origen y se puede incrustar en un iframe de la propia web")]
-    public async Task Diag015_ElDocumentoDeRenderDeMermaidSeSirveDelPropioOrigenYPuedeIncrustarseEnLaWeb()
+    [Description("Issue #42 (DIAG-015, SEC-038, ADR-0121): el documento de render propio ya no existe y ninguna respuesta lleva política distinta de la general")]
+    public async Task Sec038_ElRenderPropioEnIframeNoExisteYTodasLasRespuestasLlevanLaPoliticaGeneral()
     {
-        await using var servicio = await ServicioWeb.IniciarAsync(conRecursosEstaticos: true);
+        // En Development el servicio añade los recursos del paquete (_content/...) desde el manifiesto de recursos web
+        // estáticos; en Production el arnés solo ve el wwwroot del proyecto y no los serviría.
+        await using var servicio = await ServicioWeb.IniciarAsync(conRecursosEstaticos: true, entorno: "Development");
         var sesion = await CookieDeSesionAsync(servicio);
-        foreach (var ruta in new[] { "/mermaid/host.js", "/mermaid/render.mjs", "/mermaid/mermaid/mermaid.esm.min.mjs" })
+
+        // El documento de render y sus scripts retirados ya no se sirven.
+        foreach (var ruta in new[] { "/mermaid/render.html", "/mermaid/render.mjs", "/mermaid/host.js", "/mermaid/mermaid/mermaid.esm.min.mjs" })
         {
-            var (recurso, cuerpoRecurso) = await servicio.GetAsync(ruta, cookie: sesion);
-            using var __ = recurso;
-            Assert.AreEqual(HttpStatusCode.OK, recurso.StatusCode, ruta);
-            Assert.IsGreaterThan(0, cuerpoRecurso.Length, $"{ruta}: respuesta vacía (no se sirve el fichero).");
+            var (retirado, _) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var _ = retirado;
+            Assert.AreEqual(HttpStatusCode.NotFound, retirado.StatusCode, $"{ruta} ya no debe existir (ADR-0121).");
         }
 
-        var (render, html) = await servicio.GetAsync("/mermaid/render.html", cookie: sesion);
-        using var _ = render;
-        Assert.AreEqual(HttpStatusCode.OK, render.StatusCode);
-        Assert.Contains("/mermaid/render.mjs", html);
-        // ADR-0120: host.js incrusta este documento en un iframe de la propia web, así que lleva su propia política:
-        // incrustable solo por el propio origen, con estilos en línea (Mermaid los inserta), sin scripts en línea ni conexiones.
-        var csp = Csp(render);
-        var directivas = csp.Split(';', StringSplitOptions.TrimEntries).ToDictionary(d => d.Split(' ')[0], d => d);
-        Assert.AreEqual("frame-ancestors 'self'", directivas["frame-ancestors"]);
-        Assert.AreEqual("default-src 'none'", directivas["default-src"]);
-        Assert.AreEqual("script-src 'self'", directivas["script-src"], "Sin scripts en línea ni nonce: solo el propio origen.");
-        Assert.AreEqual("connect-src 'none'", directivas["connect-src"]);
-        Assert.AreEqual("object-src 'none'", directivas["object-src"]);
-        Assert.AreEqual("base-uri 'none'", directivas["base-uri"]);
-        Assert.AreEqual("form-action 'none'", directivas["form-action"]);
-        Assert.Contains("'unsafe-inline'", directivas["style-src"]);
-        Assert.DoesNotContain("'unsafe-inline'", directivas["script-src"]);
-        Assert.IsFalse(render.Headers.TryGetValues("X-Frame-Options", out var xfo) && xfo.Any(v => v.Equals("DENY", StringComparison.OrdinalIgnoreCase)),
-            "X-Frame-Options: DENY impide el iframe del render.");
-        Assert.IsTrue(render.Headers.TryGetValues("X-Content-Type-Options", out var nosniff) && nosniff.Contains("nosniff"));
-
-        // La excepción es solo de ese documento: el resto de recursos y de páginas conserva la política general (SEC-038).
-        foreach (var ruta in new[] { "/mermaid/host.js", "/mermaid/render.mjs", "/mermaid/mermaid/mermaid.esm.min.mjs", "/login", "/" })
+        // SEC-038: ninguna respuesta, incluidas las de /mermaid/*, el recurso del paquete y los 404, lleva otra política.
+        var general = string.Empty;
+        var rutas = new[] { "/", "/login", "/mermaid/render.html", "/mermaid/inexistente.html", "/sbrain.css", MermaidDelPaquete };
+        foreach (var ruta in rutas)
         {
-            var (otra, _) = await servicio.GetAsync(ruta, cookie: sesion);
-            using var __ = otra;
-            var general = Csp(otra);
-            Assert.AreEqual("frame-ancestors 'none'", Directiva(general, "frame-ancestors"), ruta);
-            Assert.AreEqual("default-src 'self'", Directiva(general, "default-src"), ruta);
-            Assert.IsTrue(Nonce(general).Length >= 16, ruta);
+            var (respuesta, _) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var _ = respuesta;
+            Assert.IsTrue(respuesta.Headers.TryGetValues("Content-Security-Policy", out var cabeceras) && cabeceras.Any(c => c.Contains("script-src", StringComparison.Ordinal)),
+                $"{ruta} ({(int)respuesta.StatusCode}): sin la política general; cabeceras CSP: [{(respuesta.Headers.TryGetValues("Content-Security-Policy", out var otras) ? string.Join(" ; ", otras) : "ninguna")}]");
+            var csp = Csp(respuesta);
+            var nonce = Nonce(csp);
+            Assert.IsGreaterThanOrEqualTo(16, nonce.Length, ruta);
+            general = SBrain.Service.CspPolicy.Build(nonce);
+            Assert.AreEqual(general, csp, $"{ruta}: la política debe ser exactamente la general.");
+            Assert.AreEqual("frame-ancestors 'none'", Directiva(csp, "frame-ancestors"), ruta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
+            Assert.DoesNotContain("'unsafe-eval'", csp, ruta);
         }
+        Assert.IsNotEmpty(general);
+        // Control positivo: la comparación exacta distingue una política distinta de la general.
+        Assert.AreNotEqual(general, general.Replace("frame-ancestors 'none'", "frame-ancestors 'self'", StringComparison.Ordinal));
     }
 
-    [TestMethod]
-    [DataRow("/mermaid/render.html", true)]
-    [DataRow("/mermaid/render.AbC123-_x.html", true)]
-    [DataRow("/mermaid/render.html/otra", false)]
-    [DataRow("/mermaid/render.html.js", false)]
-    [DataRow("/mermaid/render.mjs", false)]
-    [DataRow("/mermaid/host.js", false)]
-    [DataRow("/mermaid/", false)]
-    [DataRow("/mermaid/mermaid/render.html", false)]
-    [DataRow("/otra/mermaid/render.html", false)]
-    [DataRow("/render.html", false)]
-    [DataRow("/mermaid/render..html", false)]
-    [DataRow("/mermaid/render.a/b.html", false)]
-    [DataRow("/MERMAID/RENDER.HTML", false)]
-    [DataRow("", false)]
-    [Description("Issue #42, ADR-0120: la política propia es solo para la ruta exacta del documento de render, no para un prefijo")]
-    public void Sec038_SoloLaRutaExactaDelDocumentoDeRenderLlevaLaPoliticaPropia(string ruta, bool esperado)
-    {
-        Assert.AreEqual(esperado, SBrain.Service.CspPolicy.IsMermaidRenderDocument(new Microsoft.AspNetCore.Http.PathString(ruta)), ruta);
-        Assert.IsFalse(SBrain.Service.CspPolicy.IsMermaidRenderDocument(default), "Sin ruta nunca.");
-    }
+    private const string MermaidDelPaquete = "/_content/Phydelta.Ph4Blazor.Integrations.Diagrams/vendor/mermaid/mermaid.js";
 
     [TestMethod]
-    [Description("Issue #42, ADR-0120: la política propia del render no es la general ni se parece a ella en lo que importa")]
-    public void Sec038_LaPoliticaDeRenderEsMasEstrictaEnConexionesYScriptsYMasAbiertaSoloEnEstilosYMarcos()
+    [Description("Issue #42 (DIAG-008): la versión de Mermaid que sirve el paquete de Ph4Blazor es exactamente la fijada en el motor del validador")]
+    public async Task Diag008_LaVersionDeMermaidDelPaqueteCoincideConLaDelMotor()
     {
-        var render = SBrain.Service.CspPolicy.MermaidRender;
-        var general = SBrain.Service.CspPolicy.Build("AAAAAAAAAAAAAAAAAAAAAA==");
-        Assert.AreNotEqual(general, render);
-        Assert.DoesNotContain("nonce", render);
-        Assert.DoesNotContain("http", render, "Sin orígenes externos.");
-        Assert.DoesNotContain("*", render);
-        Assert.Contains("connect-src 'none'", render);
-        Assert.Contains("frame-ancestors 'self'", render);
-        Assert.Contains("frame-ancestors 'none'", general, "Control positivo: la general sigue sin admitir marcos.");
-        Assert.DoesNotContain("'unsafe-eval'", render);
+        var motor = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            ReadingWorld.FindRoot(), "src", "SBrain.Vault", "Diagrams", "Engine", "package.json")));
+        var version = motor.RootElement.GetProperty("dependencies").GetProperty("mermaid").GetString()!;
+        Assert.IsTrue(Regex.IsMatch(version, @"^\d+\.\d+\.\d+$"), $"El motor debe fijar una versión exacta, no «{version}».");
+        Assert.AreEqual(version, SBrain.Vault.MermaidEngine.Version, "El validador y package.json declaran la misma versión.");
+        Assert.AreEqual(version, Phydelta.Ph4Blazor.Integrations.Diagrams.MermaidDiagram.MermaidVersion,
+            "La constante del paquete declara otra versión de Mermaid que la del motor.");
+
+        // Lo que importa es lo que se sirve: el mermaid.js del paquete lleva la versión exacta como literal.
+        // En Development el servicio añade los recursos del paquete (_content/...) desde el manifiesto de recursos web
+        // estáticos; en Production el arnés solo ve el wwwroot del proyecto y no los serviría.
+        await using var servicio = await ServicioWeb.IniciarAsync(conRecursosEstaticos: true, entorno: "Development");
+        var sesion = await CookieDeSesionAsync(servicio);
+        var (respuesta, js) = await servicio.GetAsync(MermaidDelPaquete, cookie: sesion);
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode, "El paquete debe servir su mermaid.js.");
+        Assert.Contains($"\"{version}\"", js, "El mermaid.js servido no lleva la versión fijada en el motor.");
+        // Control positivo: una versión vecina no aparece, así que la búsqueda anterior distingue versiones.
+        var partes = version.Split('.').Select(int.Parse).ToArray();
+        Assert.DoesNotContain($"\"{partes[0]}.{partes[1]}.{partes[2] + 1}\"", js);
+        Assert.DoesNotContain($"\"{partes[0]}.{partes[1] + 1}.0\"", js);
     }
 
     [TestMethod]
@@ -892,7 +882,7 @@ public sealed partial class WebLoginTests
             };
         }
 
-        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false)
+        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false, string entorno = "Production")
         {
             var directorio = Directory.CreateTempSubdirectory("sbrain-web-login-");
             var config = Directory.CreateDirectory(Path.Combine(directorio.FullName, "config")).FullName;
@@ -928,14 +918,14 @@ public sealed partial class WebLoginTests
                 }
                 inicio.Environment["SBrain__ConfigDirectory"] = config;
                 inicio.Environment["SBrain__DataDirectory"] = datos;
-                inicio.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+                inicio.Environment["ASPNETCORE_ENVIRONMENT"] = entorno;
                 if (conRecursosEstaticos)
                 {
                     // Sin el manifiesto de recursos web estáticos (el servicio no corre desde su publicación), el
-                    // wwwroot del proyecto es lo que sirve /mermaid/* y sbrain.css (#42).
+                    // wwwroot del proyecto es lo que sirve sbrain.css (#42); los recursos del paquete de diagramas salen de su manifiesto.
                     var wwwroot = Path.Combine(ReadingWorld.FindRoot(), "src", "SBrain.Service", "wwwroot");
-                    Assert.IsTrue(File.Exists(Path.Combine(wwwroot, "mermaid", "mermaid", "mermaid.esm.min.mjs")),
-                        "Falta wwwroot/mermaid/mermaid: compile SBrain.Service (copia Mermaid desde el motor).");
+                    Assert.IsTrue(File.Exists(Path.Combine(wwwroot, "sbrain.css")),
+                        "Falta wwwroot/sbrain.css del proyecto SBrain.Service.");
                     inicio.Environment["ASPNETCORE_WEBROOT"] = wwwroot;
                 }
                 inicio.Environment.Remove("ASPNETCORE_URLS");

@@ -9,7 +9,7 @@
             <Prose Html="@html.Html" FullWidth="true" />
             break;
         case DiagramSegment diagram:
-            <MermaidDiagram Source="@diagram.Block.Source"
+            <DiagramBlock Source="@diagram.Block.Source"
                             Title="@diagram.Block.AccessibleTitle"
                             Description="@diagram.Block.AccessibleDescription"
                             InvalidReason="@InvalidReason(diagram.Block)" />

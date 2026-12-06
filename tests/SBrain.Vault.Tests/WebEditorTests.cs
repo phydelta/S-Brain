@@ -1,4 +1,3 @@
-using System.Text.Json;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -55,11 +54,6 @@ public sealed class WebEditorTests : BunitContext
     private void Preparar()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        JSInterop.Setup<string>("sbrainMermaidTheme").SetResult("default");
-        JSInterop.Setup<int>("sbrainWatchTheme", _ => true).SetResult(7);
-        JSInterop.SetupVoid("sbrainUnwatchTheme", _ => true).SetVoidResult();
-        JSInterop.Setup<JsonElement>("sbrainMermaidRender", _ => true).SetResult(JsonDocument.Parse(
-            "{\"type\":\"sbrain-mermaid-svg\",\"id\":\"x\",\"svg\":\"data:image/svg+xml;base64,AAAA\",\"width\":200,\"height\":100}").RootElement.Clone());
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();

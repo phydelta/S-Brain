@@ -2,9 +2,6 @@
 bin/
 obj/
 
-# Copia de Mermaid que genera la compilación del servicio (PrepareMermaidWebAssets)
-src/SBrain.Service/wwwroot/mermaid/mermaid/
-
 # Visual Studio
 .vs/
 
