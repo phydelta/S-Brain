@@ -1,0 +1,5 @@
+# El vault de demostración se copia tal cual a la imagen: finales de línea LF aunque el
+# checkout sea de Windows. El PDF de raw/ es binario. El vault de demostración usa Git LFS
+# solo dentro del contenedor (docker/docker-entrypoint.sh); aquí no hay filtros de LFS.
+vault/** text eol=lf
+*.pdf binary

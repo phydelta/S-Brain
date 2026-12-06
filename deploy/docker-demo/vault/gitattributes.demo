@@ -1,0 +1,17 @@
+# S-Brain: fuentes de raw/ en Git LFS, sin conversión de finales de línea (BIN-001, BIN-004)
+/*/raw/**            filter=lfs diff=lfs merge=lfs -text
+# Formatos de texto: fuera de LFS (BIN-002)
+/*/raw/**/*.md       !filter !merge diff -text
+/*/raw/**/*.txt      !filter !merge diff -text
+/*/raw/**/*.csv      !filter !merge diff -text
+/*/raw/**/*.tsv      !filter !merge diff -text
+/*/raw/**/*.json     !filter !merge diff -text
+/*/raw/**/*.yaml     !filter !merge diff -text
+/*/raw/**/*.yml      !filter !merge diff -text
+/*/raw/**/*.xml      !filter !merge diff -text
+/*/raw/**/*.html     !filter !merge diff -text
+/*/raw/**/*.htm      !filter !merge diff -text
+/*/raw/**/*.svg      !filter !merge diff -text
+/*/raw/**/*.bib      !filter !merge diff -text
+/*/raw/**/*.srt      !filter !merge diff -text
+/*/raw/**/*.vtt      !filter !merge diff -text

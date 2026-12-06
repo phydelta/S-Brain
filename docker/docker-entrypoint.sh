@@ -4,7 +4,11 @@ set -eu
 if [ ! -d /data/repos/demo/.git ]; then
   mkdir -p /data/repos/demo
   cp -a /demo-source/. /data/repos/demo/
+  # El repositorio S-Brain no usa Git LFS: las reglas LFS del vault de demostración se guardan
+  # con otro nombre y se activan aquí, en el repositorio de contenido (BIN-005).
+  mv /data/repos/demo/gitattributes.demo /data/repos/demo/.gitattributes
   git -C /data/repos/demo init -q -b main
+  git -C /data/repos/demo lfs install --local >/dev/null
   git -C /data/repos/demo config user.name "S-Brain Demo"
   git -C /data/repos/demo config user.email "demo@s-brain.invalid"
   git -C /data/repos/demo add .
