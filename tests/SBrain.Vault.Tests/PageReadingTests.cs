@@ -124,7 +124,7 @@ public sealed class PageReadingTests
         Assert.AreEqual("es", meta.Language);
         Assert.AreEqual("Resumen de la nota A.", meta.Summary);
         CollectionAssert.AreEqual(new[] { "alfa", "beta" }, meta.Tags.ToArray());
-        Assert.AreEqual(new MetadataLink("manual", "/fuentes#fuente-personal-manual", false), Assert.ContainsSingle(meta.Sources));
+        Assert.AreEqual(new MetadataLink("manual", "/fuentes/personal/manual", false), Assert.ContainsSingle(meta.Sources));
         Assert.AreEqual(new MetadataLink("Base", "/vault/personal/page/base", false), Assert.ContainsSingle(meta.BasedOn));
         Assert.IsNull(meta.Source);
         Assert.IsEmpty(meta.Errors);
@@ -142,7 +142,7 @@ public sealed class PageReadingTests
     {
         var fuente = s_world.Read(s_world.Personal, "manual-resumen").Metadata;
         Assert.AreEqual(PageType.Source, fuente.Type);
-        Assert.AreEqual(new MetadataLink("manual", "/fuentes#fuente-personal-manual", false), fuente.Source);
+        Assert.AreEqual(new MetadataLink("manual", "/fuentes/personal/manual", false), fuente.Source);
         var rota = s_world.Read(s_world.Personal, "rota-meta").Metadata;
         Assert.AreEqual(new MetadataLink("falsa", null, true), Assert.ContainsSingle(rota.Sources));
         Assert.AreEqual(new MetadataLink("fantasma", null, true), Assert.ContainsSingle(rota.BasedOn));
@@ -484,7 +484,7 @@ public sealed class PageReadingTests
         Assert.AreEqual("/vault/demo/indice", ShellRoutes.VaultIndex("demo"));
         Assert.AreEqual("/vault/demo/cronologia", ShellRoutes.VaultTimeline("demo"));
         Assert.AreEqual("/vault/mi%20vault/indice", ShellRoutes.VaultIndex("mi vault"));
-        Assert.AreEqual("/fuentes#fuente-demo-diario-del-bancal", ShellRoutes.Source("demo", "diario-del-bancal"));
+        Assert.AreEqual("/fuentes/demo/diario-del-bancal", ShellRoutes.Source("demo", "diario-del-bancal"));
         Assert.AreEqual("fuente-demo-diario-del-bancal", ShellRoutes.SourceAnchor("demo", "diario-del-bancal"));
         // El vault actual se deduce también de las vistas nuevas, y no se confunden con una página.
         Assert.AreEqual("demo", ShellRoutes.CurrentVault("/vault/demo/indice"));

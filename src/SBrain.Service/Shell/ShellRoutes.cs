@@ -28,12 +28,24 @@ public static class ShellRoutes
     /// <summary>Cronología del vault (IDX-028).</summary>
     public static string VaultTimeline(string name) => Vault(name) + "/cronologia";
 
-    /// <summary>Fuente en la lista de fuentes. La vista propia de una fuente (UI-030) es de otra issue: mientras
-    /// tanto se llega a su entrada de la lista (<see cref="SourceAnchor"/>).</summary>
-    public static string Source(string vault, string citeKey) => Sources + "#" + SourceAnchor(vault, citeKey);
+    /// <summary>Vista de una fuente (UI-030).</summary>
+    public static string Source(string vault, string citeKey) =>
+        Sources + "/" + Uri.EscapeDataString(vault) + "/" + Uri.EscapeDataString(citeKey);
 
-    /// <summary><c>id</c> de la entrada de una fuente en la lista de fuentes.</summary>
+    /// <summary><c>id</c> de la fila de una fuente en la lista de fuentes.</summary>
     public static string SourceAnchor(string vault, string citeKey) => "fuente-" + vault + "-" + citeKey;
+
+    /// <summary>Descarga del original de una fuente: endpoint autenticado con la cookie del propietario (SEC-039).</summary>
+    public static string SourceDownload(string vault, string citeKey) =>
+        "/owner/sources/" + Uri.EscapeDataString(vault) + "/" + Uri.EscapeDataString(citeKey) + "/original";
+
+    /// <summary>Subir ficheros como fuentes (UI-045), con el vault preseleccionado si se indica.</summary>
+    public static string SourceUpload(string? vault = null) =>
+        Sources + "/subir" + (vault is null ? "" : "?vault=" + Uri.EscapeDataString(vault));
+
+    /// <summary>Pegar texto como fuente (UI-046), con el vault preseleccionado si se indica.</summary>
+    public static string SourcePaste(string? vault = null) =>
+        Sources + "/pegar" + (vault is null ? "" : "?vault=" + Uri.EscapeDataString(vault));
 
     public static string Editor(string vault, string slug) =>
         "/editar/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));

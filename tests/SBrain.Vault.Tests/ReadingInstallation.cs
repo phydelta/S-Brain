@@ -65,14 +65,17 @@ internal sealed class RunningInstallation : IAsyncDisposable
     private readonly DirectoryInfo _directory;
 
     private RunningInstallation(DirectoryInfo directory, VaultInstallation installation, ServiceContent content,
-        InstallationOptions options)
+        InstallationOptions options, InstallationState state)
     {
-        (_directory, Installation, Content, Options) = (directory, installation, content, options);
+        (_directory, Installation, Content, Options, State) = (directory, installation, content, options, state);
     }
 
     internal VaultInstallation Installation { get; }
     internal ServiceContent Content { get; }
     internal InstallationOptions Options { get; }
+
+    /// <summary>Estado SQLite de la instalación (tokens de agente, contraseña): lo necesita una API alojada en proceso.</summary>
+    internal InstallationState State { get; }
 
     /// <param name="mermaid">Validador Mermaid de la instalación (el de los candidatos de escritura); sin él, un bloque Mermaid
     /// no se puede guardar (<c>validator-unavailable</c>).</param>
@@ -83,9 +86,10 @@ internal sealed class RunningInstallation : IAsyncDisposable
         ReadingInstallation.Seed(world.Repo, data);
         var options = new InstallationOptions(data,
             [new RepositoryOptions(ReadingInstallation.RepositoryId, ReadingInstallation.RemoteUrl, "main")]);
-        var installation = new VaultInstallation(options, new InstallationState(data), TimeProvider.System,
+        var state = new InstallationState(data);
+        var installation = new VaultInstallation(options, state, TimeProvider.System,
             NullLogger<VaultInstallation>.Instance, mermaid);
-        var running = new RunningInstallation(directory, installation, new ServiceContent(installation, options), options);
+        var running = new RunningInstallation(directory, installation, new ServiceContent(installation, options), options, state);
         await installation.StartAsync(CancellationToken.None);
         var limit = DateTime.UtcNow.AddSeconds(90);
         while (installation.ReadVaults().Length == 0)
@@ -110,6 +114,7 @@ internal sealed class RunningInstallation : IAsyncDisposable
         {
         }
         Installation.Dispose();
+        State.Dispose();
         try
         {
             foreach (var file in _directory.EnumerateFiles("*", SearchOption.AllDirectories))

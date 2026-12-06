@@ -591,7 +591,7 @@ public sealed class PageRendererTests
         Assert.AreEqual("p. 3", propia.QuerySelector(".sb-locator")!.TextContent.Trim());
         var vecina = citas[2].QuerySelector("a.sb-cite-link")!;
         Assert.AreEqual("@vecino:guia", vecina.TextContent);
-        Assert.AreEqual("/fuentes#fuente-vecino-guia", vecina.GetAttribute("href"));
+        Assert.AreEqual("/fuentes/vecino/guia", vecina.GetAttribute("href"));
         Assert.AreEqual("cap. 2", citas[2].QuerySelector(".sb-locator")!.TextContent.Trim());
     }
 
@@ -613,7 +613,7 @@ public sealed class PageRendererTests
     public void Ui019_ElDestinoDeLaCitaCoincideConElAnclaDeLaListaDeFuentes()
     {
         Assert.AreEqual("fuente-personal-manual", ShellRoutes.SourceAnchor("personal", "manual"));
-        Assert.AreEqual("/fuentes#fuente-personal-manual", ShellRoutes.Source("personal", "manual"));
+        Assert.AreEqual("/fuentes/personal/manual", ShellRoutes.Source("personal", "manual"));
         // La vista de fuentes pinta ese id (SourcesPage.razor): comprobación estática del marcado.
         var pagina = File.ReadAllText(Path.Combine(ReadingWorld.FindRoot(), "src", "SBrain.Service", "Components", "Pages", "SourcesPage.razor"));
         StringAssert.Contains(pagina, "SourceAnchor(");

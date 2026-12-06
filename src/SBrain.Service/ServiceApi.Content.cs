@@ -141,15 +141,7 @@ internal static partial class ServiceApi
                 {
                     return ApiErrors.Result("invalid-arguments", "Los filtros o la paginación no son válidos.");
                 }
-                var found = names.SelectMany(name =>
-                    {
-                        var catalog = snapshot.Catalogs[name];
-                        return catalog.Sources.Where(source => catalog.Find(source.CiteKey) is not null)
-                            .Select(source => (Source: source, Page: snapshot.SummaryOf(name, source.CiteKey)?.PageSlug));
-                    })
-                    .Where(item => !request.Pending || item.Page is null)
-                    .OrderBy(item => item.Source.RegisteredAt).ThenBy(item => item.Source.Vault, StringComparer.Ordinal)
-                    .ThenBy(item => item.Source.CiteKey, StringComparer.Ordinal)
+                var found = SourceListing.Ordered(snapshot, names, request.Pending)
                     .Skip(offset).Take(request.Limit + 1).ToArray();
                 var sources = found.Select(item =>
                 {
@@ -321,18 +313,16 @@ internal static partial class ServiceApi
                 ServiceTransfers transfers, CancellationToken cancellationToken) =>
             {
                 if ((request.UploadId is null) == (request.ContentText is null) || !ValidRequestId(request.RequestId) ||
-                    request.Note?.Length > 2000 || request.OriginalName.Length == 0)
+                    !SourceIntake.ArgumentsValid(request.OriginalName, request.Note))
                 {
                     return ApiErrors.Result("invalid-arguments",
                         "Indique upload_id o content_text, original_name, una nota de hasta 2000 caracteres y un request_id válido.");
                 }
-                if (request.ContentText is { } inline && Encoding.UTF8.GetByteCount(inline) > options.SourceInlineBytes)
+                if (request.ContentText is { } inline && !SourceIntake.InlineFits(inline, options))
                 {
                     return ApiErrors.Result("too-large", "content_text supera el límite de la instalación.");
                 }
-                var candidates = installation.Repositories.SelectMany(repository => repository.ReadRevision()?.Vaults
-                        .Where(item => item.Vault.Name == request.Vault).Select(item => (repository, item.Vault)) ?? [])
-                    .Take(2).ToArray();
+                var candidates = SourceIntake.Candidates(installation, request.Vault);
                 if (candidates.Length != 1)
                 {
                     return MissingVault(candidates.Length);

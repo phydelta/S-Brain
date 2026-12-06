@@ -1,40 +1,159 @@
 @page "/buscar"
 @attribute [Authorize]
 @inject VaultInstallation Installation
-@inject IStringLocalizer<ShellTexts> Text
+@inject IShellData ShellData
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<SearchTexts> Text
+@inject IStringLocalizer<ReadingTexts> Reading
 
-<ViewHeader Title="@Text["View_Search"]" />
-<form @onsubmit="Run">
-    <label for="query">Consulta</label>
-    <input id="query" @bind="_query" />
-    <button type="submit">Buscar</button>
-</form>
-@if (_result is not null)
-{
-    @if (_result.Error is { } error)
+@* Resultados de la búsqueda (UI-026, SRCH-011, SRCH-013): paginados, con título, vault, tipo, carpeta y el fragmento con
+   los términos resaltados. La caja global del marco llega aquí con ?q= y, si procede, ?vault=. El resaltado se hace
+   sobre el texto plano del fragmento y se escribe codificado, nunca como HTML. *@
+<ViewHeader Title="@Shell["View_Search"].Value" />
+
+<EditForm Model="_filters" OnSubmit="Submit" FormName="buscar" class="mb-4" data-sb="search-form">
+    <div class="row g-3 align-items-end">
+        <div class="col-12 col-lg-6">
+            <FormField Label="@Text["Search_Query"]" InputId="buscar-consulta" BottomMargin="false">
+                <input id="buscar-consulta" class="form-control" type="search" maxlength="500" autocomplete="off"
+                       @bind="_filters.Query" />
+            </FormField>
+        </div>
+        <div class="col-6 col-lg-3">
+            <FormField Label="@Text["Search_Vault"]" BottomMargin="false">
+                <FormSelect TValue="string" @bind-Value="_filters.Vault">
+                    <option value="">@Text["Search_AllVaults"]</option>
+                    @foreach (var vault in _vaults)
+                    {
+                        <option value="@vault.Name">@vault.Title</option>
+                    }
+                </FormSelect>
+            </FormField>
+        </div>
+        <div class="col-6 col-lg-3">
+            <FormField Label="@Text["Search_Type"]" BottomMargin="false">
+                <FormSelect TValue="string" @bind-Value="_filters.Type">
+                    <option value="">@Text["Search_AllTypes"]</option>
+                    @foreach (var type in Enum.GetValues<PageType>())
+                    {
+                        <option value="@type">@TypeLabel(type.ToString())</option>
+                    }
+                </FormSelect>
+            </FormField>
+        </div>
+        <div class="col-6 col-lg-3">
+            <FormField Label="@Text["Search_Folder"]" Help="@Text["Search_Folder_Help"]" BottomMargin="false">
+                <input class="form-control" autocomplete="off" disabled="@(_filters.Vault.Length == 0)" @bind="_filters.Folder" />
+            </FormField>
+        </div>
+        <div class="col-6 col-lg-3">
+            <FormField Label="@Text["Search_Tags"]" Help="@Text["Search_Tags_Help"]" BottomMargin="false">
+                <input class="form-control" autocomplete="off" @bind="_filters.Tags" />
+            </FormField>
+        </div>
+        <div class="col-6 col-lg-3">
+            <FormField Label="@Text["Search_Language"]" BottomMargin="false">
+                <FormSelect TValue="string" @bind-Value="_filters.Language">
+                    <option value="">@Text["Search_AnyLanguage"]</option>
+                    <option value="es">@Text["Search_Lang_es"]</option>
+                    <option value="en">@Text["Search_Lang_en"]</option>
+                </FormSelect>
+            </FormField>
+        </div>
+        <div class="col-6 col-lg-3">
+            <Button Type="ButtonType.Submit">@Text["Search_Submit"]</Button>
+        </div>
+    </div>
+</EditForm>
+
+<div data-sb="search-results" role="region" aria-live="polite" aria-label="@Text["Search_Results"]">
+    @if (_result is null)
     {
-        <p role="alert">@error.Code: @error.Message</p>
+        <EmptyState Title="@Text["Search_Idle_Title"].Value" Description="@Text["Search_Idle_Text"].Value" />
+    }
+    else if (_result.Error is { } error)
+    {
+        <Alert Color="Color.Danger" HeadingLevel="2">
+            <Heading>@Text["Search_Error"]</Heading>
+            <ChildContent>@error.Message <small class="text-body-secondary">(@error.Code)</small></ChildContent>
+        </Alert>
+    }
+    else if (_result.Results.Count == 0)
+    {
+        <EmptyState Title="@Text["Search_None_Title"].Value"
+                    Description="@string.Format(Text["Search_None_Text"].Value, _searched)" />
     }
     else
     {
-        <p>@_result.Results.Count resultados</p>
-        <ul>
-        @foreach (var hit in _result.Results)
+        <p class="text-body-secondary" data-sb="search-count">
+            @string.Format(Text["Search_Count"].Value, (_page - 1) * PageSize + 1, (_page - 1) * PageSize + _result.Results.Count)
+        </p>
+        <div class="d-grid gap-3">
+            @foreach (var hit in _result.Results)
+            {
+                <Card @key="@($"{hit.Vault}/{hit.Path}")" data-sb="search-hit">
+                    <CardBody>
+                        <h2 class="h5 mb-1">
+                            <a href="@ShellRoutes.VaultPage(hit.Vault, hit.Slug)">@(string.IsNullOrWhiteSpace(hit.Title) ? hit.Slug : hit.Title)</a>
+                        </h2>
+                        <div class="mb-2 d-flex flex-wrap gap-2 align-items-center">
+                            <Badge Variant="BadgeVariant.Soft" Color="Color.Primary">@VaultTitle(hit.Vault)</Badge>
+                            @if (hit.Type is { Length: > 0 } type)
+                            {
+                                <Badge Variant="BadgeVariant.Soft" Color="Color.Secondary">@TypeLabel(type)</Badge>
+                            }
+                            <small class="text-body-secondary">@Folder(hit.Path)</small>
+                        </div>
+                        <p class="mb-0" data-sb="search-snippet">
+                            @foreach (var part in SearchHighlight.Split(hit.Snippet, _searched))
+                            {
+                                @if (part.Match)
+                                {
+                                    <mark>@part.Text</mark>
+                                }
+                                else
+                                {
+                                    @part.Text
+                                }
+                            }
+                        </p>
+                    </CardBody>
+                </Card>
+            }
+        </div>
+        @if (_page > 1 || _result.HasMore)
         {
-            <li><a href="/vault/@hit.Vault/page/@hit.Slug">@hit.Title</a> — <small>@hit.Snippet</small></li>
+            <Pagination CurrentPage="_page" TotalPages="@(_page + (_result.HasMore ? 1 : 0))" CurrentPageChanged="GoToPage"
+                        Alignment="PaginationAlignment.Center" Class="mt-4" />
         }
-        </ul>
     }
-}
+</div>
 
 @code {
+    private const int PageSize = 20;
+
+    private sealed class Filters
+    {
+        public string Query { get; set; } = "";
+        public string Vault { get; set; } = "";
+        public string Type { get; set; } = "";
+        public string Folder { get; set; } = "";
+        public string Tags { get; set; } = "";
+        public string Language { get; set; } = "";
+    }
+
     // La caja global del marco envía aquí la consulta y, si procede, el vault actual (UI-026).
     [SupplyParameterFromQuery(Name = "q")] private string? Q { get; set; }
     [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
 
-    private string _query = "";
+    private readonly Filters _filters = new();
+    private IReadOnlyList<ShellVault> _vaults = [];
     private string? _lastQuery;
+    private string _searched = "";
+    private int _page = 1;
     private VaultSearchResult? _result;
+
+    protected override void OnInitialized() => _vaults = ShellData.Vaults().Where(vault => vault.Available).ToArray();
 
     protected override void OnParametersSet()
     {
@@ -42,13 +161,39 @@
         if (Q is { Length: > 0 } && key != _lastQuery)
         {
             _lastQuery = key;
-            _query = Q;
-            Run();
+            _filters.Query = Q;
+            _filters.Vault = VaultName ?? "";
+            Run(1);
         }
     }
 
-    private void Run()
+    private void Submit() => Run(1);
+
+    private void GoToPage(int page) => Run(page);
+
+    private void Run(int page)
     {
-        _result = Installation.Search(new VaultSearchRequest(_query, VaultName is null ? null : [VaultName]));
+        _searched = _filters.Query.Trim();
+        if (_searched.Length == 0)
+        {
+            _result = null;
+            return;
+        }
+        _page = Math.Max(1, page);
+        var types = Enum.TryParse<PageType>(_filters.Type, out var type) ? new[] { type } : null;
+        var tags = _filters.Tags.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        _result = Installation.Search(new VaultSearchRequest(_searched,
+            _filters.Vault.Length == 0 ? null : [_filters.Vault], types,
+            _filters.Vault.Length == 0 || _filters.Folder.Trim().Length == 0 ? null : _filters.Folder.Trim().Trim('/'),
+            tags.Length == 0 ? null : tags, _filters.Language.Length == 0 ? null : _filters.Language,
+            PageSize, (_page - 1) * PageSize));
     }
+
+    private string VaultTitle(string name) => _vaults.FirstOrDefault(vault => vault.Name == name)?.Title ?? name;
+
+    private static string Folder(string path) =>
+        path.LastIndexOf('/') is var slash and > 0 ? path[..slash] : "/";
+
+    private string TypeLabel(string type) =>
+        Enum.TryParse<PageType>(type, ignoreCase: true, out var parsed) ? Reading["Reading_Type_" + parsed].Value : type;
 }

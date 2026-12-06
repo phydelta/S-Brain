@@ -507,7 +507,7 @@ public sealed class WebReadingTests : BunitContext
         Assert.AreEqual(rotas, articulo.QuerySelectorAll(".sb-broken").Length);
         Assert.AreEqual(rotas, articulo.QuerySelectorAll(".sb-broken + .sb-mark").Length, "Cada una lleva su símbolo.");
         // Las citas válidas y los enlaces válidos navegan.
-        Assert.AreEqual(2, articulo.QuerySelectorAll("a.sb-cite-link[href^='/fuentes#fuente-']").Length);
+        Assert.AreEqual(2, articulo.QuerySelectorAll("a.sb-cite-link[href^='/fuentes/']").Length);
     }
 
     [TestMethod]

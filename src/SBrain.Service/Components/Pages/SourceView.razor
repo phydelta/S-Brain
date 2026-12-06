@@ -1,0 +1,166 @@
+@page "/fuentes/{vaultName}/{citeKey}"
+@attribute [Authorize]
+@inject ServiceContent Content
+@inject InstallationOptions Options
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<SourcesTexts> Text
+
+@* Vista de una fuente (UI-030, ING-014, ING-018): sus datos, su página source o que está pendiente, las páginas que la
+   citan, el texto extraído por páginas y la descarga del original (SEC-039). *@
+<ViewHeader Title="@(_row?.Source.CiteKey ?? CiteKey ?? "")" Crumbs="_crumbs" />
+
+@if (_row is not { } row)
+{
+    <EmptyState Title="@Text["Source_NotFound_Title"].Value" HeadingLevel="2"
+                Description="@Text["Source_NotFound_Text"].Value">
+        <Actions>
+            <Button Href="@ShellRoutes.Sources">@Text["Source_Back"]</Button>
+        </Actions>
+    </EmptyState>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-12 col-xl-5">
+            <Card Class="mb-3">
+                <CardHeader>@Text["Source_Details"]</CardHeader>
+                <CardBody>
+                    <dl class="sb-meta mb-3" data-sb="source-meta">
+                        <dt>@Text["Sources_Col_CiteKey"]</dt><dd>@row.Source.CiteKey</dd>
+                        <dt>@Text["Source_Vault"]</dt><dd><a href="@ShellRoutes.Vault(VaultName!)">@_vaultTitle</a></dd>
+                        <dt>@Text["Sources_Col_Path"]</dt><dd><code>@row.Source.Path</code></dd>
+                        <dt>@Text["Sources_Col_Extension"]</dt><dd>@row.Source.Extension</dd>
+                        <dt>@Text["Sources_Col_Size"]</dt><dd>@SourceRows.Size(row.Source.Size)</dd>
+                        <dt>@Text["Sources_Col_Registered"]</dt><dd>@SourceRows.Date(row.Source.RegisteredAt)</dd>
+                        <dt>@Text["Sources_Col_Note"]</dt><dd>@(row.Source.IngestNote ?? "—")</dd>
+                        <dt>@Text["Sources_Col_Text"]</dt>
+                        <dd>
+                            @if (row.Entry.Text.HasText)
+                            {
+                                <Badge Variant="BadgeVariant.Soft" Color="Color.Success">@Text["Sources_Text_Available"]</Badge>
+                                @if (row.Entry.Text.Pages is { } pages)
+                                {
+                                    <small class="text-body-secondary">@string.Format(Text["Sources_Pages"].Value, pages)</small>
+                                }
+                            }
+                            else
+                            {
+                                <Badge Variant="BadgeVariant.Soft" Color="Color.Warning">@Text["Sources_Text_None"]</Badge>
+                                <small class="d-block text-body-secondary">@row.Entry.Text.NoTextReason</small>
+                            }
+                        </dd>
+                    </dl>
+                    <Button Href="@ShellRoutes.SourceDownload(VaultName!, row.Source.CiteKey)" Variant="ButtonVariant.Outline"
+                            data-sb="source-download">@Text["Source_Download"]</Button>
+                </CardBody>
+            </Card>
+
+            <Card Class="mb-3">
+                <CardHeader>@Text["Source_Page"]</CardHeader>
+                <CardBody>
+                    @if (row.Summary is { } summary)
+                    {
+                        <a href="@ShellRoutes.VaultPage(summary.Vault, summary.Slug)" data-sb="source-page">@summary.Title</a>
+                    }
+                    else
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Warning" data-sb="source-pending">@Text["Sources_Pending"]</Badge>
+                        <p class="mb-0 mt-2 text-body-secondary">@Text["Source_Pending_Text"]</p>
+                    }
+                </CardBody>
+            </Card>
+
+            <Card>
+                <CardHeader>@Text["Source_CitedBy"]</CardHeader>
+                <CardBody>
+                    @if (row.CitedBy.Count == 0)
+                    {
+                        <p class="mb-0 text-body-secondary" data-sb="source-no-citations">@Text["Source_CitedBy_None"]</p>
+                    }
+                    else
+                    {
+                        <ListGroup Flush="true" data-sb="source-citations">
+                            @foreach (var citing in row.CitedBy)
+                            {
+                                <ListGroupItem Href="@ShellRoutes.VaultPage(citing.Vault, citing.Slug)">
+                                    @citing.Title <span class="sb-vault">(@citing.Vault)</span>
+                                </ListGroupItem>
+                            }
+                        </ListGroup>
+                    }
+                </CardBody>
+            </Card>
+        </div>
+        <div class="col-12 col-xl-7">
+            <h2 class="h5">@Text["Source_Text"]</h2>
+            @if (_textError is not null)
+            {
+                <Alert Color="Color.Danger" HeadingLevel="3">@_textError</Alert>
+            }
+            else if (_text is not { HasText: true })
+            {
+                <EmptyState HeadingLevel="3" Title="@Text["Source_NoText_Title"].Value"
+                            Description="@(_text?.NoTextReason ?? row.Entry.Text.NoTextReason)" />
+            }
+            else
+            {
+                <div data-sb="source-text">
+                    @foreach (var part in _text.Parts)
+                    {
+                        <Card Class="mb-3" @key="part.Page">
+                            @if (part.Page is { } page)
+                            {
+                                <CardHeader>@string.Format(Text["Source_Page_N"].Value, page)</CardHeader>
+                            }
+                            <CardBody><pre class="sb-source-text mb-0">@part.Text</pre></CardBody>
+                        </Card>
+                    }
+                    @if (_text.NextOffset is not null)
+                    {
+                        <Alert Color="Color.Info" HeadingLevel="3">@string.Format(Text["Source_Truncated"].Value, MaxChars, _text.TotalCharacters)</Alert>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Caracteres del texto extraído que se muestran; el resto se lee con <c>read_source_text</c>.</summary>
+    private const int MaxChars = 30_000;
+
+    [Parameter] public string? VaultName { get; set; }
+    [Parameter] public string? CiteKey { get; set; }
+
+    private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
+    private SourceRow? _row;
+    private string _vaultTitle = "";
+    private SourceTextResult? _text;
+    private string? _textError;
+
+    protected override void OnParametersSet()
+    {
+        _crumbs = [new(Shell["View_Sources"].Value, ShellRoutes.Sources)];
+        (_row, _text, _textError) = (null, null, null);
+        var snapshot = Content.Read();
+        if (VaultName is null || CiteKey is null || snapshot.Find(VaultName) is not { } target ||
+            snapshot.Catalogs[VaultName].Find(CiteKey) is not { } source)
+        {
+            return;
+        }
+        _vaultTitle = target.Vault.Config.Title ?? target.Vault.Name;
+        var entry = new SourceEntry(source, snapshot.SummaryOf(VaultName, CiteKey)?.PageSlug, Content.TextInfo(target, source));
+        _row = new(entry, entry.SourcePage is { } slug ? SourceListing.Link(snapshot, VaultName, slug) : null,
+            SourceListing.CitedBy(snapshot, VaultName, CiteKey));
+        try
+        {
+            var text = SourceRepository.OpenForInspection(target.Vault.RepositoryPath, Options.RawFileBytes)
+                .ReadText(target.Vault, CiteKey, target.Commit);
+            _text = text.HasText ? text.ByCharacters(0, MaxChars) with { TotalCharacters = text.TotalCharacters } : text;
+        }
+        catch (IOException)
+        {
+            _textError = Text["Source_Text_Error"].Value;
+        }
+    }
+}
