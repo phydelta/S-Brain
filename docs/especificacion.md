@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.0.0 |
+| Versión | 2.0.1 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -49,6 +49,7 @@
 | 1.0.0 | 2026-12-04 | Aprobación formal de la especificación tras el cierre de #1 y #2. Todos los ADR quedan en estado final; los 700 requisitos comprometidos de v0 y v1 pasan a `Aprobado`; los 6 requisitos `Futuro` conservan estado `Propuesto`. Anexo A y Anexo B verificados, sin pendientes ni desalineaciones. Queda autorizado iniciar el desarrollo por issues técnicas. | #1, #2 |
 | 1.0.1 | 2026-12-05 | Aclara cómo truncar la primera línea de un mensaje de commit cuando un ámbito válido no deja espacio para el resumen (SYNC-037, ADR-0117). | #15 |
 | 2.0.0 | 2026-12-05 | Sustituye la igualdad de versiones mayores HTTP y MCP por versiones independientes; el estado público distingue ambas. Las entregas incrementales solo publican las rutas operativas, sin reducir el catálogo comprometido del hito (API-002, API-003, API-005, API-010, DEP-037, ADR-0118). | #16 |
+| 2.0.1 | 2026-12-05 | La web se construye con la librería de componentes Ph4Blazor, consumida solo desde nuget.org con licencia MIT y tema Bootstrap, sin fuentes privadas ni credenciales en el desarrollo, el CI ni la imagen Docker. Notas de DEP-004 y DEP-005 y riesgo nuevo en §15.5; ningún requisito cambia de significado (ADR-0119). | #39 |
 
 ### 0.2 Versionado
 
@@ -1052,7 +1053,7 @@ El sistema **NO DEBE** ejecutarse en producción sobre una versión de .NET sin 
 
 La web **DEBE** desarrollarse con Blazor.
 
-*Notas:* el modo de renderizado es el servidor interactivo (UI-001, ADR-0085).
+*Notas:* el modo de renderizado es el servidor interactivo (UI-001, ADR-0085). Los componentes, el tema, el editor y los gráficos de la web proceden de la librería Ph4Blazor, publicada en nuget.org con licencia MIT (ADR-0119).
 
 #### DEP-005 — JavaScript propio solo para integración
 
@@ -1061,6 +1062,8 @@ La web **DEBE** desarrollarse con Blazor.
 | DEBE | v0 | ADR-0013; Gitea \#3 (histórico) | Inspección | Aprobado |
 
 El código JavaScript propio de la web **DEBE** limitarse a integrar librerías de terceros (por ejemplo, mermaid.js o Excalidraw) mediante interop con Blazor.
+
+*Notas:* el JavaScript y el CSS que incluyen los paquetes de Ph4Blazor y CodeMirror 6 son de terceros y se sirven desde el propio origen; no cuentan como JavaScript propio (ADR-0119).
 
 #### DEP-006 — Auxiliares en otro runtime
 
@@ -9635,6 +9638,7 @@ Orden de construcción que imponen las dependencias entre requisitos (informativ
 | Extracción determinista de texto de PDF en .NET (ING-008) | Fuentes sin texto o con texto pobre | `no-text` con motivo (ING-013) y el fichero original por MCP (ING-015). |
 | Integración con GitHub y LFS (BIN-010, SYNC-009) | Commits que no se publican | Requisitos previos comprobados (DEP-051) y escenario AC0-10. |
 | Tamaño de v0 (ADR-0115) | Tardar en tener algo usable | Construir en el orden anterior y probar con los vaults de ejemplo (NFR-047) desde el principio. |
+| Librería de componentes Ph4Blazor en beta, publicada en nuget.org por Ph4Blazor#109 (ADR-0119) | La web de v0.1 no puede restaurarse hasta su publicación; un defecto de la librería bloquea la web | Versión exacta fijada y solo desde nuget.org; los defectos se corrigen en origen; la CSP se verifica en la integración (SEC-038) y no se relaja sin un ADR sucesor. |
 | Coste en tokens de las operaciones con LLM | Uso caro de Claude Code | Presupuestos de §13.3 en v1; búsqueda como punto de entrada desde v0 (QRY-003, ING-025). |
 
 ### 15.6 Salida de la fase de análisis

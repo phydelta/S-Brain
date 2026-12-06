@@ -135,3 +135,4 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0116](0116-github-como-remoto-de-contenido.md) | GitHub como proveedor de repositorios de contenido en v1 | Aceptada | 2026-12-04 | Migración pública a GitHub |
 | [0117](0117-ambito-integro-en-mensajes-de-commit.md) | Preservar el ámbito al truncar la primera línea de un mensaje de commit | Propuesta | 2026-12-05 | #15 |
 | [0118](0118-versionado-independiente-de-la-api-http.md) | Versionado independiente de la API HTTP y entrega incremental | Aceptada | 2026-12-05 | #16 |
+| [0119](0119-ph4blazor-como-libreria-de-componentes.md) | La web se construye con Ph4Blazor, consumido solo desde nuget.org con licencia MIT y tema Bootstrap | Propuesta | 2026-12-05 | #39 |
