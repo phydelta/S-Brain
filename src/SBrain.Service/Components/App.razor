@@ -8,10 +8,10 @@
     
     <Phydelta.Ph4Blazor.Themes.Bootstrap.ThemeHead Nonce="@Nonce" />
     <link rel="stylesheet" href="@Assets["sbrain.css"]" />
-    <HeadOutlet />
+    <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 <body>
-    <Routes />
+    <Routes @rendermode="PageRenderMode" />
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>
@@ -20,5 +20,11 @@
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
 
     // Nonce de la respuesta (lo genera el middleware de CSP de Program.cs).
+    // Todas las vistas son interactivas (UI-001), salvo el inicio de sesión y la página de error, que se sirven
+    // con renderizado estático.
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext?.Request.Path.StartsWithSegments("/login") == true ||
+        HttpContext?.Request.Path.StartsWithSegments("/error") == true ? null : InteractiveServer;
+
     private string? Nonce => HttpContext?.Items[CspPolicy.NonceItem] as string;
 }

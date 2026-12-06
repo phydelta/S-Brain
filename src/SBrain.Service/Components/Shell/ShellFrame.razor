@@ -1,0 +1,105 @@
+@inject IShellData Data
+@inject NavigationManager Navigation
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Marco común de la web (UI-002, UI-003): navegación lateral, barra superior con selector de vault, búsqueda,
+   contadores, tema y usuario, avisos de la instalación y atajos. El contenido de cada vista va en ChildContent. *@
+<a class="visually-hidden-focusable skip-link" href="@SkipHref">@Text["SkipToContent"]</a>
+<Ph4Layout Menu="_menu">
+    <VerticalNav>
+        <NavbarVertical AriaLabel="@Text["MainNavigation"]" />
+    </VerticalNav>
+    <TopNav>
+        <NavbarTop AriaLabel="@Text["TopBar"]" BrandHref="@ShellRoutes.Home">
+            <Brand>@Text["AppName"]</Brand>
+            <Search><GlobalSearch Vault="@_currentVault" /></Search>
+            <End>
+                <ul class="navbar-nav navbar-nav-icons flex-row align-items-center gap-2">
+                    <li class="nav-item"><VaultSelector Vaults="_vaults" Current="@_currentVault" /></li>
+                    <li class="nav-item"><ShellCountersBar Counters="_counters" /></li>
+                    <li class="nav-item"><ThemeToggle /></li>
+                    <li class="nav-item">
+                        <UserDropdown Name="@Text["User_Name"]" AriaLabel="@Text["User_Label"]">
+                            <SignOut>
+                                <form method="post" action="/logout" class="m-0">
+                                    <button type="submit" class="dropdown-item">@Text["User_SignOut"]</button>
+                                </form>
+                            </SignOut>
+                        </UserDropdown>
+                    </li>
+                </ul>
+            </End>
+        </NavbarTop>
+    </TopNav>
+    <ChildContent>
+        <InstallationNoticeBar />
+        <div id="contenido" tabindex="-1">
+            <ErrorBoundary @ref="_boundary">
+                <ChildContent>@ChildContent</ChildContent>
+                <ErrorContent><ErrorPage StatusCode="500" FullHeight="false" /></ErrorContent>
+            </ErrorBoundary>
+        </div>
+    </ChildContent>
+    <AfterContent>
+        <ShellCommandPalette Vaults="_vaults" CurrentVault="@_currentVault" />
+        <Hotkey Keys="e" Group="@Text["Hotkey_Group_Editing"]" Description="@Text["Hotkey_Edit"]"
+                Enabled="@(_editTarget is not null)" OnPressed="EditCurrentPage" />
+        <HotkeysHelp />
+    </AfterContent>
+</Ph4Layout>
+
+@code {
+    private ErrorBoundary? _boundary;
+    private NavMenu _menu = NavMenu.Empty;
+    private IReadOnlyList<ShellVault> _vaults = [];
+    private ShellCounters _counters = new(0, 0);
+    private string? _currentVault;
+    private string? _editTarget;
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    // El enlace de salto es relativo a la base de la aplicación: un «#contenido» suelto llevaría al inicio.
+    private string SkipHref => "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('#')[0] + "#contenido";
+
+    protected override void OnParametersSet()
+    {
+        _boundary?.Recover();
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri);
+        _currentVault = ShellRoutes.CurrentVault(path);
+        _editTarget = ShellRoutes.CurrentPage(path) is { } page ? ShellRoutes.Editor(page.Vault, page.Slug) : null;
+        _vaults = Data.Vaults();
+        _counters = Data.Counters();
+        _menu = BuildMenu();
+    }
+
+    private void EditCurrentPage()
+    {
+        if (_editTarget is not null)
+        {
+            Navigation.NavigateTo(_editTarget);
+        }
+    }
+
+    private NavMenu BuildMenu()
+    {
+        var items = new List<NavMenuItem>
+        {
+            new() { Title = Text["Nav_Vaults"].Value, Href = ShellRoutes.Home, Match = NavLinkMatch.All,
+                    Icon = @<Icon Source="FeatherIcons.Layers" /> }
+        };
+        if (_currentVault is not null && _vaults.Any(vault => vault.Available && vault.Name == _currentVault))
+        {
+            items.Add(new() { Title = Text["Nav_VaultHome"].Value, Href = ShellRoutes.Vault(_currentVault),
+                              Icon = @<Icon Source="FeatherIcons.Home" /> });
+        }
+        items.Add(new() { Title = Text["Nav_Sources"].Value, Href = ShellRoutes.Sources,
+                          Icon = @<Icon Source="FeatherIcons.FileText" /> });
+        items.Add(new() { Title = Text["Nav_Conflicts"].Value, Href = ShellRoutes.Conflicts,
+                          Icon = @<Icon Source="FeatherIcons.AlertTriangle" />,
+                          Badge = _counters.OpenConflicts > 0 ? _counters.OpenConflicts.ToString() : null,
+                          BadgeColor = Color.Danger });
+        items.Add(new() { Title = Text["Nav_Sync"].Value, Href = ShellRoutes.Sync,
+                          Icon = @<Icon Source="FeatherIcons.RefreshCw" /> });
+        return new NavMenu(items);
+    }
+}

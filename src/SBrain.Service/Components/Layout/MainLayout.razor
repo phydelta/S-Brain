@@ -1,15 +1,10 @@
 @inherits LayoutComponentBase
 
-<PageTitle>S-Brain</PageTitle>
-
-<header>
-    <a href="/">S-Brain</a>
-    <nav aria-label="Navegación principal">
-        <a href="/buscar">Buscar</a>
-        <a href="/fuentes">Fuentes</a>
-        <a href="/conflictos">Conflictos</a>
-        <a href="/sincronizacion">Sincronización</a>
-    </nav>
-    <ThemeToggle />
-</header>
-<main>@Body</main>
+@* Layout de las vistas del propietario. El marco con los datos de la instalación solo se pinta con la sesión
+   iniciada: el 404, que se sirve con este layout, no debe enseñar los vaults a quien no ha entrado. *@
+<Ph4Culture Culture="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+    <AuthorizeView>
+        <Authorized><ShellFrame>@Body</ShellFrame></Authorized>
+        <NotAuthorized>@Body</NotAuthorized>
+    </AuthorizeView>
+</Ph4Culture>

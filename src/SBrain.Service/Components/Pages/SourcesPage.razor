@@ -1,9 +1,9 @@
 @page "/fuentes"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @inject ServiceContent Content
+@inject IStringLocalizer<ShellTexts> Text
 
-<h1>Fuentes</h1>
+<ViewHeader Title="@Text["View_Sources"]" />
 @foreach (var vault in Content.Read().Vaults)
 {
     var catalog = Content.Catalogs[vault.Vault.Name];

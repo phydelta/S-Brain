@@ -1,9 +1,9 @@
 @page "/conflictos"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @inject VaultInstallation Installation
+@inject IStringLocalizer<ShellTexts> Text
 
-<h1>Conflictos abiertos</h1>
+<ViewHeader Title="@Text["View_Conflicts"]" />
 @foreach (var repository in Installation.Repositories)
 {
     if (repository.Writer is { } writer)

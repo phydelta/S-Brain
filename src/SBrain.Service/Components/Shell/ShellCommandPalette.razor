@@ -1,0 +1,74 @@
+@inject IShellSearch Search
+@inject HotkeyService Hotkeys
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Paleta de órdenes (Ctrl+K): salta a una página de los vaults o a una vista, o ejecuta una acción. «/» la abre
+   también, como atajo de «buscar». *@
+<Hotkey Keys="/" Group="@Text["Hotkey_Group_Navigation"]" Description="@Text["Hotkey_Search"]"
+        OnPressed="OpenAsync" />
+<CommandPalette @ref="_palette" TItem="PaletteEntry"
+                Search="SearchAsync"
+                RecentItems="Destinations()"
+                RecentTitle="@Text["Palette_Group_Go"]"
+                ItemText="@(entry => entry.Text)"
+                ItemHref="@(entry => entry.Href)"
+                ItemDetail="@(entry => entry.Detail)"
+                OnItemSelected="SelectedAsync"
+                HotkeyGroup="@Text["Hotkey_Group_Navigation"]"
+                HotkeyDescription="@Text["Palette_Label"]"
+                Placeholder="@Text["Palette_Placeholder"]"
+                AriaLabel="@Text["Palette_Label"]" />
+
+@code {
+    private CommandPalette<PaletteEntry>? _palette;
+
+    [Parameter, EditorRequired] public IReadOnlyList<ShellVault> Vaults { get; set; } = [];
+
+    /// <summary>Vault actual: la búsqueda de páginas se limita a él; <c>null</c> busca en todos.</summary>
+    [Parameter] public string? CurrentVault { get; set; }
+
+    private Task OpenAsync() => _palette is null ? Task.CompletedTask : _palette.OpenAsync();
+
+    private IReadOnlyList<PaletteEntry> Destinations()
+    {
+        var destinations = new List<PaletteEntry>
+        {
+            new(Text["Nav_Vaults"].Value, null, ShellRoutes.Home),
+            new(Text["Nav_Sources"].Value, null, ShellRoutes.Sources),
+            new(Text["Nav_Conflicts"].Value, null, ShellRoutes.Conflicts),
+            new(Text["Nav_Sync"].Value, null, ShellRoutes.Sync),
+            new(Text["Nav_Search"].Value, null, ShellRoutes.Search),
+            new(Text["Palette_Action_Shortcuts"].Value, null, null, PaletteAction.ShowShortcuts)
+        };
+        destinations.InsertRange(1, Vaults.Where(vault => vault.Available)
+            .Select(vault => new PaletteEntry(vault.Title, vault.Name, ShellRoutes.Vault(vault.Name))));
+        return destinations;
+    }
+
+    private Task<IEnumerable<CommandGroup<PaletteEntry>>> SearchAsync(string query, CancellationToken cancellationToken)
+    {
+        var groups = new List<CommandGroup<PaletteEntry>>();
+        var pages = Search.Search(query, CurrentVault, 8).Hits
+            .Select(hit => new PaletteEntry(hit.Title ?? hit.Slug, hit.Vault, ShellRoutes.VaultPage(hit.Vault, hit.Slug)))
+            .ToArray();
+        if (pages.Length > 0)
+        {
+            groups.Add(new(Text["Palette_Group_Pages"].Value, pages));
+        }
+        var go = Destinations().Where(entry => entry.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        if (go.Length > 0)
+        {
+            groups.Add(new(Text["Palette_Group_Go"].Value, go));
+        }
+        return Task.FromResult<IEnumerable<CommandGroup<PaletteEntry>>>(groups);
+    }
+
+    private Task SelectedAsync(PaletteEntry entry)
+    {
+        if (entry.Action == PaletteAction.ShowShortcuts)
+        {
+            Hotkeys.ShowHelp();
+        }
+        return Task.CompletedTask;
+    }
+}
