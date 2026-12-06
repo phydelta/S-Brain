@@ -17,6 +17,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor" Version="1.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Icons" Version="1.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Themes.Bootstrap" Version="1.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.CodeEditor" Version="1.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Charts" Version="1.0.0" />
   </ItemGroup>
 
   <Target Name="PrepareMermaidWebAssets" BeforeTargets="Build"

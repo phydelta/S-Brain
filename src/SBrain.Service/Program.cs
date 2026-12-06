@@ -79,6 +79,14 @@ builder.Services.AddSingleton<VaultInstallation>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<VaultInstallation>());
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddLocalization(localization => localization.ResourcesPath = "Resources");
+// Ph4Blazor con el tema Bootstrap; la cookie del tema se lee en el servidor para que el primer HTML ya salga
+// en claro u oscuro sin parpadeo.
+builder.Services.AddPh4Blazor()
+    .AddBootstrapTheme()
+    .ReadThemeCookie((provider, name) =>
+        provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Cookies[name]);
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery();
@@ -111,8 +119,9 @@ ServiceApi.Add(builder.Services, ServiceVersion.Api);
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
-    context.Response.Headers["Content-Security-Policy"] =
-        "default-src 'self'; script-src 'self'; script-src-elem 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    var nonce = CspPolicy.NewNonce();
+    context.Items[CspPolicy.NonceItem] = nonce;
+    context.Response.Headers["Content-Security-Policy"] = CspPolicy.Build(nonce);
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "same-origin";
     if (options.AllowHttp)
@@ -139,56 +148,16 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+app.UseRequestLocalization(new RequestLocalizationOptions()
+    .SetDefaultCulture("es")
+    .AddSupportedCultures("es", "en")
+    .AddSupportedUICultures("es", "en"));
 app.UseStaticFiles();
+app.MapStaticAssets();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 ServiceApi.Map(app, ServiceVersion.ApiPath, ServiceVersion.Api, ServiceVersion.McpContract);
-
-app.MapGet("/login", (InstallationState state, HttpContext context, IAntiforgery antiforgery) =>
-{
-    var setup = !state.HasOwnerPassword();
-    var note = setup
-        ? "La contraseña todavía no está fijada. Ejecute `sbrain password set` dentro del servicio."
-        : "";
-    var token = antiforgery.GetAndStoreTokens(context).RequestToken;
-    return Results.Content(OwnerLoginHtml(note, token), "text/html; charset=utf-8");
-}).AllowAnonymous();
-
-app.MapPost("/login", async (HttpContext context, InstallationState state, TimeProvider clock,
-    IAntiforgery antiforgery) =>
-{
-    if (!await antiforgery.IsRequestValidAsync(context))
-    {
-        // Token antifalsificación ausente o inválido: 400 sin detalles.
-        return Results.Text("Solicitud no válida.", "text/plain; charset=utf-8",
-            statusCode: StatusCodes.Status400BadRequest);
-    }
-    var form = await context.Request.ReadFormAsync();
-    var address = context.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
-    var password = form["password"].ToString();
-    if (!state.HasOwnerPassword())
-    {
-        return Results.Redirect("/login");
-    }
-    if (!state.AuthenticateOwner(password, address, clock.GetUtcNow()))
-    {
-        return Results.Redirect("/login?error=credenciales");
-    }
-    var epoch = state.PasswordEpoch();
-    var principal = new ClaimsPrincipal(new ClaimsIdentity([
-        new Claim(ClaimTypes.Name, "Propietario"),
-        new Claim("sbrain_epoch", epoch.ToString())
-    ], "OwnerCookie"));
-    await context.SignInAsync("OwnerCookie", principal, new()
-    {
-        IsPersistent = true,
-        IssuedUtc = clock.GetUtcNow(),
-        ExpiresUtc = clock.GetUtcNow().AddDays(30),
-        AllowRefresh = true
-    });
-    return Results.Redirect("/");
-}).AllowAnonymous();
 
 app.MapPost("/logout", async (HttpContext context) =>
 {
@@ -309,26 +278,3 @@ app.MapPost("/owner/repositories/{id}/adopt", async (string id, HttpContext cont
 app.MapRazorComponents<SBrain.Service.Components.App>()
     .AddInteractiveServerRenderMode();
 await app.RunAsync();
-
-static string OwnerLoginHtml(string note, string? token)
-{
-    var escaped = note.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
-    return $$"""
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S-Brain — Inicio de sesión</title></head>
-<body>
-<main>
-<h1>S-Brain</h1>
-<p>{{escaped}}</p>
-<form method="post" action="/login">
-<input name="__RequestVerificationToken" type="hidden" value="{{token}}">
-<label for="password">Contraseña</label>
-<input id="password" name="password" type="password" autocomplete="current-password" minlength="12" required>
-<button type="submit">Entrar</button>
-</form>
-</main>
-</body>
-</html>
-""";
-}

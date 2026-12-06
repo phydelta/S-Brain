@@ -69,7 +69,7 @@ Criterios decisivos: *mantenible por el propietario* y *restaurable sin credenci
 
 La web de S-Brain se construye sobre **Ph4Blazor** (opción 3), consumida **solo como paquetes publicados en nuget.org bajo licencia MIT** (opción a):
 
-1. **Paquetes adoptados:** `Ph4Blazor`, `Ph4Blazor.Icons`, `Ph4Blazor.Themes.Bootstrap`, `Ph4Blazor.Integrations.CodeEditor` (editor de UI-032 y UI-033) y `Ph4Blazor.Charts` (grafo local de UI-027, que se adelanta a v0.1 en #47). El tema **Phoenix no se adopta**: deriva de una plantilla comercial y no puede distribuirse en un repositorio ni en una imagen públicos.
+1. **Paquetes adoptados:** `Phydelta.Ph4Blazor`, `Phydelta.Ph4Blazor.Icons`, `Phydelta.Ph4Blazor.Themes.Bootstrap`, `Phydelta.Ph4Blazor.Integrations.CodeEditor` (editor de UI-032 y UI-033) y `Phydelta.Ph4Blazor.Charts` (grafo local de UI-027, que se adelanta a v0.1 en #47). El tema **Phoenix no se adopta**: deriva de una plantilla comercial y no puede distribuirse en un repositorio ni en una imagen públicos.
 2. **Versión:** 0.5.0-beta.1 o posterior, con `net11.0`, fijada a una versión exacta en cada `PackageReference`, como el resto de dependencias. Todos los paquetes de Ph4Blazor usan la misma versión.
 3. **Fuente de paquetes:** nuget.org es la única fuente. El repositorio **NO DEBE** referenciar el registro privado de Ph4Blazor ni ninguna otra fuente privada, credencial, ruta o dirección de la red local. Un `nuget.config` en la raíz limita las fuentes a nuget.org (`<clear/>` más nuget.org, con `packageSourceMapping`), de modo que el restore es igual en todas partes.
 4. **Restauración:**
@@ -91,11 +91,12 @@ La web de S-Brain se construye sobre **Ph4Blazor** (opción 3), consumida **solo
 - **Impacto en otras secciones o issues:**
   - Notas de DEP-004 y DEP-005 y riesgo nuevo en §15.5.
   - #40 integra los paquetes, el tema, `nuget.config` y la verificación de la CSP; queda `Blocked by #39` y por la publicación de Ph4Blazor#109.
-  - #43 usa `Ph4Blazor.Integrations.CodeEditor` para UI-032 y UI-033.
-  - #47 usa `Ph4Blazor.Charts` para UI-027.
+  - #43 usa `Phydelta.Ph4Blazor.Integrations.CodeEditor` para UI-032 y UI-033.
+  - #47 usa `Phydelta.Ph4Blazor.Charts` para UI-027.
   - No cambia ningún requisito ni su versión de entrega: UI-027 sigue siendo de v1 en la especificación aunque se entregue antes en v0.1.
 
 ## Notas
 
 - Ph4Blazor#109 es una issue del repositorio de Ph4Blazor, no de S-Brain.
 - Si Ph4Blazor#109 no llega a completarse, esta decisión se revisa con un ADR sucesor; las opciones b y c quedan descritas aquí como alternativas evaluadas.
+- Corrección de redacción (#40): los paquetes se publicaron en nuget.org con el prefijo `Phydelta.` (`Phydelta.Ph4Blazor`, `Phydelta.Ph4Blazor.Icons`…), versión 1.0.0, licencia MIT y `net11.0`. La decisión no cambia; la condición de entrada del punto 6 quedó cumplida el 2026-12-06.
