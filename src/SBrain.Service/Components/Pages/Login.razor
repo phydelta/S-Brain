@@ -1,0 +1,78 @@
+@page "/login"
+@layout Layout.AuthPageLayout
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.Extensions.Localization
+@inject IStringLocalizer<LoginTexts> Text
+@inject InstallationState State
+@inject TimeProvider Clock
+@inject NavigationManager Navigation
+
+@* Inicio de sesión del propietario. SSR estático (UI-001, sin @rendermode): el envío es un POST normal con el
+   token antifalsificación de EditForm que valida UseAntiforgery. Sin contraseña fijada solo se indica cómo fijarla
+   (SEC-010); nunca se ofrece fijarla desde la web. *@
+
+<PageTitle>@Text["PageTitle"]</PageTitle>
+
+<h1 class="h3 text-center mb-3">@Text["Title"]</h1>
+@if (!State.HasOwnerPassword())
+{
+    <Alert Color="Color.Warning">@Text["PasswordNotSet"]</Alert>
+}
+else
+{
+    @if (Error == "credenciales")
+    {
+        <Alert Color="Color.Danger">@Text["InvalidCredentials"]</Alert>
+    }
+    <EditForm Model="Input" FormName="signin" OnValidSubmit="SignInAsync">
+        <FormField Label="@Text["PasswordLabel"]" InputId="signin-password">
+            <InputPassword id="signin-password" @bind-Value="Input!.Password" autocomplete="current-password" required />
+        </FormField>
+        <Button Type="ButtonType.Submit" Block="true">@Text["Submit"]</Button>
+    </EditForm>
+}
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromQuery(Name = "error")] private string? Error { get; set; }
+
+    [SupplyParameterFromForm(FormName = "signin")] private LoginInput? Input { get; set; }
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task SignInAsync()
+    {
+        if (HttpContext is null || !State.HasOwnerPassword())
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+        var address = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+        var now = Clock.GetUtcNow();
+        if (!State.AuthenticateOwner(Input!.Password, address, now))
+        {
+            Navigation.NavigateTo("/login?error=credenciales");
+            return;
+        }
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.Name, "Propietario"),
+            new Claim("sbrain_epoch", State.PasswordEpoch().ToString())
+        ], "OwnerCookie"));
+        await HttpContext.SignInAsync("OwnerCookie", principal, new()
+        {
+            IsPersistent = true,
+            IssuedUtc = now,
+            ExpiresUtc = now.AddDays(30),
+            AllowRefresh = true
+        });
+        Navigation.NavigateTo("/");
+    }
+
+    // Solo la contraseña: S-Brain tiene un único propietario, sin nombre de usuario ni correo.
+    public sealed class LoginInput
+    {
+        public string Password { get; set; } = "";
+    }
+}

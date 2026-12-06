@@ -3,8 +3,11 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>S-Brain</title>
-    <link rel="stylesheet" href="/sbrain.css" />
+    <base href="/" />
+    <meta property="csp-nonce" nonce="@Nonce" />
+    
+    <Phydelta.Ph4Blazor.Themes.Bootstrap.ThemeHead Nonce="@Nonce" />
+    <link rel="stylesheet" href="@Assets["sbrain.css"]" />
     <HeadOutlet />
 </head>
 <body>
@@ -12,3 +15,10 @@
     <script src="_framework/blazor.web.js"></script>
 </body>
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // Nonce de la respuesta (lo genera el middleware de CSP de Program.cs).
+    private string? Nonce => HttpContext?.Items[CspPolicy.NonceItem] as string;
+}

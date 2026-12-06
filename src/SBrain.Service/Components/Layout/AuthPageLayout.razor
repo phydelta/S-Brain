@@ -1,0 +1,10 @@
+@inherits LayoutComponentBase
+
+@* Marco de las páginas de acceso (SSR estático): sin navegación, con el selector de tema. *@
+<Ph4Culture Culture="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
+    <AuthLayout>
+        <Logo>S-Brain</Logo>
+        <ChildContent>@Body</ChildContent>
+    </AuthLayout>
+    <div class="position-fixed top-0 end-0 p-2"><ThemeToggle /></div>
+</Ph4Culture>

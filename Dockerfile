@@ -6,6 +6,7 @@ RUN npm ci --ignore-scripts
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY SBrain.sln SBrain.sln
+COPY nuget.config nuget.config
 COPY src src
 COPY tests tests
 COPY --from=mermaid /src/node_modules src/SBrain.Vault/Diagrams/Engine/node_modules

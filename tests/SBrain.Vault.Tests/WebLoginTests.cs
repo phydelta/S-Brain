@@ -73,7 +73,7 @@ public sealed partial class WebLoginTests
         using var respuesta = await servicio.PostLoginAsync(servicio.Origen, token, cookie, Contrasena);
 
         Assert.AreEqual(HttpStatusCode.Redirect, respuesta.StatusCode);
-        Assert.AreEqual("/", respuesta.Headers.Location?.OriginalString);
+        Assert.AreEqual("/", respuesta.Headers.Location?.AbsolutePath);
         Assert.IsTrue(respuesta.Headers.TryGetValues("Set-Cookie", out var cookies));
         Assert.IsTrue(cookies!.Any(c => c.StartsWith("sbrain-owner=", StringComparison.Ordinal)),
             "Falta la cookie de sesión de OwnerCookie (sbrain-owner).");
@@ -88,7 +88,8 @@ public sealed partial class WebLoginTests
         using var respuesta = await servicio.PostLoginAsync(servicio.Origen, token, cookie, "contrasena-incorrecta");
 
         Assert.AreEqual(HttpStatusCode.Redirect, respuesta.StatusCode);
-        Assert.AreEqual("/login?error=credenciales", respuesta.Headers.Location?.OriginalString);
+        Assert.AreEqual("/login", respuesta.Headers.Location?.AbsolutePath);
+        Assert.AreEqual("?error=credenciales", respuesta.Headers.Location?.Query);
         if (respuesta.Headers.TryGetValues("Set-Cookie", out var cookies))
         {
             Assert.IsFalse(cookies.Any(c => c.StartsWith("sbrain-owner=", StringComparison.Ordinal)));
@@ -103,7 +104,7 @@ public sealed partial class WebLoginTests
         var (token, cookie) = await servicio.ObtenerTokenAsync();
         using var respuesta = await servicio.PostLoginAsync(null, token, cookie, Contrasena);
         Assert.AreEqual(HttpStatusCode.Redirect, respuesta.StatusCode);
-        Assert.AreEqual("/", respuesta.Headers.Location?.OriginalString);
+        Assert.AreEqual("/", respuesta.Headers.Location?.AbsolutePath);
     }
 
     [TestMethod]
@@ -137,6 +138,247 @@ public sealed partial class WebLoginTests
         Assert.AreEqual(HttpStatusCode.BadRequest, respuesta.StatusCode);
     }
 
+    // ---- #40: componente Ph4Blazor en SSR estático, CSP con nonce y textos en recursos ----
+
+    private static string Csp(HttpResponseMessage r)
+    {
+        Assert.IsTrue(r.Headers.TryGetValues("Content-Security-Policy", out var valores), "Falta Content-Security-Policy.");
+        // Las páginas Razor llevan además la cabecera frame-ancestors 'self' de Blazor; la de S-Brain es la que trae nonce.
+        return valores!.Single(v => v.Contains("script-src", StringComparison.Ordinal));
+    }
+
+    private static string Directiva(string csp, string nombre) =>
+        csp.Split(';', StringSplitOptions.TrimEntries).Single(d => d.StartsWith(nombre + " ", StringComparison.Ordinal));
+
+    private static string Nonce(string csp) =>
+        Regex.Match(Directiva(csp, "script-src"), "'nonce-([^']+)'").Groups[1].Value;
+
+    private static async Task<string> CookieDeSesionAsync(ServicioWeb servicio)
+    {
+        var (token, cookie) = await servicio.ObtenerTokenAsync();
+        using var respuesta = await servicio.PostLoginAsync(servicio.Origen, token, cookie, Contrasena);
+        Assert.AreEqual(HttpStatusCode.Redirect, respuesta.StatusCode);
+        return respuesta.Headers.GetValues("Set-Cookie").Select(c => c.Split(';')[0]).Single(c => c.StartsWith("sbrain-owner=", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task Ui001_LoginSeSirveEnSsrEstaticoConFormularioAntiforgeryYSinCircuito()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/login");
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains("name=\"_handler\"", html);
+        Assert.Contains("name=\"Input.Password\"", html);
+        Assert.Contains("__RequestVerificationToken", html);
+        Assert.Contains("type=\"password\"", html);
+        // SSR estático: nada de marcadores de componente interactivo.
+        Assert.IsFalse(html.Contains("<!--Blazor:{", StringComparison.Ordinal), "La página no debe ser interactiva.");
+    }
+
+    [TestMethod]
+    public async Task Sec038_CspPresenteEnLoginYEnInicioSinUnsafeInlineYConFrameAncestorsNone()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        foreach (var (ruta, cookie) in new[] { ("/login", (string?)null), ("/", sesion) })
+        {
+            var (respuesta, _) = await servicio.GetAsync(ruta, cookie: cookie);
+            using var __ = respuesta;
+            Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode, ruta);
+            var csp = Csp(respuesta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src-elem"), ruta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "style-src"), ruta);
+            Assert.AreEqual("frame-ancestors 'none'", Directiva(csp, "frame-ancestors"), ruta);
+            Assert.AreEqual("default-src 'self'", Directiva(csp, "default-src"), ruta);
+            Assert.AreEqual("object-src 'none'", Directiva(csp, "object-src"), ruta);
+            Assert.IsTrue(Nonce(csp).Length >= 16, ruta);
+            Assert.IsTrue(respuesta.Headers.TryGetValues("X-Content-Type-Options", out var nosniff), ruta);
+            CollectionAssert.AreEqual(new[] { "nosniff" }, nosniff!.ToArray(), ruta);
+        }
+    }
+
+    [TestMethod]
+    public async Task Sec038_ElNonceCambiaEnCadaRespuestaYEsDeUnSoloUso()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (r1, h1) = await servicio.GetAsync("/login");
+        var (r2, h2) = await servicio.GetAsync("/login");
+        using var _1 = r1;
+        using var _2 = r2;
+        var n1 = Nonce(Csp(r1));
+        var n2 = Nonce(Csp(r2));
+        Assert.AreNotEqual(n1, n2);
+        // Control positivo: el nonce de una respuesta no aparece en el HTML de la otra.
+        Assert.DoesNotContain(n2, h1);
+        Assert.DoesNotContain(n1, h2);
+    }
+
+    [TestMethod]
+    public async Task Ui001_ElMismoNonceVaEnLaCabeceraEnElMetaCspNonceYEnElScriptDelTema()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/login");
+        using var _ = respuesta;
+        var nonce = Nonce(Csp(respuesta));
+        // Razor codifica en HTML los '+' del base64; el navegador los decodifica al leer el atributo.
+        html = WebUtility.HtmlDecode(html);
+        Assert.IsTrue(MetaCspNonce().Matches(html).Any(m => m.Value.Contains($"nonce=\"{nonce}\"", StringComparison.Ordinal)
+            || m.Value.Contains($"content=\"{nonce}\"", StringComparison.Ordinal)),
+            $"<meta property=\"csp-nonce\"> sin el nonce {nonce}.");
+        var scriptsEnLinea = ScriptEnLinea().Matches(html).Where(m => !m.Value.Contains("src=", StringComparison.Ordinal)).ToList();
+        Assert.IsNotEmpty(scriptsEnLinea, "No hay script en línea del tema.");
+        Assert.IsTrue(scriptsEnLinea.All(m => m.Value.Contains($"nonce=\"{nonce}\"", StringComparison.Ordinal)),
+            "Hay un script en línea sin el nonce de la respuesta.");
+    }
+
+    [TestMethod]
+    public void Sec038_ControlPositivo_UnScriptEnLineaSinNonceSeDetecta()
+    {
+        // Demuestra que la comprobación de scripts en línea es capaz de fallar.
+        const string html = "<script nonce=\"A\">x</script><script>y</script>";
+        var enLinea = ScriptEnLinea().Matches(html).ToList();
+        Assert.AreEqual(2, enLinea.Count);
+        Assert.IsFalse(enLinea.All(m => m.Value.Contains("nonce=\"A\"", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task Ui001_LoginNoReferenciaOrigenesExternosYSusRecursosDevuelven200()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/login");
+        using var _ = respuesta;
+        var referencias = Referencias().Matches(html).Select(m => WebUtility.HtmlDecode(m.Groups[2].Value)).ToList();
+        Assert.IsNotEmpty(referencias);
+        foreach (var url in referencias)
+        {
+            Assert.IsFalse(url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                || url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                || url.StartsWith("//", StringComparison.Ordinal),
+                $"Referencia a origen externo: {url}");
+        }
+
+        var recursos = Referencias().Matches(html)
+            .Where(m => m.Groups[1].Value == "link" || m.Groups[1].Value == "script")
+            .Select(m => WebUtility.HtmlDecode(m.Groups[2].Value)).ToList();
+        Assert.IsTrue(recursos.Any(u => u.Contains(".css", StringComparison.Ordinal)), "Sin hojas de estilo.");
+        Assert.IsTrue(recursos.Any(u => u.Contains("blazor.web.js", StringComparison.Ordinal)), "Sin blazor.web.js.");
+        foreach (var url in recursos)
+        {
+            using var recurso = await servicio.Cliente.GetAsync(new Uri(new Uri(servicio.Origen + "/"), url));
+            Assert.AreEqual(HttpStatusCode.OK, recurso.StatusCode, $"El recurso {url} no devolvió 200.");
+        }
+    }
+
+    [TestMethod]
+    public async Task Sec010_SinContrasenaFijadaMuestraLaNotaYNingunFormulario()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync(fijarContrasena: false);
+        var (respuesta, html) = await servicio.GetAsync("/login");
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains("sbrain password set", html);
+        Assert.IsFalse(html.Contains("<form", StringComparison.OrdinalIgnoreCase), "Sin contraseña no debe haber formulario.");
+        Assert.IsFalse(html.Contains("type=\"password\"", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [TestMethod]
+    public async Task Sec010_ControlPositivo_ConContrasenaFijadaHayFormulario()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/login");
+        using var _ = respuesta;
+        Assert.Contains("<form", html);
+        Assert.IsFalse(html.Contains("sbrain password set", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task Ui001_ContrasenaVaciaRedirigeAErrorSinCookie()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (token, cookie) = await servicio.ObtenerTokenAsync();
+        using var respuesta = await servicio.PostLoginAsync(servicio.Origen, token, cookie, "");
+        Assert.AreEqual(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.AreEqual("/login", respuesta.Headers.Location?.AbsolutePath);
+        Assert.AreEqual("?error=credenciales", respuesta.Headers.Location?.Query);
+        Assert.IsFalse(respuesta.Headers.TryGetValues("Set-Cookie", out var cookies)
+            && cookies.Any(c => c.StartsWith("sbrain-owner=", StringComparison.Ordinal)));
+    }
+
+    [TestMethod]
+    public async Task Ui001_ElMensajeDeErrorEsVisibleSoloConErrorCredenciales()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (conError, htmlError) = await servicio.GetAsync("/login?error=credenciales");
+        var (sinError, htmlLimpio) = await servicio.GetAsync("/login");
+        using var _1 = conError;
+        using var _2 = sinError;
+        Assert.Contains("Credenciales no válidas.", WebUtility.HtmlDecode(htmlError));
+        Assert.DoesNotContain("Credenciales no válidas.", WebUtility.HtmlDecode(htmlLimpio));
+    }
+
+    [TestMethod]
+    public async Task Ui008_LosTextosSalenDeRecursosEnEspanolPorDefectoYEnInglesConAcceptLanguage()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (es, htmlEs) = await servicio.GetAsync("/login?error=credenciales");
+        var (en, htmlEn) = await servicio.GetAsync("/login?error=credenciales", idioma: "en");
+        using var _1 = es;
+        using var _2 = en;
+        htmlEs = WebUtility.HtmlDecode(htmlEs);
+        htmlEn = WebUtility.HtmlDecode(htmlEn);
+        Assert.Contains("Inicio de sesión", htmlEs);
+        Assert.Contains("Contraseña", htmlEs);
+        Assert.Contains("Entrar", htmlEs);
+        Assert.Contains("Sign in", htmlEn);
+        Assert.Contains("Password", htmlEn);
+        Assert.Contains("Invalid credentials.", htmlEn);
+        Assert.DoesNotContain("Credenciales no válidas.", htmlEn);
+        Assert.DoesNotContain("Inicio de sesión", htmlEn);
+    }
+
+    [TestMethod]
+    public void Ui008_LosRecursosEsYEnTienenLasMismasClavesYNingunValorVacio()
+    {
+        var carpeta = Path.Combine(FindRepositoryRoot(), "src", "SBrain.Service", "Resources");
+        var es = ClavesDe(Path.Combine(carpeta, "LoginTexts.resx"));
+        var en = ClavesDe(Path.Combine(carpeta, "LoginTexts.en.resx"));
+        CollectionAssert.AreEquivalent(es.Keys.ToList(), en.Keys.ToList());
+        Assert.IsNotEmpty(es);
+        foreach (var (clave, valor) in es.Concat(en))
+        {
+            Assert.IsFalse(string.IsNullOrWhiteSpace(valor), $"Valor vacío en {clave}.");
+        }
+        // Control positivo: la comparación detecta una clave que falta.
+        var incompleto = new Dictionary<string, string>(en);
+        incompleto.Remove("Submit");
+        CollectionAssert.AreNotEquivalent(es.Keys.ToList(), incompleto.Keys.ToList());
+    }
+
+    private static Dictionary<string, string> ClavesDe(string ruta) =>
+        System.Xml.Linq.XDocument.Load(ruta).Root!.Elements("data")
+            .ToDictionary(d => (string)d.Attribute("name")!, d => (string?)d.Element("value") ?? "");
+
+    private static string FindRepositoryRoot()
+    {
+        var directorio = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directorio is not null && !File.Exists(Path.Combine(directorio.FullName, "SBrain.sln")))
+        {
+            directorio = directorio.Parent;
+        }
+        return directorio?.FullName ?? throw new DirectoryNotFoundException("No se encontró la raíz de SBrain.");
+    }
+
+    [GeneratedRegex("<meta[^>]*property=\"csp-nonce\"[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex MetaCspNonce();
+
+    [GeneratedRegex("<script\\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex ScriptEnLinea();
+
+    [GeneratedRegex("<(link|script|img|a|form|iframe)\\b[^>]*?\\s(?:src|href|action)=\"([^\"]*)\"", RegexOptions.IgnoreCase)]
+    private static partial Regex Referencias();
+
     [GeneratedRegex("name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"")]
     private static partial Regex TokenEnHtml();
 
@@ -163,7 +405,7 @@ public sealed partial class WebLoginTests
             };
         }
 
-        public static async Task<ServicioWeb> IniciarAsync()
+        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true)
         {
             var directorio = Directory.CreateTempSubdirectory("sbrain-web-login-");
             var config = Directory.CreateDirectory(Path.Combine(directorio.FullName, "config")).FullName;
@@ -200,8 +442,9 @@ public sealed partial class WebLoginTests
             }
 
             // Fija la contraseña como lo hace `sbrain password set`.
-            using (var fijar = Crear("password", "set"))
+            if (fijarContrasena)
             {
+                using var fijar = Crear("password", "set");
                 await fijar.StandardInput.WriteLineAsync(Contrasena);
                 await fijar.StandardInput.WriteLineAsync(Contrasena);
                 fijar.StandardInput.Close();
@@ -244,6 +487,21 @@ public sealed partial class WebLoginTests
             Assert.Fail($"El servicio no arrancó. Salida:{Environment.NewLine}{salida}");
         }
 
+        public async Task<(HttpResponseMessage Respuesta, string Html)> GetAsync(string ruta, string? idioma = null, string? cookie = null)
+        {
+            using var solicitud = new HttpRequestMessage(HttpMethod.Get, ruta);
+            if (idioma is not null)
+            {
+                solicitud.Headers.TryAddWithoutValidation("Accept-Language", idioma);
+            }
+            if (cookie is not null)
+            {
+                solicitud.Headers.TryAddWithoutValidation("Cookie", cookie);
+            }
+            var respuesta = await Cliente.SendAsync(solicitud);
+            return (respuesta, await respuesta.Content.ReadAsStringAsync());
+        }
+
         public async Task<(string Token, string Cookie)> ObtenerTokenAsync()
         {
             using var respuesta = await Cliente.GetAsync("/login");
@@ -258,7 +516,7 @@ public sealed partial class WebLoginTests
 
         public async Task<HttpResponseMessage> PostLoginAsync(string? origen, string? token, string? cookie, string contrasena)
         {
-            var campos = new List<KeyValuePair<string, string>> { new("password", contrasena) };
+            var campos = new List<KeyValuePair<string, string>> { new("_handler", "signin"), new("Input.Password", contrasena) };
             if (token is not null)
             {
                 campos.Add(new("__RequestVerificationToken", token));
