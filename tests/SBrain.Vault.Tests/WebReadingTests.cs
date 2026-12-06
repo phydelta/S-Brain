@@ -728,12 +728,13 @@ public sealed class WebReadingTests : BunitContext
     {
         Preparar(s_demoRunning);
         var cut = Render<VaultCatalogView>(p => p.Add(c => c.vaultName, "demo"));
-        var filtro = cut.Find($"input[aria-label^='Filtrar por']");
-        filtro.Input(Textos["Reading_Type_Diagram"].Value);
+        // Se espera al primer render completo y se vuelve a buscar el campo justo antes de cada evento: el componente se re-renderiza y el elemento anterior queda obsoleto.
+        cut.WaitForAssertion(() => Assert.AreEqual(19, cut.FindAll("table tbody tr").Count));
+        cut.WaitForAssertion(() => cut.Find("input[aria-label^='Filtrar por']").Input(Textos["Reading_Type_Diagram"].Value));
         cut.WaitForAssertion(() => Assert.AreEqual(6, cut.FindAll("table tbody tr").Count));
         Assert.IsTrue(cut.FindAll("table tbody tr").All(fila => fila.Children[1].TextContent == Textos["Reading_Type_Diagram"].Value));
         // Control positivo: un tipo sin páginas deja la tabla sin filas de datos.
-        filtro.Input("zzz-no-existe");
+        cut.WaitForAssertion(() => cut.Find("input[aria-label^='Filtrar por']").Input("zzz-no-existe"));
         cut.WaitForAssertion(() => Assert.IsTrue(cut.FindAll("table tbody tr").All(fila => fila.Children.Length < 4 || fila.Children[1].TextContent != Textos["Reading_Type_Diagram"].Value)));
         Assert.IsEmpty(cut.FindAll("table tbody tr a"));
     }

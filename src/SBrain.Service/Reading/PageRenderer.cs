@@ -82,6 +82,7 @@ internal static class PageRenderer
     {
         var document = Markdown.Parse(page.Body, Pipeline);
         var headings = PrepareHeadings(document);
+        ReplaceAlignmentStyles(document);
         var references = context.References
             .Where(reference => reference.Kind is ReferenceKind.Wikilink or ReferenceKind.Embed or ReferenceKind.Citation)
             .GroupBy(reference => (reference.Position.Line, reference.Position.Column))
@@ -130,6 +131,36 @@ internal static class PageRenderer
             headings.Add(new(attributes.Id, PlainText(heading.Inline), heading.Level));
         }
         return headings;
+    }
+
+    /// <summary>Markdig marca la alineación de las columnas con <c>style</c>, atributo que SEC-036 no conserva: se
+    /// quita la alineación de la definición de la columna y se pone la clase de Bootstrap en cada celda.</summary>
+    private static void ReplaceAlignmentStyles(MarkdownDocument document)
+    {
+        foreach (var table in document.Descendants<Markdig.Extensions.Tables.Table>())
+        {
+            var columns = table.ColumnDefinitions;
+            foreach (var cell in table.Descendants<Markdig.Extensions.Tables.TableCell>())
+            {
+                var alignment = cell.ColumnIndex >= 0 && cell.ColumnIndex < columns.Count
+                    ? columns[cell.ColumnIndex].Alignment : null;
+                var css = alignment switch
+                {
+                    Markdig.Extensions.Tables.TableColumnAlign.Left => "text-start",
+                    Markdig.Extensions.Tables.TableColumnAlign.Center => "text-center",
+                    Markdig.Extensions.Tables.TableColumnAlign.Right => "text-end",
+                    _ => null
+                };
+                if (css is not null)
+                {
+                    cell.GetAttributes().AddClass(css);
+                }
+            }
+            for (var index = 0; index < columns.Count; index++)
+            {
+                columns[index].Alignment = null;
+            }
+        }
     }
 
     private static string PlainText(ContainerInline? container)
@@ -204,13 +235,30 @@ internal static class PageRenderer
         };
     }
 
+    private static bool InsideLink(LinkInline link)
+    {
+        for (var parent = link.Parent; parent is not null; parent = (parent as Inline)?.Parent)
+        {
+            if (parent is LinkInline { IsImage: false })
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private sealed class SafeLinkRenderer : HtmlObjectRenderer<LinkInline>
     {
         protected override void Write(HtmlRenderer renderer, LinkInline link)
         {
-            // Una imagen no carga nada (SEC-036): queda su texto alternativo. Un enlace con esquema no admitido
-            // pierde el enlace y conserva el texto.
-            var kind = link.IsImage ? LinkKind.Blocked : Classify(link.Url);
+            // Una imagen no carga nada (SEC-036, SEC-037): si es externa se muestra como un enlace con su texto
+            // alternativo (salvo dentro de otro enlace, que no puede anidarse); si no, queda solo el texto alternativo.
+            // Un enlace con esquema no admitido pierde el enlace y conserva el texto.
+            var kind = Classify(link.Url);
+            if (link.IsImage && (kind != LinkKind.External || InsideLink(link)))
+            {
+                kind = LinkKind.Blocked;
+            }
             if (kind == LinkKind.Blocked)
             {
                 renderer.WriteChildren(link);

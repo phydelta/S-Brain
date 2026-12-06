@@ -1,13 +1,20 @@
 import mermaid from './mermaid/mermaid.esm.min.mjs';
 
-// Seguridad (DIAG-016): nivel estricto y sin HTML en las etiquetas. Es lo único que fija la configuración de seguridad;
-// el tema es lo único que cambia entre renders.
+// Seguridad (DIAG-016, SEC-037): la misma configuración que mermaidConfig() de Diagrams/Engine/config.mjs (mantenerlas
+// iguales). La lista `secure` impide que el frontmatter o las directivas %%{init}%% del bloque relajen estos valores.
+// 50000 es el límite de texto por defecto de Mermaid. El tema es lo único que cambia entre renders.
 const secure = {
   startOnLoad: false,
   securityLevel: 'strict',
   htmlLabels: false,
+  maxTextSize: 50000,
   suppressErrorRendering: true,
-  logLevel: 'fatal'
+  logLevel: 'fatal',
+  secure: [
+    'secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'maxEdges',
+    'htmlLabels', 'flowchart.htmlLabels', 'suppressErrorRendering', 'logLevel',
+    'dompurifyConfig', 'themeCSS', 'fontFamily', 'altFontFamily'
+  ]
 };
 
 mermaid.initialize({ ...secure, theme: 'default' });
