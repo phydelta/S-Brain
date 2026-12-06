@@ -587,6 +587,262 @@ public sealed partial class WebLoginTests
         Assert.IsGreaterThan(200, html.Length);
     }
 
+    // ---- #42: lectura de páginas por HTTP con un vault real (sin red) ----
+
+    /// <summary>Solo deshace la codificación del nonce (<c>+</c> y <c>=</c> del base64); el resto del HTML se deja tal cual
+    /// para no convertir en marcado el texto escapado del contenido.</summary>
+    private static string SinCodificarNonce(string html) => html.Replace("&#x2B;", "+").Replace("&#x3D;", "=");
+
+    /// <summary>Espera a que el servicio haya derivado el vault: el inicio de un vault que existe enlaza a su índice, y el
+    /// aviso de «no encontrado» no.</summary>
+    private static async Task EsperarVaultAsync(ServicioWeb servicio, string sesion, string vault)
+    {
+        var limite = DateTime.UtcNow.AddSeconds(90);
+        while (true)
+        {
+            var (respuesta, html) = await servicio.GetAsync($"/vault/{vault}", cookie: sesion);
+            respuesta.Dispose();
+            if (respuesta.StatusCode == HttpStatusCode.OK && html.Contains($"href=\"/vault/{vault}/indice\"", StringComparison.Ordinal))
+            {
+                return;
+            }
+            Assert.IsTrue(DateTime.UtcNow < limite, $"El vault {vault} no apareció en 90 s. Última respuesta: {(int)respuesta.StatusCode}");
+            await Task.Delay(500);
+        }
+    }
+
+    [TestMethod]
+    [Description("Issue #42 (UI-013, UI-015, UI-020, IDX-013, IDX-028, SEC-038): vistas de lectura con sesión, CSP y sin estilos ni scripts en línea sin nonce")]
+    public async Task Ui015_LasVistasDeLecturaDelVaultDeEjemploResponden200ConCspYSinEnLineaSinNonce()
+    {
+        using var mundo = ReadingWorld.CreateDemo();
+        await using var servicio = await ServicioWeb.IniciarAsync(mundo: mundo, conRecursosEstaticos: true);
+        var sesion = await CookieDeSesionAsync(servicio);
+        await EsperarVaultAsync(servicio, sesion, "demo");
+
+        var rutas = new[]
+        {
+            "/vault/demo", "/vault/demo/indice", "/vault/demo/cronologia",
+            "/vault/demo/page/control-biologico", "/vault/demo/page/estados-de-una-planta", "/vault/demo/page/huerto-urbano"
+        };
+        foreach (var ruta in rutas)
+        {
+            var (respuesta, html) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var _ = respuesta;
+            Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode, ruta);
+            var csp = Csp(respuesta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "style-src"), ruta);
+            var nonce = Nonce(csp);
+            html = SinCodificarNonce(html);
+            Assert.IsFalse(Regex.IsMatch(html, "<style\\b", RegexOptions.IgnoreCase), $"{ruta}: hay un <style> en línea (SEC-038).");
+            foreach (var script in ScriptEnLinea().Matches(html).Where(m => !m.Value.Contains("src=", StringComparison.Ordinal)))
+            {
+                Assert.Contains($"nonce=\"{nonce}\"", script.Value, $"{ruta}: script en línea sin el nonce de la respuesta.");
+            }
+            Assert.IsFalse(Regex.IsMatch(html, "\\son(click|error|load|mouseover)\\s*=", RegexOptions.IgnoreCase), $"{ruta}: atributo de evento en línea.");
+            foreach (var referencia in Referencias().Matches(html).Where(m => m.Groups[1].Value != "a").Select(m => m.Groups[2].Value))
+            {
+                Assert.IsFalse(referencia.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || referencia.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || referencia.StartsWith("//", StringComparison.Ordinal),
+                    $"{ruta}: referencia a un origen externo: {referencia}");
+            }
+        }
+
+        // Control positivo: sin sesión las mismas rutas no entregan contenido del vault.
+        var (anonima, htmlAnonimo) = await servicio.GetAsync("/vault/demo/page/control-biologico");
+        using var __ = anonima;
+        Assert.AreEqual(HttpStatusCode.Redirect, anonima.StatusCode);
+        Assert.DoesNotContain("Control biológico", htmlAnonimo);
+    }
+
+    [TestMethod]
+    [Description("Issue #42 (UI-017 a UI-020, UI-016): la página del vault de ejemplo distingue el enlace roto, enlaza la cita a su fuente y muestra metadatos y enlaces entrantes")]
+    public async Task Ui018_LaPaginaDeEjemploConEnlaceRotoMuestraBrokenCitaFuenteMetadatosYBacklinks()
+    {
+        using var mundo = ReadingWorld.CreateDemo();
+        await using var servicio = await ServicioWeb.IniciarAsync(mundo: mundo, conRecursosEstaticos: true);
+        var sesion = await CookieDeSesionAsync(servicio);
+        await EsperarVaultAsync(servicio, sesion, "demo");
+
+        var (respuesta, html) = await servicio.GetAsync("/vault/demo/page/control-biologico", cookie: sesion);
+        using var _ = respuesta;
+        html = SinCodificarNonce(html);
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        // UI-018: el wikilink a «mildiu» (página inexistente) está marcado como roto y ofrece crearla.
+        Assert.IsTrue(Regex.IsMatch(html, "<a[^>]*class=\"sb-link sb-broken\"[^>]*href=\"/editar/demo/mildiu\""), "Falta el enlace roto a mildiu.");
+        // UI-017: el válido a «pulgon» enlaza a su página.
+        Assert.Contains("href=\"/vault/demo/page/pulgon\"", html);
+        // UI-019: la cita lleva a la fuente con su localizador visible cuando lo tiene.
+        Assert.Contains("href=\"/fuentes#fuente-demo-diario-del-bancal\"", html);
+        // UI-016: metadatos (tipo, etiquetas) y UI-020: enlaces entrantes agrupados.
+        Assert.Contains("plaga", html);
+        Assert.Contains("class=\"sb-meta", html);
+        Assert.Contains("Huerto urbano", html);
+        // UI-015: encabezados con ancla y prefijo sec-.
+        Assert.Contains("id=\"sec-mariquitas\"", html);
+        // SEC-036/SEC-037: ni scripts ni imágenes del contenido.
+        Assert.IsFalse(Regex.IsMatch(html, "<img\\b", RegexOptions.IgnoreCase), "La página no debe cargar imágenes del contenido.");
+        // UI-019: el destino de la cita existe: la lista de fuentes pinta el id al que enlaza.
+        var (fuentes, htmlFuentes) = await servicio.GetAsync("/fuentes", cookie: sesion);
+        using var __ = fuentes;
+        Assert.AreEqual(HttpStatusCode.OK, fuentes.StatusCode);
+        Assert.Contains("id=\"fuente-demo-diario-del-bancal\"", htmlFuentes);
+        // UI-002: el marco ofrece las vistas nuevas del vault (catálogo y cronología).
+        Assert.Contains("href=\"/vault/demo/indice\"", html);
+        Assert.Contains("href=\"/vault/demo/cronologia\"", html);
+    }
+
+    [TestMethod]
+    [Description("Issue #42 (DIAG-015 a DIAG-018, criterio 1): en el HTML servido los diagramas van en su sitio, entre los párrafos que los rodean")]
+    public async Task Diag017_ElHtmlServidoColocaCadaDiagramaEntreSusParrafos()
+    {
+        using var mundo = ReadingWorld.CreateSynthetic();
+        await using var servicio = await ServicioWeb.IniciarAsync(mundo: mundo, conRecursosEstaticos: true);
+        var sesion = await CookieDeSesionAsync(servicio);
+        await EsperarVaultAsync(servicio, sesion, "personal");
+
+        var (respuesta, html) = await servicio.GetAsync("/vault/personal/page/diagramas", cookie: sesion);
+        using var _ = respuesta;
+        html = SinCodificarNonce(html);
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        var figuras = Regex.Matches(html, "<figure[^>]*class=\"sb-diagram\"").Select(m => m.Index).ToArray();
+        Assert.HasCount(4, figuras, "Los cuatro diagramas de primer nivel deben ser figuras.");
+        int Pos(string texto) { var i = html.IndexOf(texto, StringComparison.Ordinal); Assert.IsGreaterThanOrEqualTo(0, i, texto); return i; }
+        Assert.IsLessThan(figuras[0], Pos("Primer párrafo"));
+        Assert.IsGreaterThan(figuras[0], Pos("Entre uno y dos"));
+        Assert.IsLessThan(figuras[1], Pos("Entre uno y dos"));
+        Assert.IsGreaterThan(figuras[2], Pos("Tras el tercero"));
+        Assert.IsLessThan(figuras[3], Pos("Tras el tercero"));
+        Assert.IsGreaterThan(figuras[3], Pos("Final."));
+    }
+
+    [TestMethod]
+    [Description("Issue #42 (DIAG-015, SEC-038): el documento de render de Mermaid se sirve desde el propio origen y se puede incrustar en un iframe de la propia web")]
+    public async Task Diag015_ElDocumentoDeRenderDeMermaidSeSirveDelPropioOrigenYPuedeIncrustarseEnLaWeb()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync(conRecursosEstaticos: true);
+        var sesion = await CookieDeSesionAsync(servicio);
+        foreach (var ruta in new[] { "/mermaid/host.js", "/mermaid/render.mjs", "/mermaid/mermaid/mermaid.esm.min.mjs" })
+        {
+            var (recurso, cuerpoRecurso) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var __ = recurso;
+            Assert.AreEqual(HttpStatusCode.OK, recurso.StatusCode, ruta);
+            Assert.IsGreaterThan(0, cuerpoRecurso.Length, $"{ruta}: respuesta vacía (no se sirve el fichero).");
+        }
+
+        var (render, html) = await servicio.GetAsync("/mermaid/render.html", cookie: sesion);
+        using var _ = render;
+        Assert.AreEqual(HttpStatusCode.OK, render.StatusCode);
+        Assert.Contains("/mermaid/render.mjs", html);
+        // ADR-0120: host.js incrusta este documento en un iframe de la propia web, así que lleva su propia política:
+        // incrustable solo por el propio origen, con estilos en línea (Mermaid los inserta), sin scripts en línea ni conexiones.
+        var csp = Csp(render);
+        var directivas = csp.Split(';', StringSplitOptions.TrimEntries).ToDictionary(d => d.Split(' ')[0], d => d);
+        Assert.AreEqual("frame-ancestors 'self'", directivas["frame-ancestors"]);
+        Assert.AreEqual("default-src 'none'", directivas["default-src"]);
+        Assert.AreEqual("script-src 'self'", directivas["script-src"], "Sin scripts en línea ni nonce: solo el propio origen.");
+        Assert.AreEqual("connect-src 'none'", directivas["connect-src"]);
+        Assert.AreEqual("object-src 'none'", directivas["object-src"]);
+        Assert.AreEqual("base-uri 'none'", directivas["base-uri"]);
+        Assert.AreEqual("form-action 'none'", directivas["form-action"]);
+        Assert.Contains("'unsafe-inline'", directivas["style-src"]);
+        Assert.DoesNotContain("'unsafe-inline'", directivas["script-src"]);
+        Assert.IsFalse(render.Headers.TryGetValues("X-Frame-Options", out var xfo) && xfo.Any(v => v.Equals("DENY", StringComparison.OrdinalIgnoreCase)),
+            "X-Frame-Options: DENY impide el iframe del render.");
+        Assert.IsTrue(render.Headers.TryGetValues("X-Content-Type-Options", out var nosniff) && nosniff.Contains("nosniff"));
+
+        // La excepción es solo de ese documento: el resto de recursos y de páginas conserva la política general (SEC-038).
+        foreach (var ruta in new[] { "/mermaid/host.js", "/mermaid/render.mjs", "/mermaid/mermaid/mermaid.esm.min.mjs", "/login", "/" })
+        {
+            var (otra, _) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var __ = otra;
+            var general = Csp(otra);
+            Assert.AreEqual("frame-ancestors 'none'", Directiva(general, "frame-ancestors"), ruta);
+            Assert.AreEqual("default-src 'self'", Directiva(general, "default-src"), ruta);
+            Assert.IsTrue(Nonce(general).Length >= 16, ruta);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("/mermaid/render.html", true)]
+    [DataRow("/mermaid/render.AbC123-_x.html", true)]
+    [DataRow("/mermaid/render.html/otra", false)]
+    [DataRow("/mermaid/render.html.js", false)]
+    [DataRow("/mermaid/render.mjs", false)]
+    [DataRow("/mermaid/host.js", false)]
+    [DataRow("/mermaid/", false)]
+    [DataRow("/mermaid/mermaid/render.html", false)]
+    [DataRow("/otra/mermaid/render.html", false)]
+    [DataRow("/render.html", false)]
+    [DataRow("/mermaid/render..html", false)]
+    [DataRow("/mermaid/render.a/b.html", false)]
+    [DataRow("/MERMAID/RENDER.HTML", false)]
+    [DataRow("", false)]
+    [Description("Issue #42, ADR-0120: la política propia es solo para la ruta exacta del documento de render, no para un prefijo")]
+    public void Sec038_SoloLaRutaExactaDelDocumentoDeRenderLlevaLaPoliticaPropia(string ruta, bool esperado)
+    {
+        Assert.AreEqual(esperado, SBrain.Service.CspPolicy.IsMermaidRenderDocument(new Microsoft.AspNetCore.Http.PathString(ruta)), ruta);
+        Assert.IsFalse(SBrain.Service.CspPolicy.IsMermaidRenderDocument(default), "Sin ruta nunca.");
+    }
+
+    [TestMethod]
+    [Description("Issue #42, ADR-0120: la política propia del render no es la general ni se parece a ella en lo que importa")]
+    public void Sec038_LaPoliticaDeRenderEsMasEstrictaEnConexionesYScriptsYMasAbiertaSoloEnEstilosYMarcos()
+    {
+        var render = SBrain.Service.CspPolicy.MermaidRender;
+        var general = SBrain.Service.CspPolicy.Build("AAAAAAAAAAAAAAAAAAAAAA==");
+        Assert.AreNotEqual(general, render);
+        Assert.DoesNotContain("nonce", render);
+        Assert.DoesNotContain("http", render, "Sin orígenes externos.");
+        Assert.DoesNotContain("*", render);
+        Assert.Contains("connect-src 'none'", render);
+        Assert.Contains("frame-ancestors 'self'", render);
+        Assert.Contains("frame-ancestors 'none'", general, "Control positivo: la general sigue sin admitir marcos.");
+        Assert.DoesNotContain("'unsafe-eval'", render);
+    }
+
+    [TestMethod]
+    [Description("Issue #42 (SEC-036 de extremo a extremo): una página con HTML y enlaces hostiles no entrega marcado ejecutable")]
+    public async Task Sec036_LaPaginaHostilNoEntregaScriptsNiManejadoresNiEnlacesJavascript()
+    {
+        using var mundo = ReadingWorld.CreateSynthetic();
+        await using var servicio = await ServicioWeb.IniciarAsync(mundo: mundo, conRecursosEstaticos: true);
+        var sesion = await CookieDeSesionAsync(servicio);
+        await EsperarVaultAsync(servicio, sesion, "personal");
+
+        var (respuesta, html) = await servicio.GetAsync("/vault/personal/page/seguridad", cookie: sesion);
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        var nonce = Nonce(Csp(respuesta));
+        html = SinCodificarNonce(html);
+        Assert.IsFalse(Regex.IsMatch(html, "<iframe\\b", RegexOptions.IgnoreCase));
+        Assert.IsFalse(Regex.IsMatch(html, "<img\\b", RegexOptions.IgnoreCase));
+        Assert.IsFalse(Regex.IsMatch(html, "href=\"\\s*(javascript|data|vbscript):", RegexOptions.IgnoreCase));
+        // El texto escapado del contenido (p. ej. «onerror=») es visible: se mira el DOM, no el texto del HTML.
+        var documento = new AngleSharp.Html.Parser.HtmlParser().ParseDocument(html);
+        var articulo = documento.QuerySelector("article") ?? throw new AssertFailedException("La página no tiene <article>.");
+        Assert.IsGreaterThan(5, articulo.QuerySelectorAll("*").Length, "El artículo está vacío.");
+        foreach (var elemento in articulo.QuerySelectorAll("*"))
+        {
+            Assert.IsFalse(elemento.TagName is "SCRIPT" or "IFRAME" or "IMG" or "STYLE" or "OBJECT" or "EMBED" or "FORM" or "LINK" or "META",
+                $"Elemento no permitido en el contenido: {elemento.TagName}");
+            foreach (var atributo in elemento.Attributes)
+            {
+                Assert.IsFalse(atributo.Name.StartsWith("on", StringComparison.OrdinalIgnoreCase) || atributo.Name == "style" || atributo.Name == "srcdoc",
+                    $"Atributo no permitido en el contenido: {elemento.TagName} {atributo.Name}");
+            }
+        }
+        // Control positivo: la misma comprobación detecta un contenido que sí fuera peligroso.
+        var peligroso = new AngleSharp.Html.Parser.HtmlParser().ParseDocument("<article><img src=x onerror=alert(1)></article>").QuerySelector("article")!;
+        Assert.IsTrue(peligroso.QuerySelectorAll("*").Any(e => e.TagName == "IMG" || e.Attributes.Any(a => a.Name.StartsWith("on", StringComparison.Ordinal))));
+        foreach (var script in ScriptEnLinea().Matches(html).Where(m => !m.Value.Contains("src=", StringComparison.Ordinal)))
+        {
+            Assert.Contains($"nonce=\"{nonce}\"", script.Value, "Un <script> del contenido llegó al HTML sin nonce.");
+        }
+        Assert.IsFalse(Regex.IsMatch(html, "<style\\b"), "El <style> del contenido no debe llegar como elemento.");
+    }
+
     private static Dictionary<string, string> ClavesDe(string ruta) =>
         System.Xml.Linq.XDocument.Load(ruta).Root!.Elements("data")
             .ToDictionary(d => (string)d.Attribute("name")!, d => (string?)d.Element("value") ?? "");
@@ -636,12 +892,17 @@ public sealed partial class WebLoginTests
             };
         }
 
-        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true)
+        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false)
         {
             var directorio = Directory.CreateTempSubdirectory("sbrain-web-login-");
             var config = Directory.CreateDirectory(Path.Combine(directorio.FullName, "config")).FullName;
             var datos = Directory.CreateDirectory(Path.Combine(directorio.FullName, "data")).FullName;
             var puerto = PuertoLibre();
+            if (mundo is not null)
+            {
+                // #42: contenido ya clonado (sin red) para que el servicio derive sus vaults al arrancar.
+                ReadingInstallation.Seed(mundo.Repo, datos);
+            }
             File.WriteAllText(Path.Combine(config, "repos.yaml"),
                 "version: 1\nrepos:\n  - id: demo\n    provider: github\n    remote: https://example.invalid/demo-vault.git\n    branch: main\n");
             File.WriteAllText(Path.Combine(config, "settings.yaml"),
@@ -668,6 +929,15 @@ public sealed partial class WebLoginTests
                 inicio.Environment["SBrain__ConfigDirectory"] = config;
                 inicio.Environment["SBrain__DataDirectory"] = datos;
                 inicio.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+                if (conRecursosEstaticos)
+                {
+                    // Sin el manifiesto de recursos web estáticos (el servicio no corre desde su publicación), el
+                    // wwwroot del proyecto es lo que sirve /mermaid/* y sbrain.css (#42).
+                    var wwwroot = Path.Combine(ReadingWorld.FindRoot(), "src", "SBrain.Service", "wwwroot");
+                    Assert.IsTrue(File.Exists(Path.Combine(wwwroot, "mermaid", "mermaid", "mermaid.esm.min.mjs")),
+                        "Falta wwwroot/mermaid/mermaid: compile SBrain.Service (copia Mermaid desde el motor).");
+                    inicio.Environment["ASPNETCORE_WEBROOT"] = wwwroot;
+                }
                 inicio.Environment.Remove("ASPNETCORE_URLS");
                 return Process.Start(inicio) ?? throw new InvalidOperationException("No se inició el servicio.");
             }
@@ -807,6 +1077,11 @@ public sealed partial class WebLoginTests
             _proceso.Dispose();
             try
             {
+                // Los objetos de un clon sembrado (#42) son de solo lectura en Windows.
+                foreach (var fichero in _directorio.EnumerateFiles("*", SearchOption.AllDirectories))
+                {
+                    fichero.IsReadOnly = false;
+                }
                 _directorio.Delete(recursive: true);
             }
             catch (IOException)

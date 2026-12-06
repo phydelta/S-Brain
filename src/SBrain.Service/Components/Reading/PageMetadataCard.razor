@@ -1,0 +1,108 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Metadatos de la página (UI-016): lo que el núcleo calcula del frontmatter y del historial de Git. *@
+<Card Class="mb-3">
+    <CardHeader>@Text["Reading_Meta_Title"]</CardHeader>
+    <CardBody>
+        @if (Metadata.Errors.Count > 0)
+        {
+            <Alert Color="Color.Danger" HeadingLevel="3">
+<Heading>@Text["Reading_Meta_Invalid"]</Heading>
+<ChildContent>
+                <ul class="mb-0">
+                    @foreach (var error in Metadata.Errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            </ChildContent>
+</Alert>
+        }
+        <dl class="sb-meta mb-0">
+            <dt>@Text["Reading_Meta_Type"]</dt>
+            <dd>
+                @if (Metadata.Type is { } type)
+                {
+                    <Badge Color="Color.Primary" Variant="BadgeVariant.Soft">@Text["Reading_Type_" + type].Value</Badge>
+                }
+                else
+                {
+                    <span>@Text["Reading_Meta_NoType"]</span>
+                }
+            </dd>
+            <dt>@Text["Reading_Meta_Language"]</dt>
+            <dd lang="@Metadata.Language">@Metadata.Language</dd>
+            @if (!string.IsNullOrWhiteSpace(Metadata.Summary))
+            {
+                <dt>@Text["Reading_Meta_Summary"]</dt>
+                <dd>@Metadata.Summary</dd>
+            }
+            @if (Metadata.Tags.Count > 0)
+            {
+                <dt>@Text["Reading_Meta_Tags"]</dt>
+                <dd>
+                    @foreach (var tag in Metadata.Tags)
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Secondary" Class="me-1">@tag</Badge>
+                    }
+                </dd>
+            }
+            @if (Metadata.Source is { } source)
+            {
+                <dt>@Text["Reading_Meta_Source"]</dt>
+                <dd><MetadataLinkView Link="source" /></dd>
+            }
+            @if (Metadata.Sources.Count > 0)
+            {
+                <dt>@Text["Reading_Meta_Sources"]</dt>
+                <dd>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var link in Metadata.Sources)
+                        {
+                            <li><MetadataLinkView Link="link" /></li>
+                        }
+                    </ul>
+                </dd>
+            }
+            @if (Metadata.BasedOn.Count > 0)
+            {
+                <dt>@Text["Reading_Meta_BasedOn"]</dt>
+                <dd>
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var link in Metadata.BasedOn)
+                        {
+                            <li><MetadataLinkView Link="link" /></li>
+                        }
+                    </ul>
+                </dd>
+            }
+            @if (Metadata.Created is { } created)
+            {
+                <dt>@Text["Reading_Meta_Created"]</dt>
+                <dd><time datetime="@created.ToString("O")">@created.ToString("g", CultureInfo.CurrentCulture)</time></dd>
+            }
+            @if (Metadata.Updated is { } updated)
+            {
+                <dt>@Text["Reading_Meta_Updated"]</dt>
+                <dd><time datetime="@updated.ToString("O")">@updated.ToString("g", CultureInfo.CurrentCulture)</time></dd>
+            }
+            @if (Metadata.Change is { } change)
+            {
+                <dt>@Text["Reading_Meta_ChangedBy"]</dt>
+                <dd>
+                    @Text["Reading_Actor_" + change.Actor].Value@(string.IsNullOrEmpty(change.Token) ? "" : $" ({change.Token})")
+                    @if (change.IsExternal)
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Warning" Class="ms-1">@Text["Reading_Meta_External"]</Badge>
+                    }
+                </dd>
+                <dt>@Text["Reading_Meta_Reviewed"]</dt>
+                <dd>@Text[change.IsReviewed ? "Reading_Yes" : "Reading_No"]</dd>
+            }
+        </dl>
+    </CardBody>
+</Card>
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Metadata { get; set; } = default!;
+}

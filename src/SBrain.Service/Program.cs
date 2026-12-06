@@ -126,7 +126,10 @@ app.Use(async (context, next) =>
 {
     var nonce = CspPolicy.NewNonce();
     context.Items[CspPolicy.NonceItem] = nonce;
-    context.Response.Headers["Content-Security-Policy"] = CspPolicy.Build(nonce);
+    // El documento de render de Mermaid lleva su propia política, que sustituye a la general (ADR-0120).
+    context.Response.Headers["Content-Security-Policy"] = CspPolicy.IsMermaidRenderDocument(context.Request.Path)
+        ? CspPolicy.MermaidRender
+        : CspPolicy.Build(nonce);
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "same-origin";
     if (options.AllowHttp)
@@ -167,7 +170,6 @@ app.UseRequestLocalization(new RequestLocalizationOptions()
     .SetDefaultCulture("es")
     .AddSupportedCultures("es", "en")
     .AddSupportedUICultures("es", "en"));
-app.UseStaticFiles();
 // El enrutamiento va aquí, y no al principio, para que la reejecución de las páginas de error (/error, /not-found)
 // vuelva a elegir endpoint.
 app.UseRouting();

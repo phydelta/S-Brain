@@ -87,7 +87,7 @@ public sealed partial class VaultPages
             }
             pages.Add(new VaultPage(path, slug, markdown, document.Body,
                 document.Frontmatter.Language ?? _vault.Config.Language, document.Frontmatter, !hasReference)
-                { MermaidBlocks = blocks });
+                { MermaidBlocks = blocks, BodyStartLine = document.BodyStartLine });
         }
 
         return new VaultPageCatalog(pages.OrderBy(page => page.Path, StringComparer.Ordinal).ToArray(),

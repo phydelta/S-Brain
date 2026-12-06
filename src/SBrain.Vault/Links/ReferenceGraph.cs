@@ -42,7 +42,7 @@ public sealed record VaultReference(
 /// <summary>Instantánea calculada de las páginas y referencias de los vaults conocidos.</summary>
 public sealed class ReferenceGraph
 {
-    private readonly ILookup<(string Vault, string Path), ReferencePage> _backlinks;
+    private readonly ILookup<(string Vault, string Path), VaultReference> _incoming;
 
     internal ReferenceGraph(List<ReferencePage> pages, List<VaultReference> references,
         List<SourcePageEvidence> sourceEvidence, List<ReferenceInspectionDiagnostic> diagnostics)
@@ -51,10 +51,10 @@ public sealed class ReferenceGraph
         References = references.AsReadOnly();
         SourceEvidence = sourceEvidence.AsReadOnly();
         Diagnostics = diagnostics.AsReadOnly();
-        _backlinks = references
+        _incoming = references
             .Where(reference => reference.Kind is ReferenceKind.Wikilink or ReferenceKind.BasedOn &&
                 reference.State is ReferenceState.Resolved or ReferenceState.MissingSection)
-            .ToLookup(reference => (reference.TargetVault, reference.TargetPath!), reference => reference.From);
+            .ToLookup(reference => (reference.TargetVault, reference.TargetPath!));
     }
 
     public IReadOnlyList<ReferencePage> Pages { get; }
@@ -67,7 +67,12 @@ public sealed class ReferenceGraph
         Pages.Where(page => !Backlinks(page).Any(from => from != page));
 
     public IEnumerable<ReferencePage> Backlinks(ReferencePage page) =>
-        _backlinks[(page.Vault, page.Path)].Distinct();
+        IncomingReferences(page).Select(reference => reference.From).Distinct();
+
+    /// <summary>Referencias entrantes de una página (enlaces y <c>based_on</c>), con su clase y su origen: las
+    /// mismas de las que salen los backlinks.</summary>
+    public IEnumerable<VaultReference> IncomingReferences(ReferencePage page) =>
+        _incoming[(page.Vault, page.Path)];
 }
 
 public sealed record ReferenceInspectionDiagnostic(string Vault, PageDiagnostic Diagnostic);

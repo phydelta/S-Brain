@@ -43,9 +43,12 @@ internal static class ReferenceMarkdown
         return null;
     }
 
-    private static MarkdownPipeline CreatePipeline()
+    /// <summary>Canal con la gramática de referencias de §6.4. La web lo reutiliza con sus extensiones
+    /// (<paramref name="configure"/>) para reconocer wikilinks y citas igual que al validar.</summary>
+    internal static MarkdownPipeline CreatePipeline(Action<MarkdownPipelineBuilder>? configure = null)
     {
         var builder = new MarkdownPipelineBuilder().UsePreciseSourceLocation();
+        configure?.Invoke(builder);
         builder.InlineParsers.InsertBefore<LinkInlineParser>(new ReferenceParser());
         return builder.Build();
     }

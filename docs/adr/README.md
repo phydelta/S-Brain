@@ -110,7 +110,7 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0091](0091-interfaz-en-castellano-e-ingles.md) | La interfaz de la web está en castellano y en inglés | Aceptada | 2026-11-10 | Gitea \#20 (histórico) |
 | [0092](0092-visor-de-fuentes.md) | El visor de fuentes muestra el texto extraído, las imágenes y los PDF con PDF.js | Aceptada | 2026-11-10 | Gitea \#20 (histórico) |
 | [0093](0093-markdown-commonmark-con-gfm.md) | Markdown: CommonMark con tablas, tachado, listas de tareas, autoenlaces y notas al pie | Aceptada | 2026-11-10 | Gitea \#20 (histórico) |
-| [0094](0094-csp-con-atributos-style.md) | La política de seguridad de contenidos admite atributos `style`, pero no elementos `<style>` ni scripts en línea | Aceptada | 2026-11-10 | Gitea \#20 (histórico) |
+| [0094](0094-csp-con-atributos-style.md) | La política de seguridad de contenidos admite atributos `style`, pero no elementos `<style>` ni scripts en línea | Sustituida por ADR-0120 | 2026-11-10 | Gitea \#20 (histórico) |
 | [0095](0095-volumenes-objetivo-y-hardware-de-referencia.md) | Volúmenes objetivo de 5 000 páginas por vault y 20 000 por instalación, medidos en un mini PC x86 de 4 núcleos y 8 GB | Aceptada | 2026-11-10 | Gitea \#21 (histórico) |
 | [0096](0096-senales-de-escala-medidas-por-el-sistema.md) | El sistema mide las señales de escala con umbrales fijos y las muestra; el propietario decide la palanca | Aceptada | 2026-11-10 | Gitea \#21 (histórico) |
 | [0097](0097-presupuesto-de-contexto-en-caracteres.md) | El coste de las operaciones con LLM se acota con presupuestos de caracteres servidos por MCP | Aceptada | 2026-11-10 | Gitea \#21 (histórico) |
@@ -136,3 +136,4 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0117](0117-ambito-integro-en-mensajes-de-commit.md) | Preservar el ámbito al truncar la primera línea de un mensaje de commit | Propuesta | 2026-12-05 | #15 |
 | [0118](0118-versionado-independiente-de-la-api-http.md) | Versionado independiente de la API HTTP y entrega incremental | Aceptada | 2026-12-05 | #16 |
 | [0119](0119-ph4blazor-como-libreria-de-componentes.md) | La web se construye con Ph4Blazor, consumido solo desde nuget.org con licencia MIT y tema Bootstrap | Aceptada | 2026-12-05 | #39 |
+| [0120](0120-csp-propia-del-documento-de-render-de-mermaid.md) | El documento aislado de render de Mermaid tiene su propia política de seguridad de contenidos | Aceptada | 2026-12-06 | #42 |

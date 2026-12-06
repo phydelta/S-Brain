@@ -1,0 +1,134 @@
+using SBrain.Vault;
+
+namespace SBrain.Service;
+
+/// <summary>Nodo del catálogo por carpetas (IDX-013): una carpeta con hijos o una página.</summary>
+/// <param name="Name">Nombre de la carpeta o título de la página.</param>
+/// <param name="Slug">Slug de la página; <c>null</c> en una carpeta.</param>
+/// <param name="Href">Enlace de la página; <c>null</c> en una carpeta.</param>
+public sealed record CatalogNode(string Name, string? Slug, string? Href, PageType? Type, string? Summary,
+    IReadOnlyList<CatalogNode> Children)
+{
+    internal bool IsFolder => Slug is null;
+
+    /// <summary>Páginas de la carpeta y de sus subcarpetas (una página cuenta uno).</summary>
+    internal int PageCount => IsFolder ? Children.Sum(child => child.PageCount) : 1;
+}
+
+/// <summary>Fila plana de una página del catálogo, para ordenar y filtrar por tipo.</summary>
+public sealed record CatalogRow(string Slug, string Title, PageType? Type, string Folder, string? Summary, string Href);
+
+/// <summary>Una página nombrada por una entrada del log que todavía existe (IDX-028).</summary>
+public sealed record TimelinePage(string Slug, string Title, string Href);
+
+/// <summary>Entrada de <c>log.md</c> lista para la cronología.</summary>
+public sealed record TimelineEntry(DateOnly Date, string Operation, string Title,
+    IReadOnlyDictionary<string, string> Fields, IReadOnlyList<TimelinePage> Pages, string? Commit);
+
+/// <summary>Resumen del vault para su inicio (UI-013).</summary>
+/// <param name="PendingSources">Fuentes registradas todavía sin página de resumen (ING-019).</param>
+/// <param name="Findings">Hallazgos del lint por severidad; <c>null</c> si el lint aún no tiene resultados.</param>
+public sealed record VaultHomeData(string Name, string Title, string Language, int PageCount, int PendingSources,
+    IReadOnlyDictionary<string, int>? Findings, IReadOnlyList<TimelineEntry> LastEntries);
+
+/// <summary>Datos de lectura de un vault (inicio, catálogo y cronología) calculados con el modelo del núcleo.</summary>
+internal static class VaultOverview
+{
+    /// <summary>Entradas de la cronología que se enseñan en el inicio de un vault (UI-013).</summary>
+    internal const int HomeEntries = 5;
+
+    /// <summary>Catálogo del vault (el mismo de IDX-012, <see cref="VaultRepository.ReadIndex"/>) como árbol de
+    /// carpetas y como filas planas.</summary>
+    internal static (IReadOnlyList<CatalogNode> Tree, IReadOnlyList<CatalogRow> Rows) Catalog(
+        string vault, IReadOnlyList<VaultIndexPage> pages)
+    {
+        var rows = pages.Select(page => new CatalogRow(page.Slug, page.Title ?? page.Slug, page.Type, FolderOf(page.Path),
+            page.Summary, ShellRoutes.VaultPage(vault, page.Slug))).ToArray();
+        return (Tree(rows), rows);
+    }
+
+    /// <summary>Carpeta de una página bajo <c>wiki/</c> (<c>wiki/redes/vlan.md</c> es <c>redes</c>); vacía en la
+    /// raíz.</summary>
+    internal static string FolderOf(string path)
+    {
+        var parts = path.Split('/');
+        return string.Join('/', parts.Skip(1).Take(parts.Length - 2));
+    }
+
+    private static IReadOnlyList<CatalogNode> Tree(IReadOnlyList<CatalogRow> rows)
+    {
+        var folders = rows.Where(row => row.Folder.Length > 0)
+            .GroupBy(row => row.Folder.Split('/')[0], StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new CatalogNode(group.Key, null, null, null, null,
+                Tree(group.Select(row => row with { Folder = row.Folder.Contains('/') ? row.Folder[(row.Folder.IndexOf('/') + 1)..] : "" })
+                    .ToArray())));
+        var pages = rows.Where(row => row.Folder.Length == 0).OrderBy(row => row.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(row => row.Slug, StringComparer.Ordinal)
+            .Select(row => new CatalogNode(row.Title, row.Slug, row.Href, row.Type, row.Summary, []));
+        return [.. folders, .. pages];
+    }
+
+    /// <summary>Entradas válidas de <c>log.md</c>, de la más reciente a la más antigua. El enlace al commit de cada
+    /// una se calcula solo para las <paramref name="commitLimit"/> primeras (es una lectura de Git por entrada).</summary>
+    internal static IReadOnlyList<TimelineEntry> Timeline(ContentSnapshot snapshot, VaultRevision target, int commitLimit)
+    {
+        var repository = new VaultRepository(target.Vault.RepositoryPath);
+        VaultLogSnapshot log;
+        try
+        {
+            log = repository.ReadLog(target.Vault, target.Commit);
+        }
+        catch (Exception error) when (error is IOException or ArgumentException)
+        {
+            return [];
+        }
+        var catalog = snapshot.Catalog(target);
+        return log.Log.Entries.Where(VaultLog.IsValidEntry).OrderByDescending(entry => entry.LineNumber)
+            .Select((entry, index) => new TimelineEntry(entry.Date, entry.Operation, entry.Title, entry.Fields,
+                NamedPages(catalog, target.Vault.Name, entry),
+                index < commitLimit ? CommitOf(repository, target.Vault, log, entry) : null))
+            .ToArray();
+    }
+
+    private static TimelinePage[] NamedPages(VaultPageCatalog catalog, string vault, VaultLogEntry entry) =>
+        new[] { "created", "modified" }.Where(entry.Fields.ContainsKey)
+            .SelectMany(field => entry.Fields[field].Split(", ", StringSplitOptions.RemoveEmptyEntries))
+            .Distinct(StringComparer.Ordinal)
+            .Select(slug => catalog.Find(slug))
+            .OfType<VaultPage>()
+            .Select(page => new TimelinePage(page.Slug, page.Frontmatter.Title ?? page.Slug, ShellRoutes.VaultPage(vault, page.Slug)))
+            .ToArray();
+
+    private static string? CommitOf(VaultRepository repository, DiscoveredVault vault, VaultLogSnapshot log, VaultLogEntry entry)
+    {
+        try
+        {
+            return repository.FindLogEntryCommit(vault, log, entry);
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Filtra la cronología por operación y por fechas (IDX-028). Sin operaciones, todas.</summary>
+    internal static IEnumerable<TimelineEntry> Filter(IEnumerable<TimelineEntry> entries, ISet<string>? operations,
+        DateOnly? since, DateOnly? until) =>
+        entries.Where(entry => (operations is not { Count: > 0 } || operations.Contains(entry.Operation)) &&
+            (since is null || entry.Date >= since) && (until is null || entry.Date <= until));
+
+    /// <summary>Resumen del inicio del vault; los pendientes se cuentan como en <c>list_vaults</c>.</summary>
+    internal static VaultHomeData Home(ContentSnapshot snapshot, VaultRevision target, LintRunResult? lint)
+    {
+        var catalog = snapshot.Catalog(target);
+        var sources = snapshot.Catalogs.GetValueOrDefault(target.Vault.Name);
+        var pending = sources is null ? 0 : sources.Sources.Count(source =>
+            sources.Find(source.CiteKey) is not null && snapshot.SummaryOf(target.Vault.Name, source.CiteKey) is null);
+        var findings = lint?.Snapshot?.Findings.Where(finding => finding.Vault == target.Vault.Name)
+            .GroupBy(finding => finding.Severity, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        return new(target.Vault.Name, target.Vault.Config.Title ?? target.Vault.Name, target.Vault.Config.Language,
+            catalog.Pages.Count, pending, findings, Timeline(snapshot, target, HomeEntries).Take(HomeEntries).ToArray());
+    }
+}

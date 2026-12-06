@@ -89,8 +89,12 @@
         };
         if (_currentVault is not null && _vaults.Any(vault => vault.Available && vault.Name == _currentVault))
         {
-            items.Add(new() { Title = Text["Nav_VaultHome"].Value, Href = ShellRoutes.Vault(_currentVault),
+            items.Add(new() { Title = Text["Nav_VaultHome"].Value, Href = ShellRoutes.Vault(_currentVault), Match = NavLinkMatch.All,
                               Icon = @<Icon Source="FeatherIcons.Home" /> });
+            items.Add(new() { Title = Text["Nav_Index"].Value, Href = ShellRoutes.VaultIndex(_currentVault),
+                              Icon = @<Icon Source="FeatherIcons.List" /> });
+            items.Add(new() { Title = Text["Nav_Timeline"].Value, Href = ShellRoutes.VaultTimeline(_currentVault),
+                              Icon = @<Icon Source="FeatherIcons.Clock" /> });
         }
         items.Add(new() { Title = Text["Nav_Sources"].Value, Href = ShellRoutes.Sources,
                           Icon = @<Icon Source="FeatherIcons.FileText" /> });
