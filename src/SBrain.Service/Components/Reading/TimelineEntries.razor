@@ -1,0 +1,43 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Entradas de log.md como cronología (IDX-028): operación, fecha, título, páginas que nombra y que aún existen, y su
+   commit. *@
+@if (Entries.Count == 0)
+{
+    <p>@Text["Reading_Timeline_Empty"]</p>
+}
+else
+{
+    <Timeline HeadingLevel="@HeadingLevel">
+        @foreach (var entry in Entries)
+        {
+            <TimelineItem Title="@($"{OperationLabel(entry.Operation)}: {entry.Title}")">
+                <TimeContent><time datetime="@entry.Date.ToString("yyyy-MM-dd")">@entry.Date.ToString("d", CultureInfo.CurrentCulture)</time></TimeContent>
+                <Byline>
+                    @if (entry.Commit is { Length: >= 7 } commit)
+                    {
+                        <span>@Text["Reading_Timeline_Commit"] <code>@commit[..7]</code></span>
+                    }
+                </Byline>
+                <ChildContent>
+                    @if (entry.Pages.Count > 0)
+                    {
+                        <ul class="list-inline mb-0">
+                            @foreach (var named in entry.Pages)
+                            {
+                                <li class="list-inline-item"><a href="@named.Href">@named.Title</a></li>
+                            }
+                        </ul>
+                    }
+                </ChildContent>
+            </TimelineItem>
+        }
+    </Timeline>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<TimelineEntry> Entries { get; set; } = [];
+    [Parameter] public int HeadingLevel { get; set; } = 3;
+
+    private string OperationLabel(string operation) => Text["Reading_Op_" + operation].Value;
+}

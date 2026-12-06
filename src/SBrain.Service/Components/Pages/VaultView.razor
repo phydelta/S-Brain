@@ -1,76 +1,127 @@
-@page "/vault/{vaultName}"
 @page "/vault/{vaultName}/page/{slug}"
 @attribute [Authorize]
 @inject ServiceContent Content
-@inject IStringLocalizer<ShellTexts> Text
+@inject IShellData ShellData
+@inject IStringLocalizer<ShellTexts> ShellText
+@inject IStringLocalizer<ReadingTexts> Text
 
-<ViewHeader Title="@(_page?.Frontmatter.Title ?? _vaultName)" Crumbs="_crumbs">
+@* Lectura de una página (UI-015 a UI-020). Las piezas del cuerpo vienen en el orden del documento: HTML ya saneado
+   (PageRenderer) y diagramas Mermaid en el sitio de su bloque. *@
+<ViewHeader Title="@(_reading?.Page.Frontmatter.Title ?? slug ?? _vaultName)" Crumbs="_crumbs">
     <Actions>
-        @if (_page is not null)
+        @if (_reading is not null)
         {
-            <Button Href="@EditorUrl(_page.Slug)">@Text["View_Page_Edit"]</Button>
+            <Button Href="@ShellRoutes.Editor(_vaultName, _reading.Page.Slug)">@ShellText["View_Page_Edit"]</Button>
         }
     </Actions>
 </ViewHeader>
-@if (_page is null)
+@if (_reading is null)
 {
-    <p>No existe la página solicitada.</p>
-    @if (_catalog is { } catalog)
-    {
-        <ul>
-        @foreach (var vaultPage in catalog.Pages)
+    <Alert Color="Color.Warning" HeadingLevel="2">
+<Heading>@Text["Reading_NotFound"]</Heading>
+<ChildContent>
+        @if (_vaultExists)
         {
-            <li><a href="@VaultPageUrl(vaultPage.Slug)">@vaultPage.Frontmatter.Title (@vaultPage.Slug)</a></li>
+            <a href="@ShellRoutes.VaultIndex(_vaultName)">@Text["Reading_NotFound_Index"]</a>
         }
-        </ul>
-    }
+        else
+        {
+            <a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a>
+        }
+    </ChildContent>
+</Alert>
 }
 else
 {
-    <dl>
-        <dt>Tipo</dt><dd>@_page.Frontmatter.Type</dd>
-        <dt>Idioma</dt><dd>@_page.Language</dd>
-        <dt>Resumen</dt><dd>@_page.Frontmatter.Summary</dd>
-    </dl>
-    @(_markup)
-    @foreach (var block in _page.MermaidBlocks)
-    {
-        <MermaidDiagram Source="@block.Source"
-                        Title="@block.AccessibleTitle"
-                        Description="@block.AccessibleDescription" />
-    }
+    <div class="row g-4">
+        <div class="col-12 col-xl-8 order-2 order-xl-1">
+            <LinkPreview ContentProvider="PreviewAsync" Selector="[data-sb-preview]" ValueAttribute="data-sb-preview"
+                         CacheContent="true" Class="sb-reading">
+                <article lang="@_reading.Page.Language" aria-label="@(_reading.Page.Frontmatter.Title ?? _reading.Page.Slug)">
+                    @foreach (var segment in _reading.Body.Segments)
+                    {
+                        @switch (segment)
+                        {
+                            case HtmlSegment html:
+                                <Prose Html="@html.Html" FullWidth="true" />
+                                break;
+                            case DiagramSegment diagram:
+                                <MermaidDiagram Source="@diagram.Block.Source"
+                                                Title="@diagram.Block.AccessibleTitle"
+                                                Description="@diagram.Block.AccessibleDescription"
+                                                InvalidReason="@InvalidReason(diagram.Block)" />
+                                break;
+                        }
+                    }
+                </article>
+            </LinkPreview>
+        </div>
+        <aside class="col-12 col-xl-4 order-1 order-xl-2" aria-label="@Text["Reading_Side"]">
+            <PageMetadataCard Metadata="_reading.Metadata" />
+            <PageBacklinksCard Groups="_reading.Backlinks" />
+            @if (_toc.Count > 1)
+            {
+                <TableOfContents Entries="_toc" MinLevel="1" MaxLevel="4" MinEntries="2" Sticky="true" Smooth="true"
+                                 Offset="16" Title="@Text["Reading_Toc"].Value" />
+            }
+        </aside>
+    </div>
 }
 
 @code {
     [Parameter] public string? vaultName { get; set; }
     [Parameter] public string? slug { get; set; }
     private string _vaultName = "";
+    private bool _vaultExists;
     private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
-    private VaultPage? _page;
-    private VaultPageCatalog? _catalog;
-    private string _html = "";
-    private MarkupString _markup;
-
-    private string VaultPageUrl(string slug) => "/vault/" + _vaultName + "/page/" + slug;
-    private string EditorUrl(string slug) => "/editar/" + _vaultName + "/" + slug;
+    private PageReading? _reading;
+    private IReadOnlyList<TocEntry> _toc = [];
 
     protected override void OnParametersSet()
     {
         _vaultName = vaultName ?? "";
-        _crumbs = slug is null ? [] : [new(_vaultName, ShellRoutes.Vault(_vaultName))];
+        _crumbs = [new(_vaultName, ShellRoutes.Vault(_vaultName))];
+        _reading = null;
+        _toc = [];
         var snapshot = Content.Read();
         var target = snapshot.Find(_vaultName);
-        if (target is null)
+        _vaultExists = target is not null;
+        if (target is null || slug is null || snapshot.Catalog(target).Find(slug) is not { } page)
         {
-            _catalog = null;
             return;
         }
-        _catalog = snapshot.Catalog(target);
-        _page = slug is null ? null : _catalog.Find(slug);
-        if (_page is not null)
+        var unavailable = ShellData.Vaults().Where(vault => !vault.Available).Select(vault => vault.Name).ToHashSet(StringComparer.Ordinal);
+        _reading = PageReading.Build(snapshot, target, page, unavailable, key => Text[key].Value);
+        _toc = _reading.Body.Headings.Select(heading => new TocEntry(heading.Id, heading.Text, heading.Level)).ToArray();
+    }
+
+    /// <summary>Un bloque que el núcleo ya sabe que no es válido no se envía a dibujar: se muestra su fuente y el
+    /// motivo (DIAG-017).</summary>
+    private static string? InvalidReason(MermaidBlock block) => block.Validation.Status is
+        MermaidValidationStatus.Invalid or MermaidValidationStatus.TooLarge or MermaidValidationStatus.TimedOut
+        ? block.Validation.Message : null;
+
+    private Task<RenderFragment?> PreviewAsync(string key, CancellationToken cancellationToken)
+    {
+        if (_reading?.Preview(key) is not { } preview)
         {
-            _html = Markdig.Markdown.ToHtml(_page.Body);
-            _markup = new MarkupString(_html);
+            return Task.FromResult<RenderFragment?>(null);
         }
+        RenderFragment fragment = @<div class="sb-preview">
+            <strong>@preview.Title</strong>
+            @if (!string.IsNullOrWhiteSpace(preview.Summary))
+            {
+                <p class="mb-1">@preview.Summary</p>
+            }
+            @if (preview.Reason is not null)
+            {
+                <p class="mb-1 sb-preview-reason">@preview.Reason</p>
+            }
+            @if (preview.CreateHref is not null)
+            {
+                <a href="@preview.CreateHref">@Text["Reading_Create"]</a>
+            }
+        </div>;
+        return Task.FromResult<RenderFragment?>(fragment);
     }
 }

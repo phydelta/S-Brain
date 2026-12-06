@@ -177,6 +177,106 @@ public sealed class VaultReferenceTests
         Assert.IsNull(pages.PrepareCreate("wiki", Page("[@manual]"), PageAuthor.Agent).Write);
     }
 
+    // ---- #42: lo que la web de lectura toma del núcleo ----
+
+    private ReferenceGraph ReferencesForReading()
+    {
+        var local = Vault("personal");
+        var neighbor = Vault("vecino");
+        Put(local, "wiki/destino.md", Page("## Real\n\nTexto.", "based_on: [base]\n"));
+        Put(local, "wiki/base.md", Page("Base."));
+        Put(local, "wiki/origen.md", Page(
+            "[[destino]] y [[destino#Real]] y [[destino#Falta]] y [[inexistente]] y [@manual] y ![[img.png]]", "based_on: [destino]\n"));
+        Put(local, "wiki/autoref.md", Page("[[autoref]] y [[destino]]"));
+        Put(local, "raw/assets/img.png", "x");
+        Put(neighbor, "wiki/b.md", Page("[[personal:destino]] [[personal:ambigua]]"));
+        Put(local, "wiki/x/ambigua.md", Page());
+        Put(local, "wiki/y/ambigua.md", Page());
+        return Pages(local, [neighbor], [("personal", "manual")]).InspectReferenceGraph();
+    }
+
+    [TestMethod]
+    public void IncomingReferences_DevuelveLasReferenciasDeLasQueSalenLosBacklinksSoloEnlacesYBasedOnResueltosOConSeccionRota()
+    {
+        var graph = ReferencesForReading();
+        var destino = graph.Pages.Single(page => page.Slug == "destino");
+
+        var entrantes = graph.IncomingReferences(destino).ToArray();
+
+        // origen: wikilink, wikilink con sección, sección rota y based_on; autoref y vecino: un wikilink cada uno.
+        CollectionAssert.AreEquivalent(new[]
+        {
+            ("origen", ReferenceKind.Wikilink, ReferenceState.Resolved), ("origen", ReferenceKind.Wikilink, ReferenceState.Resolved),
+            ("origen", ReferenceKind.Wikilink, ReferenceState.MissingSection), ("origen", ReferenceKind.BasedOn, ReferenceState.Resolved),
+            ("autoref", ReferenceKind.Wikilink, ReferenceState.Resolved), ("b", ReferenceKind.Wikilink, ReferenceState.Resolved)
+        }, entrantes.Select(reference => (reference.From.Slug, reference.Kind, reference.State)).ToArray());
+        Assert.IsTrue(entrantes.All(reference => reference.TargetVault == "personal" && reference.Target == "destino"));
+        // Ni citas, ni embeds, ni destinos que faltan o son ambiguos cuentan como entrantes de nada.
+        var todas = graph.Pages.SelectMany(page => graph.IncomingReferences(page)).ToArray();
+        Assert.IsTrue(todas.All(reference => reference.Kind is ReferenceKind.Wikilink or ReferenceKind.BasedOn));
+        Assert.IsTrue(todas.All(reference => reference.State is ReferenceState.Resolved or ReferenceState.MissingSection));
+        // Control positivo: el grafo sí contiene citas, embeds y referencias rotas que se han dejado fuera.
+        Assert.Contains(reference => reference.Kind == ReferenceKind.Citation, graph.References);
+        Assert.Contains(reference => reference.Kind == ReferenceKind.Embed, graph.References);
+        Assert.Contains(reference => reference.State == ReferenceState.MissingTarget, graph.References);
+        Assert.Contains(reference => reference.State == ReferenceState.Ambiguous, graph.References);
+    }
+
+    [TestMethod]
+    public void IncomingReferences_UnaPaginaSinEntrantesNoDevuelveNadaYUnaDesconocidaTampoco()
+    {
+        var graph = ReferencesForReading();
+        Assert.IsEmpty(graph.IncomingReferences(graph.Pages.Single(page => page.Slug == "origen")));
+        Assert.IsEmpty(graph.IncomingReferences(new ReferencePage("personal", "wiki/no-existe.md", "no-existe")));
+        Assert.IsEmpty(graph.IncomingReferences(new ReferencePage("otro", "wiki/destino.md", "destino")));
+    }
+
+    [TestMethod]
+    public void Backlinks_NoCambiaConIncomingReferences_SonLosOrigenesDistintosEnElMismoOrden()
+    {
+        var graph = ReferencesForReading();
+        var comprobadas = 0;
+        foreach (var page in graph.Pages)
+        {
+            // Oráculo independiente: el criterio original de Backlinks, calculado directamente desde las referencias.
+            var esperados = graph.References
+                .Where(reference => reference.Kind is ReferenceKind.Wikilink or ReferenceKind.BasedOn &&
+                    reference.State is ReferenceState.Resolved or ReferenceState.MissingSection &&
+                    reference.TargetVault == page.Vault && reference.TargetPath == page.Path)
+                .Select(reference => reference.From).Distinct().ToArray();
+            CollectionAssert.AreEqual(esperados, graph.Backlinks(page).ToArray(), $"{page.Vault}:{page.Slug}");
+            CollectionAssert.AreEqual(esperados, graph.IncomingReferences(page).Select(reference => reference.From).Distinct().ToArray());
+            comprobadas += esperados.Length;
+        }
+        Assert.IsGreaterThanOrEqualTo(4, comprobadas);
+        // Los huérfanos se calculan igual que antes: quien solo se enlaza a sí mismo lo es.
+        Assert.Contains(page => page.Slug == "autoref", graph.Orphans);
+        Assert.DoesNotContain(graph.Pages.Single(page => page.Slug == "destino"), graph.Orphans);
+    }
+
+    [TestMethod]
+    public void BodyStartLine_EsLaLineaDelMarkdownCompletoDondeEmpiezaElCuerpoYLaDeLosBloquesMermaid()
+    {
+        var local = Vault("personal");
+        // Frontmatter de seis líneas: el cuerpo empieza en la 7.
+        Put(local, "wiki/con-diagrama.md",
+            "---\ntype: concept\ntitle: T\nsummary: S\ntags: [a]\n---\nPrimera línea.\n\n```mermaid\nflowchart TD\n A-->B\n```\n");
+        Put(local, "wiki/crlf.md",
+            "---\r\ntype: concept\r\ntitle: T\r\n---\r\nTexto.\r\n\r\n```mermaid\r\nflowchart TD\r\n A-->B\r\n```\r\n");
+        var catalog = Pages(local).Inspect();
+
+        foreach (var (slug, esperada, fence) in new[] { ("con-diagrama", 7, 9), ("crlf", 5, 7) })
+        {
+            var page = catalog.Find(slug)!;
+            Assert.AreEqual(esperada, page.BodyStartLine, slug);
+            var lines = page.Markdown.ReplaceLineEndings("\n").Split('\n');
+            Assert.AreEqual(page.Body.ReplaceLineEndings("\n").Split('\n')[0], lines[page.BodyStartLine - 1], $"{slug}: la primera línea del cuerpo");
+            var block = Assert.ContainsSingle(page.MermaidBlocks);
+            Assert.AreEqual(fence, block.Line, slug);
+            Assert.AreEqual("```mermaid", lines[block.Line - 1], $"{slug}: el bloque Mermaid empieza en su fence");
+        }
+    }
+
     private DiscoveredVault Vault(string name) =>
         new(name, _root.FullName, _root.CreateSubdirectory(name).FullName, new VaultConfig(1, "es", null, null, null));
 

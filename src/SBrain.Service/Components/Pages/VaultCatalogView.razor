@@ -1,0 +1,89 @@
+@page "/vault/{vaultName}/indice"
+@attribute [Authorize]
+@inject ServiceContent Content
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Catálogo del vault por carpetas (IDX-013): el mismo contenido que index.md (título, tipo y resumen de cada página),
+   como árbol de carpetas y como tabla que se ordena y se filtra por tipo. *@
+<ViewHeader Title="@Text["Reading_Index_Title"].Value" Crumbs="_crumbs" />
+@if (_rows is null)
+{
+    <Alert Color="Color.Warning" HeadingLevel="2">
+<Heading>@Text["Reading_Vault_NotFound"]</Heading>
+<ChildContent>
+        <a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a>
+    </ChildContent>
+</Alert>
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-12 col-xl-4">
+            <h2 class="h5">@Text["Reading_Index_Folders"]</h2>
+            <TreeView TItem="CatalogNode" Items="_tree" ChildrenSelector="node => node.Children" TextSelector="node => node.Name"
+                      ItemHref="node => node.Href" @bind-ExpandedItems="_expanded" Label="@Text["Reading_Index_Folders"].Value">
+                <IconTemplate Context="node">
+                    <Icon Source="@(node.IsFolder ? FeatherIcons.Folder : FeatherIcons.FileText)" />
+                </IconTemplate>
+                <EndTemplate Context="node">
+                    @if (node.IsFolder)
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Secondary">@node.PageCount</Badge>
+                    }
+                </EndTemplate>
+            </TreeView>
+        </div>
+        <div class="col-12 col-xl-8">
+            <h2 class="h5">@Text["Reading_Index_Pages"]</h2>
+            <DataTable TItem="CatalogRow" Items="_rows" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+                       AriaLabel="@Text["Reading_Index_Pages"].Value" ItemKey="row => row.Slug">
+                <TemplateColumn TItem="CatalogRow" Title="@Text["Reading_Index_Col_Title"].Value"
+                                SortBy="@(DataTableSort<CatalogRow>.By(row => row.Title))" SearchValue="row => row.Title">
+                    <a href="@context.Href">@context.Title</a>
+                </TemplateColumn>
+                <TemplateColumn TItem="CatalogRow" Title="@Text["Reading_Index_Col_Type"].Value" Filterable="true"
+                                FilterPlaceholder="@Text["Reading_Index_FilterType"].Value"
+                                SortBy="@(DataTableSort<CatalogRow>.By(row => TypeLabel(row.Type)))"
+                                SearchValue="row => TypeLabel(row.Type)">
+                    @TypeLabel(context.Type)
+                </TemplateColumn>
+                <TemplateColumn TItem="CatalogRow" Title="@Text["Reading_Index_Col_Folder"].Value"
+                                SortBy="@(DataTableSort<CatalogRow>.By(row => row.Folder))" SearchValue="row => row.Folder">
+                    @(context.Folder.Length == 0 ? "/" : context.Folder)
+                </TemplateColumn>
+                <TemplateColumn TItem="CatalogRow" Title="@Text["Reading_Index_Col_Summary"].Value"
+                                SearchValue="row => row.Summary ?? string.Empty">
+                    @context.Summary
+                </TemplateColumn>
+            </DataTable>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+    private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
+    private IReadOnlyList<CatalogNode> _tree = [];
+    private IReadOnlyList<CatalogRow>? _rows;
+    private IReadOnlyCollection<CatalogNode> _expanded = [];
+
+    protected override void OnParametersSet()
+    {
+        var name = vaultName ?? "";
+        _crumbs = [new(name, ShellRoutes.Vault(name))];
+        _rows = null;
+        var snapshot = Content.Read();
+        if (snapshot.Find(name) is not { } target)
+        {
+            return;
+        }
+        var index = new VaultRepository(target.Vault.RepositoryPath).ReadIndex(target.Vault, target.Commit);
+        (_tree, _rows) = VaultOverview.Catalog(name, index);
+        _expanded = Folders(_tree).ToArray();
+    }
+
+    private static IEnumerable<CatalogNode> Folders(IEnumerable<CatalogNode> nodes) =>
+        nodes.Where(node => node.IsFolder).SelectMany(node => Folders(node.Children).Prepend(node));
+
+    private string TypeLabel(PageType? type) => type is null ? Text["Reading_Meta_NoType"].Value : Text["Reading_Type_" + type].Value;
+}

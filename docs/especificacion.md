@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.0.1 |
+| Versión | 2.1.0 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -50,6 +50,7 @@
 | 1.0.1 | 2026-12-05 | Aclara cómo truncar la primera línea de un mensaje de commit cuando un ámbito válido no deja espacio para el resumen (SYNC-037, ADR-0117). | #15 |
 | 2.0.0 | 2026-12-05 | Sustituye la igualdad de versiones mayores HTTP y MCP por versiones independientes; el estado público distingue ambas. Las entregas incrementales solo publican las rutas operativas, sin reducir el catálogo comprometido del hito (API-002, API-003, API-005, API-010, DEP-037, ADR-0118). | #16 |
 | 2.0.1 | 2026-12-05 | La web se construye con la librería de componentes Ph4Blazor, consumida solo desde nuget.org con licencia MIT y tema Bootstrap, sin fuentes privadas ni credenciales en el desarrollo, el CI ni la imagen Docker. Notas de DEP-004 y DEP-005 y riesgo nuevo en §15.5; ningún requisito cambia de significado (ADR-0119). | #39 |
+| 2.1.0 | 2026-12-06 | El documento aislado de render de Mermaid tiene su propia política de seguridad de contenidos: admite estilos en línea y ser incrustado solo por el propio origen, sin conexiones ni scripts en línea; el resto de respuestas conserva la política general (nota de SEC-038, ADR-0120, que sustituye a ADR-0094). | #42 |
 
 ### 0.2 Versionado
 
@@ -7469,11 +7470,11 @@ La web **NO DEBE** cargar ningún recurso que no sirva el propio servicio: ni im
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0076; ADR-0094; Gitea \#18 (histórico); Gitea \#20 (histórico) | Test | Aprobado |
+| DEBE | v0 | ADR-0076; ADR-0094; ADR-0120; Gitea \#18 (histórico); Gitea \#20 (histórico) | Test | Aprobado |
 
 Todas las respuestas de la web **DEBEN** llevar una política de seguridad de contenidos (`Content-Security-Policy`) que solo admita scripts, hojas de estilo, imágenes y conexiones del propio origen; sin scripts en línea salvo los que exija Blazor o el tema, con *nonce* o hash; sin elementos `<style>` en línea; con los atributos `style` admitidos (`style-src-attr 'unsafe-inline'`), y con `frame-ancestors 'none'`, además de `X-Content-Type-Options: nosniff`.
 
-*Notas:* los atributos `style` se admiten porque Blazor los fija al actualizar la página (ADR-0094). El contenido no los aporta: el saneado de SEC-036 no los conserva.
+*Notas:* los atributos `style` se admiten porque Blazor los fija al actualizar la página (ADR-0094, ADR-0120). El contenido no los aporta: el saneado de SEC-036 no los conserva. Única excepción: el documento aislado de render de Mermaid (`/mermaid/render.html`, DIAG-016) lleva su propia política, que admite estilos en línea y ser incrustado solo por el propio origen (`frame-ancestors 'self'`), sin conexiones (`connect-src 'none'`) ni scripts en línea; la página que muestra el diagrama conserva la política general (ADR-0120).
 
 #### SEC-039 — Ficheros de `raw/` sin ejecutar
 
@@ -10403,7 +10404,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | SEC-035 | Carpetas locales permitidas | DEBE | v0 | §10.7 | ADR-0076; MCP-034; MCP-035; Gitea \#18 (histórico) | Aprobado |
 | SEC-036 | HTML saneado | DEBE | v0 | §10.7 | ADR-0076; Gitea \#18 (histórico) | Aprobado |
 | SEC-037 | Sin recursos externos en la web | NO DEBE | v0 | §10.7 | ADR-0076; ADR-0004; DIAG-015; Gitea \#18 (histórico) | Aprobado |
-| SEC-038 | Política de seguridad de contenidos | DEBE | v0 | §10.7 | ADR-0076; ADR-0094; Gitea \#18 (histórico); Gitea \#20 (histórico) | Aprobado |
+| SEC-038 | Política de seguridad de contenidos | DEBE | v0 | §10.7 | ADR-0076; ADR-0094; ADR-0120; Gitea \#18 (histórico); Gitea \#20 (histórico) | Aprobado |
 | SEC-039 | Ficheros de `raw/` sin ejecutar | NO DEBE | v0 | §10.7 | ADR-0076; BIN-008; API-009; Gitea \#18 (histórico) | Aprobado |
 | SEC-040 | Contenido entre repositorios | DEBE | v0 | §10.8 | ADR-0078; QRY-015; LNK-010; Gitea \#18 (histórico) | Aprobado |
 | SEC-041 | Sin cifrado propio del contenido | NO DEBE | v0 | §10.8 | ADR-0077; ALC-012; ALC-028; Gitea \#18 (histórico) | Aprobado |

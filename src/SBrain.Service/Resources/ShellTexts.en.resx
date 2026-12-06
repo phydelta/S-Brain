@@ -61,4 +61,6 @@
   <data name="View_Editor" xml:space="preserve"><value>Edit {0}</value></data>
   <data name="View_Page_Edit" xml:space="preserve"><value>Edit page</value></data>
   <data name="PageTitleSuffix" xml:space="preserve"><value>S-Brain</value></data>
+  <data name="Nav_Index" xml:space="preserve"><value>Index</value></data>
+  <data name="Nav_Timeline" xml:space="preserve"><value>Timeline</value></data>
 </root>

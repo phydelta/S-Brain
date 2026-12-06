@@ -1,0 +1,101 @@
+@page "/vault/{vaultName}"
+@attribute [Authorize]
+@inject ServiceContent Content
+@inject VaultInstallation Installation
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Inicio de un vault (UI-013): título, idioma, páginas, fuentes pendientes, hallazgos del lint y últimas entradas de
+   la cronología. Las propuestas pendientes y las páginas no revisadas son de v1 y todavía no existen. *@
+<ViewHeader Title="@(_home?.Title ?? _vaultName)" Subtitle="@Subtitle" />
+@if (_home is null)
+{
+    <Alert Color="Color.Warning" HeadingLevel="2">
+<Heading>@Text["Reading_Vault_NotFound"]</Heading>
+<ChildContent>
+        <a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a>
+    </ChildContent>
+</Alert>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6 col-xl-3">
+            <Card Class="h-100"><CardBody>
+                <h2 class="h6">@Text["Reading_Home_Pages"]</h2>
+                <p class="display-6 mb-1">@_home.PageCount</p>
+                <a href="@ShellRoutes.VaultIndex(_vaultName)">@Text["Reading_Home_OpenIndex"]</a>
+            </CardBody></Card>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <Card Class="h-100"><CardBody>
+                <h2 class="h6">@Text["Reading_Home_PendingSources"]</h2>
+                <p class="display-6 mb-1">@_home.PendingSources</p>
+                <a href="@ShellRoutes.Sources">@Text["Reading_Home_OpenSources"]</a>
+            </CardBody></Card>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <Card Class="h-100"><CardBody>
+                <h2 class="h6">@Text["Reading_Home_Findings"]</h2>
+                @if (_home.Findings is null)
+                {
+                    <p class="mb-0">@Text["Reading_Home_NoLint"]</p>
+                }
+                else if (_home.Findings.Count == 0)
+                {
+                    <p class="mb-0">@Text["Reading_Home_NoFindings"]</p>
+                }
+                else
+                {
+                    <ul class="list-unstyled mb-0">
+                        @foreach (var severity in _home.Findings.OrderBy(pair => SeverityOrder(pair.Key)))
+                        {
+                            <li>
+                                <Badge Color="@SeverityColor(severity.Key)" Variant="BadgeVariant.Soft">@severity.Value</Badge>
+                                @SeverityLabel(severity.Key)
+                            </li>
+                        }
+                    </ul>
+                }
+            </CardBody></Card>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <Card Class="h-100"><CardBody>
+                <h2 class="h6">@Text["Reading_Home_Proposals"]</h2>
+                <p class="mb-0">@Text["Reading_Home_ProposalsV1"]</p>
+            </CardBody></Card>
+        </div>
+    </div>
+    <section aria-labelledby="ultimas">
+        <h2 id="ultimas" class="h4">@Text["Reading_Home_Latest"]</h2>
+        <TimelineEntries Entries="_home.LastEntries" />
+        <p><a href="@ShellRoutes.VaultTimeline(_vaultName)">@Text["Reading_Home_OpenTimeline"]</a></p>
+    </section>
+}
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+    private string _vaultName = "";
+    private VaultHomeData? _home;
+
+    private string? Subtitle => _home is null ? null : string.Format(Text["Reading_Home_Subtitle"].Value, _home.Name, _home.Language);
+
+    protected override void OnParametersSet()
+    {
+        _vaultName = vaultName ?? "";
+        var snapshot = Content.Read();
+        _home = snapshot.Find(_vaultName) is { } target
+            ? VaultOverview.Home(snapshot, target, Installation.Lint.Status) : null;
+    }
+
+    private static int SeverityOrder(string severity) => severity switch { "error" => 0, "warning" => 1, _ => 2 };
+
+    private static Color SeverityColor(string severity) => severity switch
+    {
+        "error" => Color.Danger,
+        "warning" => Color.Warning,
+        _ => Color.Secondary
+    };
+
+    private string SeverityLabel(string severity) =>
+        Text["Reading_Severity_" + severity] is { ResourceNotFound: false } label ? label.Value : severity;
+}

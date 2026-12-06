@@ -22,6 +22,19 @@ public static class ShellRoutes
     public static string VaultPage(string vault, string slug) =>
         Vault(vault) + "/page/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));
 
+    /// <summary>Catálogo del vault por carpetas (IDX-013).</summary>
+    public static string VaultIndex(string name) => Vault(name) + "/indice";
+
+    /// <summary>Cronología del vault (IDX-028).</summary>
+    public static string VaultTimeline(string name) => Vault(name) + "/cronologia";
+
+    /// <summary>Fuente en la lista de fuentes. La vista propia de una fuente (UI-030) es de otra issue: mientras
+    /// tanto se llega a su entrada de la lista (<see cref="SourceAnchor"/>).</summary>
+    public static string Source(string vault, string citeKey) => Sources + "#" + SourceAnchor(vault, citeKey);
+
+    /// <summary><c>id</c> de la entrada de una fuente en la lista de fuentes.</summary>
+    public static string SourceAnchor(string vault, string citeKey) => "fuente-" + vault + "-" + citeKey;
+
     public static string Editor(string vault, string slug) =>
         "/editar/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));
 

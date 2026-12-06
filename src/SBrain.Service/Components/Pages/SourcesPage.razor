@@ -12,7 +12,7 @@
         <ul>
         @foreach (var source in catalog.Sources)
         {
-            <li>@source.CiteKey — @source.Path (@(Content.TextInfo(vault, source).HasText ? "texto disponible" : "pendiente"))</li>
+            <li id="@ShellRoutes.SourceAnchor(vault.Vault.Name, source.CiteKey)">@source.CiteKey — @source.Path (@(Content.TextInfo(vault, source).HasText ? "texto disponible" : "pendiente"))</li>
         }
         </ul>
     </section>

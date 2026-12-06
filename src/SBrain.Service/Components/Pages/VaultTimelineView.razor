@@ -1,0 +1,63 @@
+@page "/vault/{vaultName}/cronologia"
+@attribute [Authorize]
+@inject ServiceContent Content
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Cronología del vault (IDX-028): las entradas de log.md, filtrables por operación y por fechas. *@
+<ViewHeader Title="@Text["Reading_Timeline_Title"].Value" Crumbs="_crumbs" />
+@if (_entries is null)
+{
+    <Alert Color="Color.Warning" HeadingLevel="2">
+<Heading>@Text["Reading_Vault_NotFound"]</Heading>
+<ChildContent>
+        <a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a>
+    </ChildContent>
+</Alert>
+}
+else
+{
+    <form class="row g-3 mb-4" @onsubmit:preventDefault role="search" aria-label="@Text["Reading_Timeline_Filters"]">
+        <div class="col-12 col-md-4">
+            <label class="form-label" for="filtro-operacion">@Text["Reading_Timeline_Operation"]</label>
+            <select id="filtro-operacion" class="form-select" @bind="_operation">
+                <option value="">@Text["Reading_Timeline_AllOperations"]</option>
+                @foreach (var operation in _entries.Select(entry => entry.Operation).Distinct().Order(StringComparer.Ordinal))
+                {
+                    <option value="@operation">@Text["Reading_Op_" + operation]</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-4">
+            <label class="form-label" for="filtro-desde">@Text["Reading_Timeline_Since"]</label>
+            <input id="filtro-desde" class="form-control" type="date" @bind="_since" />
+        </div>
+        <div class="col-6 col-md-4">
+            <label class="form-label" for="filtro-hasta">@Text["Reading_Timeline_Until"]</label>
+            <input id="filtro-hasta" class="form-control" type="date" @bind="_until" />
+        </div>
+    </form>
+    <TimelineEntries Entries="Visible" HeadingLevel="2" />
+}
+
+@code {
+    /// <summary>Entradas con el enlace a su commit calculado (una lectura de Git cada una).</summary>
+    private const int CommitLinks = 100;
+
+    [Parameter] public string? vaultName { get; set; }
+    private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
+    private IReadOnlyList<TimelineEntry>? _entries;
+    private string _operation = "";
+    private DateOnly? _since;
+    private DateOnly? _until;
+
+    private IReadOnlyList<TimelineEntry> Visible => VaultOverview.Filter(_entries ?? [],
+        _operation.Length == 0 ? null : new HashSet<string> { _operation }, _since, _until).ToArray();
+
+    protected override void OnParametersSet()
+    {
+        var name = vaultName ?? "";
+        _crumbs = [new(name, ShellRoutes.Vault(name))];
+        var snapshot = Content.Read();
+        _entries = snapshot.Find(name) is { } target ? VaultOverview.Timeline(snapshot, target, CommitLinks) : null;
+    }
+}

@@ -1,0 +1,15 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Enlace de los metadatos; si el destino no existe se marca con símbolo y texto, no solo con el color. *@
+@if (Link.Broken || Link.Href is null)
+{
+    <span class="sb-broken"><span>@Link.Label</span><span class="sb-mark" aria-hidden="true">⚠</span><span class="visually-hidden"> (@Text["Reading_Broken"])</span></span>
+}
+else
+{
+    <a href="@Link.Href">@Link.Label</a>
+}
+
+@code {
+    [Parameter, EditorRequired] public MetadataLink Link { get; set; } = default!;
+}

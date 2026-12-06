@@ -55,6 +55,10 @@ public sealed record VaultPage(
     bool IsUnsourced)
 {
     public IReadOnlyList<MermaidBlock> MermaidBlocks { get; init; } = [];
+
+    /// <summary>Línea (desde uno) del Markdown completo en la que empieza <see cref="Body"/>: las posiciones de
+    /// referencias y de bloques Mermaid son relativas al Markdown completo.</summary>
+    public int BodyStartLine { get; init; } = 1;
 }
 
 public sealed class VaultPageCatalog

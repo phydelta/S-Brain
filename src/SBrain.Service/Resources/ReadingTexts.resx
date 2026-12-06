@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Reading_HeadingAnchor" xml:space="preserve"><value>Enlace a esta sección</value></data>
+  <data name="Reading_Broken" xml:space="preserve"><value>referencia rota</value></data>
+  <data name="Reading_Unavailable" xml:space="preserve"><value>vault no disponible</value></data>
+  <data name="Reading_Reason_SourcePending" xml:space="preserve"><value>Fuente registrada, todavía sin página de resumen.</value></data>
+  <data name="Reading_Reason_Unavailable" xml:space="preserve"><value>El vault «{0}» existe, pero no está disponible ahora mismo.</value></data>
+  <data name="Reading_Reason_MissingSection" xml:space="preserve"><value>La página existe, pero no tiene la sección «{0}».</value></data>
+  <data name="Reading_Reason_Ambiguous" xml:space="preserve"><value>El slug «{0}» es ambiguo en «{1}».</value></data>
+  <data name="Reading_Reason_Unreadable" xml:space="preserve"><value>No se pudo leer el destino.</value></data>
+  <data name="Reading_Reason_SelfReference" xml:space="preserve"><value>La página no puede referenciarse a sí misma.</value></data>
+  <data name="Reading_Reason_InvalidSyntax" xml:space="preserve"><value>La referencia no cumple la gramática de enlaces.</value></data>
+  <data name="Reading_Reason_MissingSource" xml:space="preserve"><value>No existe la fuente «{0}» en «{1}».</value></data>
+  <data name="Reading_Reason_MissingImage" xml:space="preserve"><value>No existe la imagen «{0}» en «{1}».</value></data>
+  <data name="Reading_Reason_MissingPage" xml:space="preserve"><value>No existe la página «{0}» en «{1}».</value></data>
+  <data name="Reading_Create" xml:space="preserve"><value>Crear la página</value></data>
+  <data name="Reading_Diagram_Failed" xml:space="preserve"><value>No se pudo dibujar el diagrama.</value></data>
+  <data name="Reading_Diagram_HostOutdated" xml:space="preserve"><value>No se pudo cargar el módulo de dibujo del navegador (versión antigua en caché). Recarga la página con Ctrl+F5.</value></data>
+  <data name="Reading_Diagram_Loading" xml:space="preserve"><value>Dibujando el diagrama…</value></data>
+  <data name="Reading_Diagram_Unknown" xml:space="preserve"><value>Error desconocido al dibujar el diagrama.</value></data>
+  <data name="Reading_Meta_Title" xml:space="preserve"><value>Detalles de la página</value></data>
+  <data name="Reading_Meta_Invalid" xml:space="preserve"><value>El frontmatter no es válido</value></data>
+  <data name="Reading_Meta_Type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Reading_Meta_NoType" xml:space="preserve"><value>Sin tipo válido</value></data>
+  <data name="Reading_Meta_Language" xml:space="preserve"><value>Idioma</value></data>
+  <data name="Reading_Meta_Summary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="Reading_Meta_Tags" xml:space="preserve"><value>Etiquetas</value></data>
+  <data name="Reading_Meta_Source" xml:space="preserve"><value>Fuente</value></data>
+  <data name="Reading_Meta_Sources" xml:space="preserve"><value>Fuentes</value></data>
+  <data name="Reading_Meta_BasedOn" xml:space="preserve"><value>Basada en</value></data>
+  <data name="Reading_Meta_Created" xml:space="preserve"><value>Creada</value></data>
+  <data name="Reading_Meta_Updated" xml:space="preserve"><value>Último cambio</value></data>
+  <data name="Reading_Meta_ChangedBy" xml:space="preserve"><value>Cambio de</value></data>
+  <data name="Reading_Meta_External" xml:space="preserve"><value>Edición externa</value></data>
+  <data name="Reading_Meta_Reviewed" xml:space="preserve"><value>Revisada</value></data>
+  <data name="Reading_Type_Entity" xml:space="preserve"><value>Entidad</value></data>
+  <data name="Reading_Type_Concept" xml:space="preserve"><value>Concepto</value></data>
+  <data name="Reading_Type_Source" xml:space="preserve"><value>Fuente</value></data>
+  <data name="Reading_Type_Synthesis" xml:space="preserve"><value>Síntesis</value></data>
+  <data name="Reading_Type_Diagram" xml:space="preserve"><value>Diagrama</value></data>
+  <data name="Reading_Actor_Owner" xml:space="preserve"><value>Propietario</value></data>
+  <data name="Reading_Actor_Agent" xml:space="preserve"><value>Agente</value></data>
+  <data name="Reading_Actor_System" xml:space="preserve"><value>Sistema</value></data>
+  <data name="Reading_Yes" xml:space="preserve"><value>Sí</value></data>
+  <data name="Reading_No" xml:space="preserve"><value>No</value></data>
+  <data name="Reading_Backlinks_Title" xml:space="preserve"><value>Enlaces entrantes</value></data>
+  <data name="Reading_Backlinks_None" xml:space="preserve"><value>Ninguna página enlaza con esta.</value></data>
+  <data name="Reading_Backlinks_Wikilink" xml:space="preserve"><value>Enlaces</value></data>
+  <data name="Reading_Backlinks_BasedOn" xml:space="preserve"><value>Basadas en esta página</value></data>
+  <data name="Reading_NotFound" xml:space="preserve"><value>No existe la página solicitada</value></data>
+  <data name="Reading_NotFound_Index" xml:space="preserve"><value>Ver el catálogo del vault</value></data>
+  <data name="Reading_NotFound_Home" xml:space="preserve"><value>Volver a los vaults</value></data>
+  <data name="Reading_Side" xml:space="preserve"><value>Información de la página</value></data>
+  <data name="Reading_Toc" xml:space="preserve"><value>En esta página</value></data>
+  <data name="Reading_Vault_NotFound" xml:space="preserve"><value>No existe el vault solicitado</value></data>
+  <data name="Reading_Timeline_Empty" xml:space="preserve"><value>No hay entradas en la cronología.</value></data>
+  <data name="Reading_Timeline_Commit" xml:space="preserve"><value>Commit</value></data>
+  <data name="Reading_Timeline_Title" xml:space="preserve"><value>Cronología</value></data>
+  <data name="Reading_Timeline_Filters" xml:space="preserve"><value>Filtros de la cronología</value></data>
+  <data name="Reading_Timeline_Operation" xml:space="preserve"><value>Operación</value></data>
+  <data name="Reading_Timeline_AllOperations" xml:space="preserve"><value>Todas las operaciones</value></data>
+  <data name="Reading_Timeline_Since" xml:space="preserve"><value>Desde</value></data>
+  <data name="Reading_Timeline_Until" xml:space="preserve"><value>Hasta</value></data>
+  <data name="Reading_Op_ingest" xml:space="preserve"><value>Ingesta</value></data>
+  <data name="Reading_Op_query" xml:space="preserve"><value>Consulta</value></data>
+  <data name="Reading_Op_register" xml:space="preserve"><value>Registro de fuente</value></data>
+  <data name="Reading_Op_retire" xml:space="preserve"><value>Retirada</value></data>
+  <data name="Reading_Op_rename" xml:space="preserve"><value>Renombrado</value></data>
+  <data name="Reading_Op_delete" xml:space="preserve"><value>Borrado</value></data>
+  <data name="Reading_Home_Subtitle" xml:space="preserve"><value>Vault «{0}» · idioma {1}</value></data>
+  <data name="Reading_Home_Pages" xml:space="preserve"><value>Páginas</value></data>
+  <data name="Reading_Home_OpenIndex" xml:space="preserve"><value>Ver el catálogo</value></data>
+  <data name="Reading_Home_PendingSources" xml:space="preserve"><value>Fuentes pendientes de ingerir</value></data>
+  <data name="Reading_Home_OpenSources" xml:space="preserve"><value>Ver las fuentes</value></data>
+  <data name="Reading_Home_Findings" xml:space="preserve"><value>Hallazgos del lint</value></data>
+  <data name="Reading_Home_NoLint" xml:space="preserve"><value>El lint todavía no ha producido resultados.</value></data>
+  <data name="Reading_Home_NoFindings" xml:space="preserve"><value>Sin hallazgos.</value></data>
+  <data name="Reading_Home_Proposals" xml:space="preserve"><value>Propuestas pendientes</value></data>
+  <data name="Reading_Home_ProposalsV1" xml:space="preserve"><value>Las propuestas llegan en la versión 1.</value></data>
+  <data name="Reading_Home_Latest" xml:space="preserve"><value>Últimas entradas de la cronología</value></data>
+  <data name="Reading_Home_OpenTimeline" xml:space="preserve"><value>Ver la cronología completa</value></data>
+  <data name="Reading_Severity_error" xml:space="preserve"><value>Errores</value></data>
+  <data name="Reading_Severity_warning" xml:space="preserve"><value>Avisos</value></data>
+  <data name="Reading_Severity_info" xml:space="preserve"><value>Informativos</value></data>
+  <data name="Reading_Index_Title" xml:space="preserve"><value>Catálogo</value></data>
+  <data name="Reading_Index_Folders" xml:space="preserve"><value>Carpetas</value></data>
+  <data name="Reading_Index_Pages" xml:space="preserve"><value>Páginas del vault</value></data>
+  <data name="Reading_Index_Col_Title" xml:space="preserve"><value>Título</value></data>
+  <data name="Reading_Index_Col_Type" xml:space="preserve"><value>Tipo</value></data>
+  <data name="Reading_Index_Col_Folder" xml:space="preserve"><value>Carpeta</value></data>
+  <data name="Reading_Index_Col_Summary" xml:space="preserve"><value>Resumen</value></data>
+  <data name="Reading_Index_FilterType" xml:space="preserve"><value>Filtrar por tipo</value></data>
+</root>
