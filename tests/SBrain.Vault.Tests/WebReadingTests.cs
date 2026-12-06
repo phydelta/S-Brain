@@ -75,6 +75,7 @@ public sealed class WebReadingTests : BunitContext
         PrepararJs(tema);
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
+        Services.AddScoped<NewPageLauncher>();
         if (instalacion is not null)
         {
             Services.AddSingleton(instalacion.Content);

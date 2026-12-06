@@ -81,6 +81,9 @@ public sealed class VaultPageCatalog
     public VaultPage? Find(string slug) => _bySlug.GetValueOrDefault(slug);
 }
 
+/// <summary>Borrador de una página preparado para la vista previa: la página y sus referencias resueltas.</summary>
+public sealed record PageDraftPreview(VaultPage Page, IReadOnlyList<VaultReference> References);
+
 public sealed record PreparedPageWrite(string Path, string Slug, ReadOnlyMemory<byte> Utf8);
 
 public sealed class PageWriteResult

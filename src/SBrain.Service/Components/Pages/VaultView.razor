@@ -38,21 +38,7 @@ else
             <LinkPreview ContentProvider="PreviewAsync" Selector="[data-sb-preview]" ValueAttribute="data-sb-preview"
                          CacheContent="true" Class="sb-reading">
                 <article lang="@_reading.Page.Language" aria-label="@(_reading.Page.Frontmatter.Title ?? _reading.Page.Slug)">
-                    @foreach (var segment in _reading.Body.Segments)
-                    {
-                        @switch (segment)
-                        {
-                            case HtmlSegment html:
-                                <Prose Html="@html.Html" FullWidth="true" />
-                                break;
-                            case DiagramSegment diagram:
-                                <MermaidDiagram Source="@diagram.Block.Source"
-                                                Title="@diagram.Block.AccessibleTitle"
-                                                Description="@diagram.Block.AccessibleDescription"
-                                                InvalidReason="@InvalidReason(diagram.Block)" />
-                                break;
-                        }
-                    }
+                    <PageBody Body="_reading.Body" />
                 </article>
             </LinkPreview>
         </div>
@@ -94,12 +80,6 @@ else
         _reading = PageReading.Build(snapshot, target, page, unavailable, key => Text[key].Value);
         _toc = _reading.Body.Headings.Select(heading => new TocEntry(heading.Id, heading.Text, heading.Level)).ToArray();
     }
-
-    /// <summary>Un bloque que el núcleo ya sabe que no es válido no se envía a dibujar: se muestra su fuente y el
-    /// motivo (DIAG-017).</summary>
-    private static string? InvalidReason(MermaidBlock block) => block.Validation.Status is
-        MermaidValidationStatus.Invalid or MermaidValidationStatus.TooLarge or MermaidValidationStatus.TimedOut
-        ? block.Validation.Message : null;
 
     private Task<RenderFragment?> PreviewAsync(string key, CancellationToken cancellationToken)
     {

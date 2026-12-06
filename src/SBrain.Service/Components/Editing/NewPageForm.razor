@@ -1,0 +1,111 @@
+@inject ServiceContent Content
+@inject IShellData ShellData
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Crear una página (UI-038): pide el vault, la carpeta de wiki/ (existente o nueva), el tipo y el título, y enseña el
+   slug que derivará el núcleo (VAULT-012) mientras se escribe, con aviso si ya existe. Se abre con NewPageLauncher en el
+   ModalHost del marco; al aceptar devuelve la ruta del editor en modo creación. *@
+<EditForm Model="_input" OnSubmit="Accept" FormName="nueva-pagina">
+    <ModalBody>
+        <FormField Label="@Text["New_Vault"]">
+            <FormSelect TValue="string" @bind-Value="_input.Vault" @bind-Value:after="VaultChanged">
+                @foreach (var vault in _vaults)
+                {
+                    <option value="@vault.Name">@vault.Title</option>
+                }
+            </FormSelect>
+        </FormField>
+        <FormField Label="@Text["New_Folder"]" Help="@Text["New_Folder_Help"]">
+            <Select TItem="string" TValue="string" Items="_folders" @bind-Value="_input.Folder" @bind-Value:after="Update"
+                    AllowCreate="true" CreateItem="NewPagePlan.NormalizeFolder" Placeholder="@Text["New_Folder_Placeholder"]" />
+        </FormField>
+        <FormField Label="@Text["New_Type"]">
+            <FormSelect TValue="string" @bind-Value="_input.Type" @bind-Value:after="Update">
+                @foreach (var type in FrontmatterDraft.Types)
+                {
+                    <option value="@type">@Text["Type_" + type]</option>
+                }
+            </FormSelect>
+        </FormField>
+        <FormField Label="@Text["New_Title"]" InputId="nueva-pagina-titulo">
+            <input id="nueva-pagina-titulo" class="form-control" autocomplete="off" autofocus @bind="_input.Title" @bind:event="oninput" @bind:after="Update" />
+        </FormField>
+        <div role="status" aria-live="polite">
+            @if (_plan is { Title.Length: > 0 })
+            {
+                @if (_plan.SlugValid)
+                {
+                    <p class="mb-1">@string.Format(Text["New_Slug"].Value, _plan.Slug)</p>
+                }
+                else
+                {
+                    <p class="mb-1 text-danger">@Text["New_Slug_Invalid"]</p>
+                }
+                @if (_plan.SlugExists)
+                {
+                    <Alert Color="Color.Warning" HeadingLevel="3">@string.Format(Text["New_Slug_Exists"].Value, _plan.Slug)</Alert>
+                }
+            }
+            @if (_plan is { FolderValid: false })
+            {
+                <p class="mb-1 text-danger">@Text["New_Folder_Invalid"]</p>
+            }
+        </div>
+    </ModalBody>
+    <ModalFooter>
+        <Button Variant="ButtonVariant.Outline" Color="Color.Secondary" OnClick="Cancel">@Text["Cancel"]</Button>
+        <Button Type="ButtonType.Submit" Disabled="@(_plan?.CanCreate != true)">@Text["New_Create"]</Button>
+    </ModalFooter>
+</EditForm>
+
+@code {
+    private sealed class Input
+    {
+        public string Vault { get; set; } = "";
+        public string Folder { get; set; } = "wiki";
+        public string Type { get; set; } = "concept";
+        public string Title { get; set; } = "";
+    }
+
+    private readonly Input _input = new();
+    private IReadOnlyList<ShellVault> _vaults = [];
+    private IReadOnlyList<string> _folders = ["wiki"];
+    private NewPagePlan? _plan;
+
+    [CascadingParameter] private ModalReference? Modal { get; set; }
+
+    /// <summary>Vault con el que se abre el diálogo (el de la vista actual); sin él, el primero disponible.</summary>
+    [Parameter] public string? Vault { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _vaults = ShellData.Vaults().Where(vault => vault.Available).ToArray();
+        _input.Vault = _vaults.Any(vault => vault.Name == Vault) ? Vault! : _vaults.FirstOrDefault()?.Name ?? "";
+        VaultChanged();
+    }
+
+    private void VaultChanged()
+    {
+        var snapshot = Content.Read();
+        _folders = snapshot.Find(_input.Vault) is { } target ? NewPagePlan.Folders(snapshot, target) : ["wiki"];
+        if (!_folders.Contains(_input.Folder))
+        {
+            _input.Folder = "wiki";
+        }
+        Update();
+    }
+
+    private void Update() =>
+        _plan = _input.Vault.Length == 0 ? null : NewPagePlan.Create(Content.Read(), _input.Vault, _input.Folder, _input.Type, _input.Title);
+
+    private void Accept()
+    {
+        Update();
+        if (_plan?.Href is { } href)
+        {
+            Modal?.Close(ModalResult.Ok(href));
+        }
+    }
+
+    private void Cancel() => Modal?.Cancel();
+}

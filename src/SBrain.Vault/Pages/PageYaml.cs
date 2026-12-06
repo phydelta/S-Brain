@@ -72,7 +72,9 @@ internal static partial class PageYaml
             parser.Consume<StreamEnd>();
             complete = true;
         }
-        catch (YamlException ex)
+        // El analizador léxico de YamlDotNet lanza InvalidOperationException (no YamlException)
+        // ante, por ejemplo, una lista de flujo sin cerrar.
+        catch (Exception ex) when (ex is YamlException or InvalidOperationException)
         {
             error(currentField, $"YAML inválido: {ex.Message}", "invalid_yaml");
         }

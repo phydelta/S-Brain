@@ -1,7 +1,7 @@
 /* Solo lo propio de S-Brain: la base (reset, tipografía, colores) y el marco los dan el tema y Ph4Layout. */
 .skip-link { position: absolute; z-index: 2000; margin: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bs-body-bg); }
 #contenido:focus { outline: none; }
-textarea { width: 100%; min-height: 24rem; box-sizing: border-box; font-family: Consolas, monospace; }
+textarea { width: 100%; box-sizing: border-box; font-family: Consolas, monospace; }
 pre { max-width: 100%; overflow: auto; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); padding: 0.75rem; }
 figure img { max-width: 100%; }
 section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); padding: 1rem; margin: 1rem 0; }
@@ -27,3 +27,9 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-diagram-error { color: var(--bs-danger-text-emphasis, var(--bs-danger)); }
 /* Iframe aislado de Mermaid: con maquetación (para medir el texto) pero fuera de la vista y sin interacción. */
 .sb-render-frame { position: absolute; inset-inline-start: -10000px; top: 0; width: 1280px; height: 960px; border: 0; visibility: hidden; pointer-events: none; }
+
+/* Editor de páginas (#43): dos paneles que se apilan en pantallas estrechas; cada uno desplaza su contenido. */
+.sb-editor-split { min-height: 36rem; }
+.sb-editor-pane { padding: 0.5rem 0.75rem; }
+.sb-code-editor { --p4b-code-editor-min-height: 22rem; --p4b-code-editor-max-height: 60vh; }
+.sb-merge { margin: 1rem 0; }

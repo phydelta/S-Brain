@@ -159,6 +159,11 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         {
             throw new InvalidDataException($"{Path.GetFileName(path)}: YAML no válido en la línea {error.Start.Line}.", error);
         }
+        // El analizador léxico de YamlDotNet lanza InvalidOperationException (p. ej. lista sin cerrar), sin posición.
+        catch (InvalidOperationException error)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)}: YAML no válido.", error);
+        }
         throw new InvalidDataException($"{Path.GetFileName(path)}: se requiere un único documento YAML de tipo objeto.");
     }
 

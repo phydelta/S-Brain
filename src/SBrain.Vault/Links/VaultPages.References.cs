@@ -39,6 +39,32 @@ public sealed partial class VaultPages
         return new ReferenceGraph(pages, references, sourceEvidence, diagnostics);
     }
 
+    /// <summary>
+    /// Prepara un borrador para mostrarlo sin guardarlo (UI-033, DIAG-020): la página tal como la leería el núcleo y el
+    /// estado de las referencias de su cuerpo, calculado con las mismas reglas que al validar una escritura. No
+    /// escribe nada ni invoca al validador Mermaid: los bloques quedan sin validar y el render del diagrama informa
+    /// del error del analizador.
+    /// </summary>
+    /// <param name="pagePath">Ruta relativa al vault (<c>wiki/…/slug.md</c>) que tendría la página.</param>
+    /// <param name="markdown">Página completa, con su bloque de frontmatter.</param>
+    public PageDraftPreview PreviewDraft(string pagePath, string markdown)
+    {
+        ArgumentNullException.ThrowIfNull(pagePath);
+        ArgumentNullException.ThrowIfNull(markdown);
+        var document = PageDocument.Parse(pagePath, markdown, _vault.Name);
+        var slug = IsWikiPagePath(pagePath) ? SlugOf(pagePath) : null;
+        var scans = new Dictionary<string, WikiScan>(StringComparer.Ordinal);
+        var references = new List<VaultReference>();
+        var problems = new List<PageDiagnostic>();
+        var hasReference = CheckReferences(document, pagePath, slug, scans, problems);
+        _ = CheckBodyReferences(document, pagePath, slug, scans, proposed: true, references).ToList();
+        var blocks = PageMermaid.Check(document, pagePath, slug, null, problems, writing: false);
+        var page = new VaultPage(pagePath, slug ?? "", markdown, document.Body,
+            document.Frontmatter.Language ?? _vault.Config.Language, document.Frontmatter, !hasReference)
+        { MermaidBlocks = blocks, BodyStartLine = document.BodyStartLine };
+        return new PageDraftPreview(page, references.AsReadOnly());
+    }
+
     private IEnumerable<PageDiagnostic> CheckBodyReferences(PageDocument document, string path, string? slug,
         Dictionary<string, WikiScan> scans, bool proposed, List<VaultReference>? output = null)
     {

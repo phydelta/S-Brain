@@ -1,5 +1,6 @@
 @inject IShellSearch Search
 @inject HotkeyService Hotkeys
+@inject NewPageLauncher NewPage
 @inject IStringLocalizer<ShellTexts> Text
 
 @* Paleta de órdenes (Ctrl+K): salta a una página de los vaults o a una vista, o ejecuta una acción. «/» la abre
@@ -38,6 +39,7 @@
             new(Text["Nav_Conflicts"].Value, null, ShellRoutes.Conflicts),
             new(Text["Nav_Sync"].Value, null, ShellRoutes.Sync),
             new(Text["Nav_Search"].Value, null, ShellRoutes.Search),
+            new(Text["Palette_Action_NewPage"].Value, null, null, PaletteAction.NewPage),
             new(Text["Palette_Action_Shortcuts"].Value, null, null, PaletteAction.ShowShortcuts)
         };
         destinations.InsertRange(1, Vaults.Where(vault => vault.Available)
@@ -63,12 +65,15 @@
         return Task.FromResult<IEnumerable<CommandGroup<PaletteEntry>>>(groups);
     }
 
-    private Task SelectedAsync(PaletteEntry entry)
+    private async Task SelectedAsync(PaletteEntry entry)
     {
         if (entry.Action == PaletteAction.ShowShortcuts)
         {
             Hotkeys.ShowHelp();
         }
-        return Task.CompletedTask;
+        else if (entry.Action == PaletteAction.NewPage)
+        {
+            await NewPage.OpenAsync(CurrentVault);
+        }
     }
 }

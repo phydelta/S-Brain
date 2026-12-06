@@ -92,7 +92,9 @@ internal sealed class ContentSnapshot
         .Where(page => page.SummaryOf == new SourceReference(vault, citeKey))
         .OrderBy(page => page.PageSlug, StringComparer.Ordinal).FirstOrDefault();
 
-    private VaultPages Pages(VaultRevision target) => new(target.Vault,
+    /// <summary>Páginas del vault ancladas a los commits de esta instantánea. Con <paramref name="mermaid"/> se validan
+    /// los bloques Mermaid al preparar una escritura (el editor lo necesita; la lectura no).</summary>
+    internal VaultPages Pages(VaultRevision target, IMermaidValidator? mermaid = null) => new(target.Vault,
         (vault, key) => Catalogs.TryGetValue(vault, out var catalog) && catalog.Find(key) is not null,
-        _unique.Values.Where(item => item.Vault.Name != target.Vault.Name).Select(item => item.Vault), null, _revisions);
+        _unique.Values.Where(item => item.Vault.Name != target.Vault.Name).Select(item => item.Vault), mermaid, _revisions);
 }

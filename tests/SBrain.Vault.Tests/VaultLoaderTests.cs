@@ -59,6 +59,31 @@ public sealed class VaultLoaderTests
     }
 
     [TestMethod]
+    [Description("REPO-019/ALC-026 - una lista sin cerrar da invalid_yaml y no lanza excepción (YamlDotNet lanza InvalidOperationException)")]
+    public void LoadUnclosedList_ReturnsInvalidYamlWithoutThrowing()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "sbrain-vault-yaml-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var invalido = Path.Combine(directory, "sin-cerrar.yaml");
+            File.WriteAllText(invalido, "version: 1\nlanguage: [es\n");
+            var valido = Path.Combine(directory, "cerrado.yaml");
+            File.WriteAllText(valido, "version: 1\nlanguage: es\n");
+
+            var result = new VaultLoader().LoadFile(invalido);
+
+            Assert.IsFalse(result.IsValid);
+            AssertError(result, "document", "$", "invalid_yaml");
+            Assert.IsTrue(new VaultLoader().LoadFile(valido).IsValid, "Control positivo: el mismo documento cerrado se acepta.");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
     [Description("REPO-018/REPO-019 - versión no admitida")]
     public void LoadUnsupportedVersion_ReturnsStructuredError()
     {

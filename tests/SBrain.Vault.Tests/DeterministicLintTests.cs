@@ -155,6 +155,25 @@ public sealed class DeterministicLintTests
         Assert.AreEqual(string.Empty, fixture.Git("status", "--porcelain", "--untracked-files=all"));
     }
 
+    [TestMethod]
+    [Description("LINT: una página con una lista YAML sin cerrar da frontmatter-invalid y no rompe el lint; la válida no se señala")]
+    public void FrontmatterConListaSinCerrarDaFrontmatterInvalidSinExcepcion()
+    {
+        using var fixture = new DerivedFixture();
+        fixture.CreateVault("cuaderno", "es");
+        fixture.Write("cuaderno/wiki/rota.md", "---\ntype: concept\ntitle: [sin cerrar\n---\ncontenido\n");
+        fixture.Write("cuaderno/wiki/sana.md", DerivedFixture.Note("Sana", "contenido"));
+        fixture.Commit();
+        var lint = new DeterministicLint([new("contenido", fixture.Repo)], fixture.State);
+
+        var snapshot = Run(lint);
+
+        var invalida = Assert.ContainsSingle(snapshot.Findings.Where(item => item.Rule == "frontmatter-invalid"));
+        Assert.AreEqual("wiki/rota.md", invalida.Path);
+        Assert.IsFalse(snapshot.Findings.Any(item => item.Rule == "check-failed"),
+            string.Join("; ", snapshot.Findings.Where(item => item.Rule == "check-failed").Select(item => item.Details?["reason"])));
+    }
+
     private static LintSnapshot Run(DeterministicLint lint)
     {
         var result = lint.Run();

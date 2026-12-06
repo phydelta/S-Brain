@@ -1,0 +1,87 @@
+@implements IAsyncDisposable
+
+@* Editor de una página (UI-032 a UI-042, DIAG-020): formulario de frontmatter, texto Markdown con resaltado y vista
+   previa en vivo con el mismo render que la lectura. La lógica vive en PageEditor.razor.cs y en PageEditing; aquí solo
+   la composición. *@
+<Hotkey Keys="Mod+S" Group="@ShellText["Hotkey_Group_Editing"]" Description="@ShellText["Hotkey_Save"]"
+        AllowInInputs="true" OnPressed="SaveFromKeyboardAsync" Enabled="@(_open is { Status: not PageOpenStatus.VaultMissing })" />
+@if (_open is null or { Status: PageOpenStatus.VaultMissing })
+{
+    <Alert Color="Color.Warning" HeadingLevel="2">
+        <Heading>@Text["Editor_VaultMissing"]</Heading>
+        <ChildContent><a href="@ShellRoutes.Home">@Text["Editor_VaultMissing_Home"]</a></ChildContent>
+    </Alert>
+}
+else
+{
+    @if (_creating)
+    {
+        <Alert Color="Color.Info" HeadingLevel="2">
+            <ChildContent>@string.Format(Text["Editor_Creating"].Value, _slug, _folder)</ChildContent>
+        </Alert>
+    }
+    @if (_conflict)
+    {
+        <MergePanel BaseText="@_original" CurrentText="@_conflictCurrent" MineText="@_text"
+                    OnResolved="ResolveConflictAsync" OnSaveAsNew="SaveAsNewAsync" />
+    }
+    @if (_errors.Count > 0)
+    {
+        <Alert Color="Color.Danger" HeadingLevel="2">
+            <Heading>@Text["Editor_SaveFailed"]</Heading>
+            <ChildContent><ul class="mb-0">@foreach (var error in _errors) { <li>@error</li> }</ul></ChildContent>
+        </Alert>
+    }
+    <EditorToolbar Disabled="_conflict" Saving="_saving" CanDiscard="@(_text != _saved)" OnFormat="FormatAsync"
+                   OnValidate="ValidateAsync" OnSave="SaveAsync" OnDiscard="DiscardAsync" />
+    <SplitPane StackBelow="Breakpoint.Large" StorageKey="sbrain-editor" Class="sb-editor-split">
+        <SplitPanel Size="55%" MinSize="30%">
+            <div class="sb-editor-pane">
+                <details class="mb-3" open>
+                    <summary class="h6">@Text["Editor_Frontmatter"]</summary>
+                    <FrontmatterForm Draft="_draft" Available="_formAvailable" Problem="@_formProblem" Options="_options"
+                                     Issues="_issues" OnChanged="FormChangedAsync" />
+                </details>
+                <FormField Label="@Text["Editor_Text"]" Help="@Text["Editor_Text_Help"]">
+                    <CodeEditor Value="@_text" ValueChanged="TextChangedAsync" @ref="_editor" Language="CodeEditorLanguage.Markdown"
+                                LineWrapping="true" DebounceMilliseconds="@EditorDebounce" Diagnostics="_margin"
+                                ReadOnly="_conflict" AriaLabel="@Text["Editor_Text"]" Class="sb-code-editor" />
+                </FormField>
+                <FormField Label="@Text["Editor_Description"]" Help="@string.Format(Text["Editor_Description_Help"].Value, _description.Length, PageEditing.MaxDescription)">
+                    <FormInput @bind-Value="_description" maxlength="@PageEditing.MaxDescription" />
+                    <FieldProblems Field="description" Issues="_issues" />
+                </FormField>
+                @if (_issues.Count > 0)
+                {
+                    <section aria-label="@Text["Editor_Issues"]">
+                        <h2 class="h6">@Text["Editor_Issues"] (@_issues.Count)</h2>
+                        <ul class="list-unstyled mb-0">
+                            @foreach (var issue in _issues)
+                            {
+                                <li class="@(issue.Severity == EditorIssueSeverity.Error ? "text-danger" : "text-warning")">
+                                    @if (issue.Line is { } line)
+                                    {
+                                        <button type="button" class="btn btn-link p-0 align-baseline"
+                                                @onclick="() => GoToAsync(issue)">@string.Format(Text["Editor_Line"].Value, line)</button>
+                                    }
+                                    @issue.Message
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        </SplitPanel>
+        <SplitPanel MinSize="20%">
+            <div class="sb-editor-pane" aria-label="@Text["Editor_Preview"]" role="region">
+                <h2 class="h6">@Text["Editor_Preview"]</h2>
+                @if (_preview is not null)
+                {
+                    <article class="sb-reading" lang="@_previewLanguage">
+                        <PageBody Body="_preview" />
+                    </article>
+                }
+            </div>
+        </SplitPanel>
+    </SplitPane>
+}
