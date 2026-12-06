@@ -1,0 +1,21 @@
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Contadores de la instalación (UI-002): propuestas pendientes y conflictos abiertos, con enlace a sus listas. *@
+<div class="d-flex align-items-center gap-2" role="group" aria-label="@Text["Counters_Label"]">
+    <Badge Pill="true" Color="@(Counters.PendingProposals > 0 ? Color.Warning : Color.Secondary)"
+           Href="@ShellRoutes.Proposals" data-counter="proposals">
+        <Icon Source="FeatherIcons.Inbox" />
+        <span aria-hidden="true">@Counters.PendingProposals</span>
+        <span class="visually-hidden">@string.Format(Text["Counters_Proposals"].Value, Counters.PendingProposals)</span>
+    </Badge>
+    <Badge Pill="true" Color="@(Counters.OpenConflicts > 0 ? Color.Danger : Color.Secondary)"
+           Href="@ShellRoutes.Conflicts" data-counter="conflicts">
+        <Icon Source="FeatherIcons.AlertTriangle" />
+        <span aria-hidden="true">@Counters.OpenConflicts</span>
+        <span class="visually-hidden">@string.Format(Text["Counters_Conflicts"].Value, Counters.OpenConflicts)</span>
+    </Badge>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ShellCounters Counters { get; set; } = new(0, 0);
+}

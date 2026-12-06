@@ -1,10 +1,17 @@
 @page "/vault/{vaultName}"
 @page "/vault/{vaultName}/page/{slug}"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @inject ServiceContent Content
+@inject IStringLocalizer<ShellTexts> Text
 
-<h1>@(_page?.Frontmatter.Title ?? _vaultName)</h1>
+<ViewHeader Title="@(_page?.Frontmatter.Title ?? _vaultName)" Crumbs="_crumbs">
+    <Actions>
+        @if (_page is not null)
+        {
+            <Button Href="@EditorUrl(_page.Slug)">@Text["View_Page_Edit"]</Button>
+        }
+    </Actions>
+</ViewHeader>
 @if (_page is null)
 {
     <p>No existe la página solicitada.</p>
@@ -20,7 +27,6 @@
 }
 else
 {
-    <p><a href="@EditorUrl(_page.Slug)">Editar página</a></p>
     <dl>
         <dt>Tipo</dt><dd>@_page.Frontmatter.Type</dd>
         <dt>Idioma</dt><dd>@_page.Language</dd>
@@ -39,6 +45,7 @@ else
     [Parameter] public string? vaultName { get; set; }
     [Parameter] public string? slug { get; set; }
     private string _vaultName = "";
+    private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
     private VaultPage? _page;
     private VaultPageCatalog? _catalog;
     private string _html = "";
@@ -50,6 +57,7 @@ else
     protected override void OnParametersSet()
     {
         _vaultName = vaultName ?? "";
+        _crumbs = slug is null ? [] : [new(_vaultName, ShellRoutes.Vault(_vaultName))];
         var snapshot = Content.Read();
         var target = snapshot.Find(_vaultName);
         if (target is null)

@@ -356,6 +356,237 @@ public sealed partial class WebLoginTests
         CollectionAssert.AreNotEquivalent(es.Keys.ToList(), incompleto.Keys.ToList());
     }
 
+    // ---- #41: marco común de la web (UI-002, UI-003), páginas 404/500 y API intacta ----
+
+    private static string Normalizado(string html) => WebUtility.HtmlDecode(html);
+
+    [TestMethod]
+    public async Task Ui002_UnaRutaInexistenteFueraDeApiDa404ConLaPaginaDeErrorSinSesion()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/no-existe");
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.NotFound, respuesta.StatusCode);
+        Assert.AreEqual("text/html", respuesta.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("404", html, "La página de error debe mostrar el código.");
+        // Sin sesión no se enseña nada de la instalación: ni selector, ni contadores, ni vaults.
+        Assert.DoesNotContain("data-counter", html);
+        Assert.DoesNotContain("Vault actual", Normalizado(html));
+    }
+
+    [TestMethod]
+    public async Task Ui002_UnaRutaInexistenteConSesionDa404ConLaPaginaDeErrorDentroDelMarco()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        var (respuesta, html) = await servicio.GetAsync("/no-existe", cookie: sesion);
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.NotFound, respuesta.StatusCode);
+        Assert.Contains("404", html);
+        Assert.Contains("data-counter=\"conflicts\"", html);
+    }
+
+    [TestMethod]
+    public async Task Ui002_ControlPositivo_LaRutaDeLaPagina404SeSirveDirectamenteCon200()
+    {
+        // Distingue «la página se pinta» de «el código lo pone la reejecución»: /not-found existe como ruta.
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/not-found");
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains("404", html);
+    }
+
+    [TestMethod]
+    public async Task Ui002_LaPaginaDeErrorDelServidorSeSirveSinMarcoNiDatosDeLaInstalacion()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/error");
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains("500", html);
+        Assert.DoesNotContain("data-counter", html);
+        Assert.IsFalse(html.Contains("<!--Blazor:{", StringComparison.Ordinal), "/error debe ser SSR estático.");
+    }
+
+    [TestMethod]
+    public async Task Ui002_BajoApiLosErroresNoCambianNiSeSustituyenPorLaPaginaWeb()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        // Sin token de agente: 401 con el cuerpo de error JSON del contrato de la API, no HTML.
+        using var sinToken = await servicio.Cliente.PostAsync("/api/v1/ops/search",
+            new StringContent("{}", System.Text.Encoding.UTF8, "application/json"));
+        Assert.AreEqual(HttpStatusCode.Unauthorized, sinToken.StatusCode);
+        Assert.AreNotEqual("text/html", sinToken.Content.Headers.ContentType?.MediaType);
+        Assert.AreEqual("application/json", sinToken.Content.Headers.ContentType?.MediaType);
+        StringAssert.StartsWith(await sinToken.Content.ReadAsStringAsync(), "{\"error\":{\"code\":\"unauthorized\"");
+
+        // Ruta inexistente bajo /api: 404 sin cuerpo, no la página de la web.
+        foreach (var ruta in new[] { "/api/v1/no-existe", "/api/otra" })
+        {
+            using var noExiste = await servicio.Cliente.GetAsync(ruta);
+            Assert.AreEqual(HttpStatusCode.NotFound, noExiste.StatusCode, ruta);
+            Assert.AreNotEqual("text/html", noExiste.Content.Headers.ContentType?.MediaType, ruta);
+            Assert.AreEqual("", await noExiste.Content.ReadAsStringAsync(), ruta);
+        }
+
+        // Control positivo: la API sigue sirviendo su contrato.
+        using var estado = await servicio.Cliente.GetAsync("/api/v1/status");
+        Assert.AreEqual(HttpStatusCode.OK, estado.StatusCode);
+        Assert.AreEqual("application/json", estado.Content.Headers.ContentType?.MediaType);
+    }
+
+    [TestMethod]
+    public async Task Ui002_ElInicioSinSesionRedirigeAlLoginYElLoginNoLlevaElMarco()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (inicio, _) = await servicio.GetAsync("/");
+        using var _1 = inicio;
+        Assert.AreEqual(HttpStatusCode.Redirect, inicio.StatusCode);
+        Assert.AreEqual("/login", inicio.Headers.Location?.AbsolutePath);
+
+        var (login, html) = await servicio.GetAsync("/login");
+        using var _2 = login;
+        Assert.AreEqual(HttpStatusCode.OK, login.StatusCode);
+        foreach (var marca in new[] { "data-counter", "data-notice", "Vault actual", "skip-link", "Navegación principal" })
+        {
+            Assert.DoesNotContain(marca, Normalizado(html), $"El login no debe llevar el marco ({marca}).");
+        }
+    }
+
+    [TestMethod]
+    public async Task Ui002_ConSesionElInicioLlevaElMarcoConSelectorBusquedaContadoresYNavegacion()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        var (respuesta, html) = await servicio.GetAsync("/", cookie: sesion);
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
+        html = Normalizado(html);
+        Assert.Contains("Vault actual", html, "Falta el selector de vault.");
+        Assert.Contains("data-counter=\"proposals\"", html);
+        Assert.Contains("data-counter=\"conflicts\"", html);
+        Assert.Contains("href=\"/conflictos\"", html, "El contador de conflictos enlaza a su lista.");
+        Assert.IsTrue(Regex.IsMatch(html, "type=\"search\"|role=\"search\"|role=\"combobox\"|aria-label=\"Buscar"),
+            "Falta la caja de búsqueda.");
+        Assert.Contains("href=\"/fuentes\"", html);
+        Assert.Contains("href=\"/sincronizacion\"", html);
+        Assert.Contains("id=\"contenido\"", html);
+        Assert.Contains("Navegación principal", html);
+    }
+
+    [TestMethod]
+    public async Task Ui003_ConSesionYServicioPorHttpElAvisoDeHttpSinCifrarSeVeEnLasVistas()
+    {
+        // El servicio de pruebas arranca con allow_http: true (SEC-003), así que el aviso debe verse.
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        foreach (var ruta in new[] { "/", "/fuentes", "/conflictos", "/sincronizacion", "/no-existe" })
+        {
+            var (respuesta, html) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var _ = respuesta;
+            Assert.Contains("data-notice=\"InsecureTransport\"", html, $"{ruta}: falta el aviso de HTTP sin cifrar.");
+        }
+    }
+
+    [TestMethod]
+    public async Task Ui002_LasVistasDelPropietarioConSesionLlevanElMarcoYLaCspSigueSinUnsafeInline()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        foreach (var ruta in new[] { "/", "/fuentes", "/conflictos", "/sincronizacion", "/buscar?q=x", "/no-existe" })
+        {
+            var (respuesta, html) = await servicio.GetAsync(ruta, cookie: sesion);
+            using var _ = respuesta;
+            Assert.IsTrue(respuesta.StatusCode is HttpStatusCode.OK or HttpStatusCode.NotFound, $"{ruta}: {respuesta.StatusCode}");
+            Assert.Contains("data-counter=\"conflicts\"", html, $"{ruta}: falta el marco.");
+            var csp = Csp(respuesta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "script-src"), ruta);
+            Assert.DoesNotContain("'unsafe-inline'", Directiva(csp, "style-src"), ruta);
+            // Todos los scripts en línea llevan el nonce de la respuesta.
+            var nonce = Nonce(csp);
+            var decodificado = Normalizado(html);
+            foreach (var script in ScriptEnLinea().Matches(decodificado).Where(m => !m.Value.Contains("src=", StringComparison.Ordinal)))
+            {
+                Assert.Contains($"nonce=\"{nonce}\"", script.Value, $"{ruta}: script en línea sin nonce.");
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task Ui002_ElNonceDeLaCspNoSeFiltraEnLaPaginaDeErrorEnLaReejecucion()
+    {
+        // La reejecución de /not-found crea otra petición lógica: la CSP y el nonce del HTML deben coincidir.
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/no-existe");
+        using var _ = respuesta;
+        var nonce = Nonce(Csp(respuesta));
+        Assert.Contains($"nonce=\"{nonce}\"", Normalizado(html));
+    }
+
+    [TestMethod]
+    public async Task Ui002_ElLoginSigueEnSsrEstaticoYElMarcoNoAfectaASuFormulario()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/login?error=credenciales");
+        using var _ = respuesta;
+        Assert.IsFalse(html.Contains("<!--Blazor:{", StringComparison.Ordinal));
+        Assert.Contains("name=\"Input.Password\"", html);
+        Assert.Contains("__RequestVerificationToken", html);
+    }
+
+    // ---- #41 (UI-002): las páginas de error HTML no deben pisar las respuestas de /owner ----
+
+    [TestMethod]
+    public async Task Ui002_OwnerRevocarAgenteInexistenteConservaElNotFoundSinCuerpoNiPaginaDeError()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        var (respuesta, cuerpo) = await servicio.PostAsync("/owner/agents/agente-que-no-existe/revoke", sesion);
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.NotFound, respuesta.StatusCode);
+        Assert.AreEqual("", cuerpo, "El endpoint /owner no debe devolver la página HTML de error.");
+        Assert.AreNotEqual("text/html", respuesta.Content.Headers.ContentType?.MediaType);
+    }
+
+    [TestMethod]
+    public async Task Ui002_OwnerPasswordConContrasenaActualErroneaConserva403SinCuerpoNiPaginaDeError()
+    {
+        // Servicio propio: el intento fallido cuenta para el límite de intentos.
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var sesion = await CookieDeSesionAsync(servicio);
+        var (respuesta, cuerpo) = await servicio.PostAsync("/owner/password", sesion,
+            new("current", "contrasena-erronea-0123456789"), new("replacement", "otra-contrasena-0123456789"));
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.Forbidden, respuesta.StatusCode);
+        Assert.AreEqual("", cuerpo, "El endpoint /owner no debe devolver la página HTML de error.");
+    }
+
+    [TestMethod]
+    public async Task Ui002_OwnerAgentsSinSesionNoDevuelveLaPaginaHtml404DelMarco()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/owner/agents");
+        using var _ = respuesta;
+        Assert.AreNotEqual(HttpStatusCode.NotFound, respuesta.StatusCode);
+        Assert.IsFalse(html.Contains("<html", StringComparison.OrdinalIgnoreCase), "No debe servirse una página HTML del marco.");
+        // Conserva la respuesta del esquema de autenticación (redirige al login o rechaza).
+        Assert.IsTrue(respuesta.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden,
+            $"Código inesperado: {(int)respuesta.StatusCode}");
+    }
+
+    [TestMethod]
+    public async Task Ui002_RutaInexistenteDeNavegacionSigueDando404ConLaPaginaDeError()
+    {
+        // Control positivo: la exclusión por prefijo no ha desactivado las páginas de error en la web.
+        await using var servicio = await ServicioWeb.IniciarAsync();
+        var (respuesta, html) = await servicio.GetAsync("/ruta-inexistente");
+        using var _ = respuesta;
+        Assert.AreEqual(HttpStatusCode.NotFound, respuesta.StatusCode);
+        Assert.Contains("<html", html.ToLowerInvariant());
+        Assert.IsGreaterThan(200, html.Length);
+    }
+
     private static Dictionary<string, string> ClavesDe(string ruta) =>
         System.Xml.Linq.XDocument.Load(ruta).Root!.Elements("data")
             .ToDictionary(d => (string)d.Attribute("name")!, d => (string?)d.Element("value") ?? "");
@@ -494,6 +725,20 @@ public sealed partial class WebLoginTests
             {
                 solicitud.Headers.TryAddWithoutValidation("Accept-Language", idioma);
             }
+            if (cookie is not null)
+            {
+                solicitud.Headers.TryAddWithoutValidation("Cookie", cookie);
+            }
+            var respuesta = await Cliente.SendAsync(solicitud);
+            return (respuesta, await respuesta.Content.ReadAsStringAsync());
+        }
+
+        public async Task<(HttpResponseMessage Respuesta, string Cuerpo)> PostAsync(string ruta, string? cookie, params KeyValuePair<string, string>[] campos)
+        {
+            using var solicitud = new HttpRequestMessage(HttpMethod.Post, ruta)
+            {
+                Content = new FormUrlEncodedContent(campos)
+            };
             if (cookie is not null)
             {
                 solicitud.Headers.TryAddWithoutValidation("Cookie", cookie);

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppName" xml:space="preserve"><value>S-Brain</value></data>
+  <data name="SkipToContent" xml:space="preserve"><value>Skip to content</value></data>
+  <data name="MainNavigation" xml:space="preserve"><value>Main navigation</value></data>
+  <data name="TopBar" xml:space="preserve"><value>Top bar</value></data>
+  <data name="Nav_Vaults" xml:space="preserve"><value>Vaults</value></data>
+  <data name="Nav_VaultHome" xml:space="preserve"><value>Vault home</value></data>
+  <data name="Nav_Sources" xml:space="preserve"><value>Sources</value></data>
+  <data name="Nav_Conflicts" xml:space="preserve"><value>Conflicts</value></data>
+  <data name="Nav_Sync" xml:space="preserve"><value>Synchronization</value></data>
+  <data name="Nav_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="VaultSelector_Label" xml:space="preserve"><value>Current vault</value></data>
+  <data name="VaultSelector_All" xml:space="preserve"><value>All vaults</value></data>
+  <data name="VaultSelector_Unavailable" xml:space="preserve"><value>unavailable</value></data>
+  <data name="VaultSelector_UnavailableUnknown" xml:space="preserve"><value>unavailable (no detail)</value></data>
+  <data name="VaultSelector_Empty" xml:space="preserve"><value>There are no vaults in the installation.</value></data>
+  <data name="Search_Placeholder" xml:space="preserve"><value>Search in {0}</value></data>
+  <data name="Search_AllVaults" xml:space="preserve"><value>all vaults</value></data>
+  <data name="Search_Label" xml:space="preserve"><value>Search the installation</value></data>
+  <data name="Search_Group_Pages" xml:space="preserve"><value>Pages</value></data>
+  <data name="Counters_Label" xml:space="preserve"><value>Pending items in the installation</value></data>
+  <data name="Counters_Proposals" xml:space="preserve"><value>{0} pending proposals</value></data>
+  <data name="Counters_Conflicts" xml:space="preserve"><value>{0} open conflicts</value></data>
+  <data name="User_Label" xml:space="preserve"><value>Owner account</value></data>
+  <data name="User_Name" xml:space="preserve"><value>Owner</value></data>
+  <data name="User_SignOut" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Notices_Label" xml:space="preserve"><value>Installation notices</value></data>
+  <data name="Notice_Details" xml:space="preserve"><value>See status</value></data>
+  <data name="Notice_InsecureTransport" xml:space="preserve"><value>The service is served over unencrypted HTTP: traffic and the session can be seen on the network.</value></data>
+  <data name="Notice_RepositoryUnavailable" xml:space="preserve"><value>Repository "{0}" is not available. {1}</value></data>
+  <data name="Notice_CredentialFailed" xml:space="preserve"><value>The credential of repository "{0}" is failing. {1}</value></data>
+  <data name="Notice_UnpublishedChanges" xml:space="preserve"><value>Repository "{0}" has changes not yet published to its remote.</value></data>
+  <data name="Notice_LowDiskSpace" xml:space="preserve"><value>Free space on the data volume is below the reserve.</value></data>
+  <data name="Notice_BackupFailed" xml:space="preserve"><value>The last state backup failed.</value></data>
+  <data name="Notice_BackupStale" xml:space="preserve"><value>The last state backup is more than 48 hours old.</value></data>
+  <data name="Notice_InvalidRepositoriesConfiguration" xml:space="preserve"><value>repos.yaml is not valid: the previous configuration is still in use.</value></data>
+  <data name="Notice_CertificateExpiring" xml:space="preserve"><value>The TLS certificate expires in {0} days.</value></data>
+  <data name="Notice_CertificateExpired" xml:space="preserve"><value>The TLS certificate has expired.</value></data>
+  <data name="Hotkey_Group_Navigation" xml:space="preserve"><value>Navigation</value></data>
+  <data name="Hotkey_Group_Editing" xml:space="preserve"><value>Editing</value></data>
+  <data name="Hotkey_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Hotkey_Edit" xml:space="preserve"><value>Edit the current page</value></data>
+  <data name="Hotkey_Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Palette_Placeholder" xml:space="preserve"><value>Jump to a page or run an action</value></data>
+  <data name="Palette_Label" xml:space="preserve"><value>Command palette</value></data>
+  <data name="Palette_Group_Go" xml:space="preserve"><value>Go to</value></data>
+  <data name="Palette_Group_Pages" xml:space="preserve"><value>Pages</value></data>
+  <data name="Palette_Action_Shortcuts" xml:space="preserve"><value>Show keyboard shortcuts</value></data>
+  <data name="Breadcrumb_Home" xml:space="preserve"><value>Vaults</value></data>
+  <data name="View_Home" xml:space="preserve"><value>Installation vaults</value></data>
+  <data name="View_Home_Subtitle" xml:space="preserve"><value>Every vault and its status.</value></data>
+  <data name="View_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="View_Sources" xml:space="preserve"><value>Sources</value></data>
+  <data name="View_Conflicts" xml:space="preserve"><value>Open conflicts</value></data>
+  <data name="View_Sync" xml:space="preserve"><value>Synchronization</value></data>
+  <data name="View_Editor" xml:space="preserve"><value>Edit {0}</value></data>
+  <data name="View_Page_Edit" xml:space="preserve"><value>Edit page</value></data>
+  <data name="PageTitleSuffix" xml:space="preserve"><value>S-Brain</value></data>
+</root>

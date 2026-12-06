@@ -1,0 +1,71 @@
+namespace SBrain.Service;
+
+/// <summary>Rutas del marco común. Concentradas aquí para que, cuando existan las vistas que faltan (estado,
+/// propuestas), se cambie un solo sitio.</summary>
+public static class ShellRoutes
+{
+    public const string Home = "/";
+    public const string Search = "/buscar";
+    public const string Sources = "/fuentes";
+    public const string Conflicts = "/conflictos";
+    public const string Sync = "/sincronizacion";
+
+    /// <summary>Página de estado (NFR-040): todavía no existe; mientras tanto, la de sincronización es la más
+    /// cercana (estado de los repositorios).</summary>
+    public const string Status = Sync;
+
+    /// <summary>Lista de propuestas (UI-051): es de v1 y todavía no existe, así que el contador no enlaza.</summary>
+    public const string? Proposals = null;
+
+    public static string Vault(string name) => "/vault/" + Uri.EscapeDataString(name);
+
+    public static string VaultPage(string vault, string slug) =>
+        Vault(vault) + "/page/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));
+
+    public static string Editor(string vault, string slug) =>
+        "/editar/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));
+
+    /// <summary>Estado de un repositorio (UI-055): su sección de la página de sincronización.</summary>
+    public static string Repository(string id) => Sync + "#repo-" + Uri.EscapeDataString(id);
+
+    /// <summary>Búsqueda con la consulta y, si se indica, el vault al que se limita (UI-026).</summary>
+    public static string SearchFor(string query, string? vault) =>
+        Search + "?q=" + Uri.EscapeDataString(query) + (vault is null ? "" : "&vault=" + Uri.EscapeDataString(vault));
+
+    /// <summary>Vault actual según la ruta (<c>/vault/{v}</c>, <c>/editar/{v}/…</c> o <c>/buscar?vault={v}</c>), o
+    /// <c>null</c> si la vista no es de un vault.</summary>
+    public static string? CurrentVault(string relativePath)
+    {
+        var queryStart = relativePath.IndexOfAny(['?', '#']);
+        var path = queryStart < 0 ? relativePath : relativePath[..queryStart];
+        var parts = path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2 && parts[0] is "vault" or "editar")
+        {
+            return Uri.UnescapeDataString(parts[1]);
+        }
+        if (parts is ["buscar"] && queryStart >= 0 && relativePath[queryStart] == '?')
+        {
+            var query = relativePath[(queryStart + 1)..];
+            var hash = query.IndexOf('#');
+            foreach (var pair in (hash < 0 ? query : query[..hash]).Split('&'))
+            {
+                if (pair.StartsWith("vault=", StringComparison.Ordinal) && pair.Length > 6)
+                {
+                    return Uri.UnescapeDataString(pair[6..].Replace('+', ' '));
+                }
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Página que muestra la vista actual (<c>/vault/{v}/page/{slug}</c>), o <c>null</c> si no es una
+    /// página.</summary>
+    public static (string Vault, string Slug)? CurrentPage(string relativePath)
+    {
+        var end = relativePath.IndexOfAny(['?', '#']);
+        var parts = (end < 0 ? relativePath : relativePath[..end]).Trim('/').Split('/');
+        return parts is ["vault", { Length: > 0 } vault, "page", .. { Length: > 0 } slug]
+            ? (Uri.UnescapeDataString(vault), string.Join('/', slug.Select(Uri.UnescapeDataString)))
+            : null;
+    }
+}

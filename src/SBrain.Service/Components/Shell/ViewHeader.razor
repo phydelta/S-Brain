@@ -1,0 +1,26 @@
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Cabecera común de las vistas: migas de pan (siempre desde el inicio), título y acciones. El título también es el
+   del documento. *@
+<PageHeader Title="@Title"
+            Subtitle="@Subtitle"
+            BreadcrumbItems="@_crumbs"
+            DocumentTitle="@($"{Title} — {Text["PageTitleSuffix"]}")"
+            HeadingLevel="1">
+    <Actions>@Actions</Actions>
+</PageHeader>
+
+@code {
+    private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Subtitle { get; set; }
+
+    /// <summary>Migas intermedias, entre el inicio y la vista actual (que es el título).</summary>
+    [Parameter] public IReadOnlyList<BreadcrumbItemModel> Crumbs { get; set; } = [];
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    protected override void OnParametersSet() =>
+        _crumbs = [new(Text["Breadcrumb_Home"].Value, ShellRoutes.Home), .. Crumbs, new(Title, null)];
+}

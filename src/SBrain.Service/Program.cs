@@ -87,6 +87,11 @@ builder.Services.AddPh4Blazor()
     .AddBootstrapTheme()
     .ReadThemeCookie((provider, name) =>
         provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Cookies[name]);
+// Datos del marco común de la web (UI-002, UI-003), tras interfaces para poder simularlos en las pruebas.
+builder.Services.AddSingleton<IShellData, ShellData>();
+builder.Services.AddSingleton<IShellSearch, ShellSearch>();
+builder.Services.AddSingleton<IInstallationSignalSource, ServiceSignalSource>();
+builder.Services.AddSingleton<IInstallationNotices, InstallationNotices>();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery();
@@ -148,11 +153,24 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+// Páginas 404 y 500 solo para peticiones de navegación de la web (GET/HEAD). La API, los endpoints
+// del propietario, el cierre de sesión y los recursos de Blazor conservan su respuesta original.
+app.UseWhen(context =>
+    (HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
+    && !new[] { "/api", "/owner", "/logout", "/_blazor", "/_framework", "/_content" }
+        .Any(prefijo => context.Request.Path.StartsWithSegments(prefijo)), web =>
+{
+    web.UseExceptionHandler("/error", createScopeForErrors: true);
+    web.UseStatusCodePagesWithReExecute("/not-found");
+});
 app.UseRequestLocalization(new RequestLocalizationOptions()
     .SetDefaultCulture("es")
     .AddSupportedCultures("es", "en")
     .AddSupportedUICultures("es", "en"));
 app.UseStaticFiles();
+// El enrutamiento va aquí, y no al principio, para que la reejecución de las páginas de error (/error, /not-found)
+// vuelva a elegir endpoint.
+app.UseRouting();
 app.MapStaticAssets();
 app.UseAuthentication();
 app.UseAuthorization();

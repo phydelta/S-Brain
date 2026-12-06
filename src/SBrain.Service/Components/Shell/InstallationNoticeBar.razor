@@ -1,0 +1,58 @@
+@implements IDisposable
+@inject IInstallationNotices Notices
+@inject TimeProvider Clock
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Avisos de la instalación (UI-003): visibles en todas las vistas mientras se den. Cada aviso de un repositorio
+   enlaza a su estado (UI-055) y los demás, a la página de estado (NFR-040). Se refresca solo mientras la vista
+   está abierta. *@
+@if (_notices.Count > 0)
+{
+    <div class="mb-3" role="region" aria-label="@Text["Notices_Label"]">
+        @foreach (var notice in _notices)
+        {
+            <Alert @key="@($"{notice.Kind}/{notice.Repository}")"
+                   Color="@(notice.IsDanger ? Color.Danger : Color.Warning)" data-notice="@notice.Kind">
+                @Message(notice)
+                <a class="alert-link ms-2" href="@notice.Href">@Text["Notice_Details"]</a>
+            </Alert>
+        }
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource _stop = new();
+    private IReadOnlyList<InstallationNotice> _notices = [];
+
+    /// <summary>Cada cuánto se vuelven a leer los avisos; cero lo desactiva (pruebas).</summary>
+    [Parameter] public TimeSpan RefreshInterval { get; set; } = TimeSpan.FromSeconds(30);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || RefreshInterval <= TimeSpan.Zero)
+        {
+            return;
+        }
+        using var timer = new PeriodicTimer(RefreshInterval, Clock);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_stop.Token))
+            {
+                await LoadAsync();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) when (_stop.IsCancellationRequested)
+        {
+        }
+    }
+
+    private async Task LoadAsync() => _notices = await Notices.ReadAsync(_stop.Token);
+
+    private string Message(InstallationNotice notice) =>
+        string.Format(Text["Notice_" + notice.Kind].Value, notice.Repository ?? notice.Detail, notice.Detail).Trim();
+
+    public void Dispose() => _stop.Cancel();
+}

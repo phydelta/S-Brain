@@ -1,0 +1,50 @@
+@inject IShellSearch Search
+@inject NavigationManager Navigation
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Caja de búsqueda global (UI-002, UI-026): sugiere páginas del vault actual o de todos y, al enviar, abre la
+   búsqueda completa con la consulta. *@
+<SearchBox TItem="VaultSearchHit"
+           Search="SearchAsync"
+           ItemHref="@(hit => ShellRoutes.VaultPage(hit.Vault, hit.Slug))"
+           OnSubmit="Submit"
+           Action="@ShellRoutes.Search"
+           Navbar="true"
+           Debounce="Debounce"
+           AriaLabel="@Text["Search_Label"]"
+           Placeholder="@Placeholder">
+    <ItemTemplate Context="hit">
+        <span>@(hit.Title ?? hit.Slug)</span>
+        @if (Vault is null)
+        {
+            <small class="text-body-secondary ms-2">@hit.Vault</small>
+        }
+    </ItemTemplate>
+</SearchBox>
+
+@code {
+    /// <summary>Vault al que se limita la búsqueda; <c>null</c> busca en todos.</summary>
+    [Parameter] public string? Vault { get; set; }
+
+    /// <summary>Espera tras la última tecla antes de sugerir.</summary>
+    [Parameter] public TimeSpan Debounce { get; set; } = TimeSpan.FromMilliseconds(300);
+
+    private string Placeholder => string.Format(Text["Search_Placeholder"].Value,
+        Vault ?? Text["Search_AllVaults"].Value);
+
+    private Task<IEnumerable<SearchResultGroup<VaultSearchHit>>> SearchAsync(string query, CancellationToken cancellationToken)
+    {
+        var outcome = Search.Search(query, Vault, 8);
+        IEnumerable<SearchResultGroup<VaultSearchHit>> groups = outcome.Hits.Count == 0 ? []
+            : [new(Text["Search_Group_Pages"].Value, outcome.Hits)];
+        return Task.FromResult(groups);
+    }
+
+    private void Submit(string query)
+    {
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            Navigation.NavigateTo(ShellRoutes.SearchFor(query.Trim(), Vault));
+        }
+    }
+}

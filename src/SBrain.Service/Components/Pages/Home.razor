@@ -1,10 +1,10 @@
 @page "/"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @inject VaultInstallation Installation
 @inject ServiceContent Content
+@inject IStringLocalizer<ShellTexts> Text
 
-<h1>Vaults</h1>
+<ViewHeader Title="@Text["View_Home"]" Subtitle="@Text["View_Home_Subtitle"]" />
 @if (_vaults.Length == 0)
 {
     <p>No hay vaults disponibles.</p>
@@ -15,7 +15,7 @@ else
     @foreach (var vault in _vaults)
     {
         <li>
-            <a href="/vault/@vault.Vault.Name">@vault.Vault.Config.Title (@vault.Vault.Name)</a>
+            <a href="@ShellRoutes.Vault(vault.Vault.Name)">@vault.Vault.Config.Title (@vault.Vault.Name)</a>
             — @Content.Catalog(vault).Pages.Count páginas
             @if (IndexStatus(vault) is { } status && status.Availability != SearchIndexAvailability.Current)
             {

@@ -1,9 +1,9 @@
 @page "/buscar"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @inject VaultInstallation Installation
+@inject IStringLocalizer<ShellTexts> Text
 
-<h1>Búsqueda</h1>
+<ViewHeader Title="@Text["View_Search"]" />
 <form @onsubmit="Run">
     <label for="query">Consulta</label>
     <input id="query" @bind="_query" />
@@ -28,11 +28,27 @@
 }
 
 @code {
+    // La caja global del marco envía aquí la consulta y, si procede, el vault actual (UI-026).
+    [SupplyParameterFromQuery(Name = "q")] private string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+
     private string _query = "";
+    private string? _lastQuery;
     private VaultSearchResult? _result;
+
+    protected override void OnParametersSet()
+    {
+        var key = $"{Q}|{VaultName}";
+        if (Q is { Length: > 0 } && key != _lastQuery)
+        {
+            _lastQuery = key;
+            _query = Q;
+            Run();
+        }
+    }
 
     private void Run()
     {
-        _result = Installation.Search(new VaultSearchRequest(_query));
+        _result = Installation.Search(new VaultSearchRequest(_query, VaultName is null ? null : [VaultName]));
     }
 }

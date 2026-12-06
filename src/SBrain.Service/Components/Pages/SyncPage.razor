@@ -1,13 +1,13 @@
 @page "/sincronizacion"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @inject VaultInstallation Installation
+@inject IStringLocalizer<ShellTexts> Text
 
-<h1>Sincronización</h1>
+<ViewHeader Title="@Text["View_Sync"]" />
 <button @onclick="Refresh">Actualizar estado</button>
 @foreach (var status in _statuses)
 {
-    <section>
+    <section id="@("repo-" + status.Repository)">
         <h2>@status.Repository</h2>
         <p>Fase: @status.Phase</p>
         @if (status.Error is not null) { <p role="alert">@status.Error</p> }

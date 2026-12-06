@@ -1,0 +1,43 @@
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Selector de vault del marco común (UI-002): todos los vaults de la instalación; los no disponibles se muestran
+   deshabilitados con su motivo (REPO-013). Elegir uno navega a su vista; «todos» vuelve al inicio. *@
+<Dropdown>
+    <DropdownToggle Appearance="DropdownToggleAppearance.NavLink"
+                    aria-label="@($"{Text["VaultSelector_Label"]}: {CurrentLabel}")">
+        <Icon Source="FeatherIcons.Database" /> <span>@CurrentLabel</span>
+    </DropdownToggle>
+    <DropdownMenu>
+        <DropdownItem Href="@ShellRoutes.Home" Active="@(Current is null)">@Text["VaultSelector_All"]</DropdownItem>
+        @foreach (var vault in Vaults)
+        {
+            @if (vault.Available)
+            {
+                <DropdownItem @key="vault.Name" Href="@ShellRoutes.Vault(vault.Name)"
+                              Active="@(vault.Name == Current)">@vault.Title</DropdownItem>
+            }
+            else
+            {
+                <DropdownItem @key="vault.Name" Disabled="true">
+                    @vault.Title — @(vault.Reason is { Length: > 0 } reason
+                        ? $"{Text["VaultSelector_Unavailable"]}: {reason}"
+                        : Text["VaultSelector_UnavailableUnknown"].Value)
+                </DropdownItem>
+            }
+        }
+        @if (Vaults.Count == 0)
+        {
+            <DropdownText>@Text["VaultSelector_Empty"]</DropdownText>
+        }
+    </DropdownMenu>
+</Dropdown>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ShellVault> Vaults { get; set; } = [];
+
+    /// <summary>Nombre del vault actual, o <c>null</c> si la vista no es de un vault (se muestran todos).</summary>
+    [Parameter] public string? Current { get; set; }
+
+    private string CurrentLabel => Current is null ? Text["VaultSelector_All"].Value
+        : Vaults.FirstOrDefault(vault => vault.Name == Current)?.Title ?? Current;
+}

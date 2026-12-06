@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AppName" xml:space="preserve"><value>S-Brain</value></data>
+  <data name="SkipToContent" xml:space="preserve"><value>Saltar al contenido</value></data>
+  <data name="MainNavigation" xml:space="preserve"><value>Navegación principal</value></data>
+  <data name="TopBar" xml:space="preserve"><value>Barra superior</value></data>
+  <data name="Nav_Vaults" xml:space="preserve"><value>Vaults</value></data>
+  <data name="Nav_VaultHome" xml:space="preserve"><value>Inicio del vault</value></data>
+  <data name="Nav_Sources" xml:space="preserve"><value>Fuentes</value></data>
+  <data name="Nav_Conflicts" xml:space="preserve"><value>Conflictos</value></data>
+  <data name="Nav_Sync" xml:space="preserve"><value>Sincronización</value></data>
+  <data name="Nav_Search" xml:space="preserve"><value>Buscar</value></data>
+  <data name="VaultSelector_Label" xml:space="preserve"><value>Vault actual</value></data>
+  <data name="VaultSelector_All" xml:space="preserve"><value>Todos los vaults</value></data>
+  <data name="VaultSelector_Unavailable" xml:space="preserve"><value>no disponible</value></data>
+  <data name="VaultSelector_UnavailableUnknown" xml:space="preserve"><value>no disponible (sin detalle)</value></data>
+  <data name="VaultSelector_Empty" xml:space="preserve"><value>No hay vaults en la instalación.</value></data>
+  <data name="Search_Placeholder" xml:space="preserve"><value>Buscar en {0}</value></data>
+  <data name="Search_AllVaults" xml:space="preserve"><value>todos los vaults</value></data>
+  <data name="Search_Label" xml:space="preserve"><value>Buscar en la instalación</value></data>
+  <data name="Search_Group_Pages" xml:space="preserve"><value>Páginas</value></data>
+  <data name="Counters_Label" xml:space="preserve"><value>Pendientes de la instalación</value></data>
+  <data name="Counters_Proposals" xml:space="preserve"><value>{0} propuestas pendientes</value></data>
+  <data name="Counters_Conflicts" xml:space="preserve"><value>{0} conflictos abiertos</value></data>
+  <data name="User_Label" xml:space="preserve"><value>Cuenta del propietario</value></data>
+  <data name="User_Name" xml:space="preserve"><value>Propietario</value></data>
+  <data name="User_SignOut" xml:space="preserve"><value>Cerrar sesión</value></data>
+  <data name="Notices_Label" xml:space="preserve"><value>Avisos de la instalación</value></data>
+  <data name="Notice_Details" xml:space="preserve"><value>Ver el estado</value></data>
+  <data name="Notice_InsecureTransport" xml:space="preserve"><value>El servicio se sirve por HTTP sin cifrar: el tráfico y la sesión pueden verse en la red.</value></data>
+  <data name="Notice_RepositoryUnavailable" xml:space="preserve"><value>El repositorio «{0}» no está disponible. {1}</value></data>
+  <data name="Notice_CredentialFailed" xml:space="preserve"><value>Falla la credencial del repositorio «{0}». {1}</value></data>
+  <data name="Notice_UnpublishedChanges" xml:space="preserve"><value>El repositorio «{0}» tiene cambios sin publicar en su remoto.</value></data>
+  <data name="Notice_LowDiskSpace" xml:space="preserve"><value>El espacio libre del volumen de datos está por debajo de la reserva.</value></data>
+  <data name="Notice_BackupFailed" xml:space="preserve"><value>La última copia del estado ha fallado.</value></data>
+  <data name="Notice_BackupStale" xml:space="preserve"><value>La última copia del estado tiene más de 48 horas.</value></data>
+  <data name="Notice_InvalidRepositoriesConfiguration" xml:space="preserve"><value>repos.yaml no es válido: se sigue con la configuración anterior.</value></data>
+  <data name="Notice_CertificateExpiring" xml:space="preserve"><value>El certificado TLS caduca en {0} días.</value></data>
+  <data name="Notice_CertificateExpired" xml:space="preserve"><value>El certificado TLS ha caducado.</value></data>
+  <data name="Hotkey_Group_Navigation" xml:space="preserve"><value>Navegación</value></data>
+  <data name="Hotkey_Group_Editing" xml:space="preserve"><value>Edición</value></data>
+  <data name="Hotkey_Search" xml:space="preserve"><value>Buscar</value></data>
+  <data name="Hotkey_Edit" xml:space="preserve"><value>Editar la página actual</value></data>
+  <data name="Hotkey_Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Palette_Placeholder" xml:space="preserve"><value>Saltar a una página o ejecutar una acción</value></data>
+  <data name="Palette_Label" xml:space="preserve"><value>Paleta de órdenes</value></data>
+  <data name="Palette_Group_Go" xml:space="preserve"><value>Ir a</value></data>
+  <data name="Palette_Group_Pages" xml:space="preserve"><value>Páginas</value></data>
+  <data name="Palette_Action_Shortcuts" xml:space="preserve"><value>Ver los atajos de teclado</value></data>
+  <data name="Breadcrumb_Home" xml:space="preserve"><value>Vaults</value></data>
+  <data name="View_Home" xml:space="preserve"><value>Vaults de la instalación</value></data>
+  <data name="View_Home_Subtitle" xml:space="preserve"><value>Todos los vaults y su estado.</value></data>
+  <data name="View_Search" xml:space="preserve"><value>Búsqueda</value></data>
+  <data name="View_Sources" xml:space="preserve"><value>Fuentes</value></data>
+  <data name="View_Conflicts" xml:space="preserve"><value>Conflictos abiertos</value></data>
+  <data name="View_Sync" xml:space="preserve"><value>Sincronización</value></data>
+  <data name="View_Editor" xml:space="preserve"><value>Editar {0}</value></data>
+  <data name="View_Page_Edit" xml:space="preserve"><value>Editar página</value></data>
+  <data name="PageTitleSuffix" xml:space="preserve"><value>S-Brain</value></data>
+</root>
