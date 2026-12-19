@@ -8,7 +8,6 @@ WORKDIR /src
 COPY SBrain.sln SBrain.sln
 COPY nuget.config nuget.config
 COPY src src
-COPY tests tests
 COPY --from=mermaid /src/node_modules src/SBrain.Vault/Diagrams/Engine/node_modules
 RUN dotnet publish src/SBrain.Service/SBrain.Service.csproj -c Release -o /app/publish --nologo
 RUN mkdir -p /mermaid \
@@ -33,7 +32,7 @@ RUN chmod 0755 /usr/local/bin/sbrain-entrypoint \
     && mkdir -p /config /data /backups /run/secrets \
     && groupadd --gid 10001 sbrain \
     && useradd --uid 10001 --gid sbrain --no-create-home --home-dir /app sbrain \
-    && chown -R sbrain:sbrain /app /data /backups
+    && chown sbrain:sbrain /data /backups
 ENV SBRAIN_Docker=1 \
     SBrain__Docker=1 \
     SBrain__ConfigDirectory=/config \

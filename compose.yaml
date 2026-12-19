@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     image: sbrain:v0-demo
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${SBRAIN_DEMO_PORT:-8080}:8080"
     volumes:
       - sbrain-data:/data
       - sbrain-backups:/backups
