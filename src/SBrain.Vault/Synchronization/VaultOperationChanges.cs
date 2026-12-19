@@ -138,7 +138,26 @@ public static class VaultOperationChanges
             Page: path is null ? Placeholder : path[(path.LastIndexOf('/') + 1)..^3],
             Actor: owner ? VaultSyncActor.Owner : VaultSyncActor.Agent,
             Token: owner ? null : token);
-        return new(new(@base, commit, [new($"{vault}/{target}", Encoding.UTF8.GetBytes(content))], []), errors.AsReadOnly());
+        return new(new(@base, commit, [new($"{vault}/{target}", Canonical(target, content, vault, errors))], []),
+            errors.AsReadOnly());
+    }
+
+    /// <summary>Bytes de la página con el frontmatter canónico (FM-022), en UTF-8 sin BOM y con LF (VAULT-003), igual
+    /// que el editor web. Si el frontmatter no es válido, deja el texto sin tocar para que el validador del candidato
+    /// informe de sus errores. Un texto que no se puede codificar en UTF-8 es un error, como en la web.</summary>
+    private static byte[] Canonical(string path, string content, string vault, List<string> errors)
+    {
+        try
+        {
+            var bytes = PageDocument.Utf8.GetBytes(content);
+            var document = PageDocument.Parse(path, content, vault);
+            return document.Diagnostics.Count == 0 ? document.Serialize() : bytes;
+        }
+        catch (EncoderFallbackException)
+        {
+            errors.Add("content: el contenido debe poder codificarse en UTF-8.");
+            return Encoding.UTF8.GetBytes(content);
+        }
     }
 
     private static List<VaultSyncEdit> Collect(string repositoryPath, string vault, string current,
@@ -169,6 +188,7 @@ public static class VaultOperationChanges
             }
 
             var full = $"{vault}/{path}";
+            var content = change.Content;
             if (change.Action == VaultChangeAction.WritePage)
             {
                 var separator = path.LastIndexOf('/');
@@ -187,7 +207,12 @@ public static class VaultOperationChanges
                 (files.Read(current, full) is null ? created : modified).Add(slug);
                 try
                 {
-                    documents.Add((slug, PageDocument.Parse(path, PageDocument.Utf8.GetString(change.Content), vault)));
+                    var document = PageDocument.Parse(path, PageDocument.Utf8.GetString(change.Content), vault);
+                    documents.Add((slug, document));
+                    if (document.Diagnostics.Count == 0)
+                    {
+                        content = document.Serialize();
+                    }
                 }
                 catch (DecoderFallbackException)
                 {
@@ -214,7 +239,7 @@ public static class VaultOperationChanges
                 assets.Add(path["raw/assets/".Length..]);
             }
 
-            edits.Add(new(full, change.Content));
+            edits.Add(new(full, content));
         }
 
         return edits;
