@@ -197,6 +197,8 @@ public sealed partial class VaultInstallationTests
         await montaje.AbrirAsync(mermaid: new MermaidRegistrador());
         Assert.AreEqual(MermaidEngine.Version, montaje.Estado.ReadVersion("mermaid"));
         await montaje.EsperarSanosAsync(montaje.ShaA);
+        // El primer intento del lint puede llegar antes que los clones; se repite cuando el repositorio queda listo.
+        await montaje.EsperarLintSinErrorAsync();
         Snapshot(montaje.Host.Lint.Status, montaje);
     }
 
@@ -447,6 +449,9 @@ public sealed partial class VaultInstallationTests
             Actual(VaultInstallationTests.Estado(estados, RepoA), "alfa", shaA) &&
             Actual(VaultInstallationTests.Estado(estados, RepoB), "beta", ShaB) &&
             estados.All(estado => estado.Sync?.LastSuccess is not null), $"alfa actual en {shaA} y beta actual en {ShaB}");
+
+        internal Task EsperarLintSinErrorAsync() =>
+            EsperarAsync(() => Task.FromResult(Host.Lint.Status.Error is null), "lint de la instalación sin error");
 
         internal Task EsperarEstadoAsync(Func<IReadOnlyList<RepositoryStatus>, bool> condicion, string descripcion) =>
             EsperarAsync(async () => condicion(await Host.StatusAsync(Token)), descripcion);
