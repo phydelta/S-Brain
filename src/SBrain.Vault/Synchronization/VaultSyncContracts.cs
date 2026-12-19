@@ -65,6 +65,10 @@ public sealed record VaultSyncConflict(string Id, string Repository, string Vaul
     public VaultSyncConflictStatus Status => Resolution is null ? VaultSyncConflictStatus.Open : VaultSyncConflictStatus.Resolved;
 }
 
+/// <summary>Un conflicto con la revisión en la que se ha leído su versión actual: la que debe llevar la resolución
+/// (SYNC-035).</summary>
+public sealed record VaultSyncOpenedConflict(VaultSyncConflict Conflict, string Revision);
+
 public enum VaultSyncPhase { Ok, Retrying, Stopped }
 
 public sealed record VaultSyncStatus(VaultSyncPhase Phase, DateTimeOffset? LastSuccess,

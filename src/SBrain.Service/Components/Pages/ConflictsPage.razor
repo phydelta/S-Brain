@@ -1,58 +1,70 @@
 @page "/conflictos"
 @attribute [Authorize]
-@inject VaultInstallation Installation
-@inject IStringLocalizer<ShellTexts> Text
+@inject ConflictDesk Desk
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<ConflictsTexts> Text
 
-<ViewHeader Title="@Text["View_Conflicts"]" />
-@foreach (var repository in Installation.Repositories)
+@* Conflictos de todos los vaults (UI-053, SYNC-030): por defecto los abiertos; con el interruptor, también los resueltos,
+   porque una operación descartada sigue consultable (SYNC-036). Cada fila enlaza a la vista que lo resuelve. *@
+<ViewHeader Title="@Shell["View_Conflicts"].Value" Subtitle="@Text["Conflicts_Subtitle"].Value" />
+
+<FormSwitch Value="_includeResolved" ValueChanged="ShowResolvedChanged" ValueExpression="() => _includeResolved"
+            Label="@Text["Conflicts_ShowResolved"].Value" Class="mb-3" data-sb="show-resolved" />
+
+@if (_rows.Count == 0)
 {
-    if (repository.Writer is { } writer)
-    {
-        foreach (var id in writer.ListConflicts(true))
-        {
-            if (writer.ReadConflict(id) is { } conflict)
-            {
-                <section>
-                    <h2>@conflict.Vault — @conflict.Id</h2>
-                    @foreach (var file in conflict.Files)
-                    {
-                        <h3>@file.Path</h3>
-                        <form @onsubmit="() => Resolve(repository.Id, conflict.Id, file.Path)">
-                            <label>
-                                <select @bind="_choices[file.Path]">
-                                    <option value="incoming">Versión entrante</option>
-                                    <option value="current">Versión actual</option>
-                                </select>
-                            </label>
-                            <button type="submit">Resolver fichero</button>
-                        </form>
-                    }
-                </section>
-            }
-        }
-    }
+    <EmptyState Title="@Text[_includeResolved ? "Conflicts_None_Title" : "Conflicts_Empty_Title"].Value"
+                Description="@Text[_includeResolved ? "Conflicts_None_Text" : "Conflicts_Empty_Text"].Value" />
 }
-@if (_message is not null) { <p role="status">@_message</p> }
+else
+{
+    <DataTable TItem="ConflictSummary" Items="_rows" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+               AriaLabel="@Shell["View_Conflicts"].Value" ItemKey="row => row.Repository + '/' + row.Conflict.Id"
+               data-sb="conflicts">
+        <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Operation"].Value"
+                        SortBy="@(DataTableSort<ConflictSummary>.By(row => ConflictTexts.Summary(row.Conflict)))"
+                        SearchValue="row => ConflictTexts.Summary(row.Conflict)">
+            <a href="@ShellRoutes.Conflict(context.Repository, context.Conflict.Id)">@ConflictTexts.Summary(context.Conflict)</a>
+        </TemplateColumn>
+        <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Vault"].Value" Filterable="true"
+                        SortBy="@(DataTableSort<ConflictSummary>.By(row => row.Conflict.Vault))" SearchValue="row => row.Conflict.Vault">
+            @context.Conflict.Vault
+        </TemplateColumn>
+        <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Files"].Value"
+                        SearchValue="@(row => string.Join(' ', ConflictTexts.Colliding(row.Conflict)))">
+            @foreach (var path in ConflictTexts.Colliding(context.Conflict))
+            {
+                <code class="d-block">@path</code>
+            }
+        </TemplateColumn>
+        <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Origin"].Value">
+            @ConflictTexts.Origin(Text, context.Conflict.Origin)
+        </TemplateColumn>
+        <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Actor"].Value">
+            @ConflictTexts.Actor(Text, context.Conflict)
+        </TemplateColumn>
+        <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Created"].Value"
+                        SortBy="@(DataTableSort<ConflictSummary>.By(row => row.Conflict.Created))">
+            @SourceRows.Date(context.Conflict.Created)
+        </TemplateColumn>
+        @if (_includeResolved)
+        {
+            <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Status"].Value">
+                <ConflictStatusBadge Conflict="context.Conflict" />
+            </TemplateColumn>
+        }
+    </DataTable>
+}
 
 @code {
-    private readonly Dictionary<string, string> _choices = new(StringComparer.Ordinal);
-    private string? _message;
+    private bool _includeResolved;
+    private IReadOnlyList<ConflictSummary> _rows = [];
 
-    private async Task Resolve(string repository, string conflictId, string path)
+    protected override void OnInitialized() => _rows = Desk.List(_includeResolved);
+
+    private void ShowResolvedChanged(bool value)
     {
-        var kind = _choices.GetValueOrDefault(path) ?? "incoming";
-        var choices = new[] { new VaultSyncChoice(path, kind == "current"
-            ? VaultSyncChoiceKind.Current : VaultSyncChoiceKind.Incoming) };
-        try
-        {
-            await Installation.ResolveAsync(repository, conflictId, Installation.Repositories
-                .First(item => item.Id == repository).Writer!.Revision, choices, false,
-                CancellationToken.None);
-            _message = "La resolución se ha aplicado.";
-        }
-        catch (Exception error)
-        {
-            _message = error.Message;
-        }
+        _includeResolved = value;
+        _rows = Desk.List(value);
     }
 }

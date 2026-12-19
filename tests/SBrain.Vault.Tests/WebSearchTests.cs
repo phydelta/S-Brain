@@ -320,6 +320,26 @@ public sealed class WebSearchTests : BunitContext
     }
 
     [TestMethod]
+    [Description("Issue #44, UI-026: cambiar el cuadro de consulta sin enviar y pulsar «Página siguiente» pagina la consulta enviada, con su resaltado")]
+    public void Ui026_PaginarUsaLaConsultaEnviadaNoLaEscritaSinEnviar()
+    {
+        Preparar();
+        var cut = Buscar("avellana-zz");
+        var segunda = Directa("avellana-zz", offset: Pagina);
+        Assert.IsTrue(Directa("avellana-zz").HasMore, "Precondición: más de una página.");
+        // «número» está en el fragmento de los resultados: si el resaltado usara lo escrito, se marcaría.
+        Control(cut, Textos["Search_Query"].Value).Change("número");
+
+        Siguiente(cut);
+
+        CollectionAssert.AreEqual(RutasDe(segunda), Rutas(cut), "Página 2 de «avellana-zz», no de lo escrito después.");
+        Assert.AreEqual("Resultados 21 a 40", cut.Find("[data-sb=search-count]").TextContent.Trim());
+        var marcadas = cut.FindAll("[data-sb=search-snippet] mark").Select(m => m.TextContent.ToLowerInvariant()).Distinct().ToArray();
+        CollectionAssert.IsSubsetOf(marcadas, new[] { "avellana", "zz" }, "Solo los términos de la consulta enviada.");
+        Assert.IsNotEmpty(marcadas, "Control positivo: la consulta enviada sí se resalta.");
+    }
+
+    [TestMethod]
     [Description("Issue #44, UI-026: volver a una página anterior vuelve a pedir su Offset")]
     public void Ui026_VolverALaPaginaAnteriorRecuperaLosPrimerosResultados()
     {

@@ -10,6 +10,9 @@ public static class ShellRoutes
     public const string Conflicts = "/conflictos";
     public const string Sync = "/sincronizacion";
 
+    /// <summary>Crear un vault (UI-054).</summary>
+    public const string CreateVault = "/crear-vault";
+
     /// <summary>Página de estado (NFR-040): todavía no existe; mientras tanto, la de sincronización es la más
     /// cercana (estado de los repositorios).</summary>
     public const string Status = Sync;
@@ -27,6 +30,10 @@ public static class ShellRoutes
 
     /// <summary>Cronología del vault (IDX-028).</summary>
     public static string VaultTimeline(string name) => Vault(name) + "/cronologia";
+
+    /// <summary>Un conflicto (UI-053), por su repositorio y su identificador.</summary>
+    public static string Conflict(string repository, string id) =>
+        Conflicts + "/" + Uri.EscapeDataString(repository) + "/" + Uri.EscapeDataString(id);
 
     /// <summary>Vista de una fuente (UI-030).</summary>
     public static string Source(string vault, string citeKey) =>

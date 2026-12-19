@@ -16,6 +16,7 @@ internal sealed class RepositoryRuntime(
     private DerivedRevision? _previous;
 
     internal string Id => options.Id;
+    internal RepositoryOptions Options => options;
     internal string Root => _root;
     internal VaultSynchronization? Writer => _writer;
     internal WorkerFailure? Failure => _failure;

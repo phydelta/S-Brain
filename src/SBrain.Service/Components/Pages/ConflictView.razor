@@ -1,0 +1,215 @@
+@page "/conflictos/{Repository}/{Id}"
+@attribute [Authorize]
+@inject ConflictDesk Desk
+@inject ToastService Toasts
+@inject ConfirmService Confirm
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<ConflictsTexts> Text
+
+@* Un conflicto (UI-053, ALC-043, SYNC-034 a SYNC-036): de dónde viene la operación, sus ficheros con las versiones
+   enfrentadas y la común, y la resolución. La resolución lleva la versión con la que se abrió (SYNC-035); si no es
+   válida o algún fichero ha cambiado, no se confirma nada y se conserva lo elegido. Quedarse con la versión actual en
+   todo descarta la operación entrante, tras confirmarlo (SYNC-036). Un conflicto resuelto se sigue pudiendo consultar. *@
+<ViewHeader Title="@(!_loaded ? Shell["View_Conflicts"].Value : _opened is null ? Text["Conflict_NotFound_Title"].Value : string.Format(Text["Conflict_Title"].Value, ConflictTexts.Summary(_opened.Conflict)))"
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Conflicts"].Value, ShellRoutes.Conflicts)])" />
+
+@if (!_loaded)
+{
+    <Spinner Label="@Text["Conflict_Loading"].Value" data-sb="conflict-loading" />
+}
+else if (_opened is not { Conflict: var conflict })
+{
+    <EmptyState Title="@Text["Conflict_NotFound_Title"].Value" Description="@Text["Conflict_NotFound_Text"].Value">
+        <Actions>
+            <Button Href="@ShellRoutes.Conflicts">@Text["Back"]</Button>
+        </Actions>
+    </EmptyState>
+}
+else
+{
+    <dl class="row small mb-3" data-sb="conflict-meta">
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Operation"]</dt>
+        <dd class="col-sm-9 col-lg-10"><code>@ConflictTexts.Summary(conflict)</code></dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Vault"]</dt>
+        <dd class="col-sm-9 col-lg-10">@conflict.Vault</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Repository"]</dt>
+        <dd class="col-sm-9 col-lg-10">@_opened.Repository</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Origin"]</dt>
+        <dd class="col-sm-9 col-lg-10">@ConflictTexts.Origin(Text, conflict.Origin)</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Actor"]</dt>
+        <dd class="col-sm-9 col-lg-10">@ConflictTexts.Actor(Text, conflict)</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Created"]</dt>
+        <dd class="col-sm-9 col-lg-10">@SourceRows.Date(conflict.Created) <ConflictStatusBadge Conflict="conflict" /></dd>
+        @if (conflict.Obstruction is { } obstruction)
+        {
+            <dt class="col-sm-3 col-lg-2">@Text["Meta_Obstruction"]</dt>
+            <dd class="col-sm-9 col-lg-10">@obstruction</dd>
+        }
+    </dl>
+
+    @if (conflict.Resolution is { } resolution)
+    {
+        <Alert Color="@(resolution.Commit is null ? Color.Secondary : Color.Success)" data-sb="resolution">
+            <p class="mb-1">
+                @(resolution.Commit is { } commit
+                    ? string.Format(Text["Resolved_Commit"].Value, SourceRows.Date(resolution.ResolvedAt), Short(commit))
+                    : string.Format(Text["Resolved_Discarded"].Value, SourceRows.Date(resolution.ResolvedAt)))
+            </p>
+            <ul class="mb-0">
+                @foreach (var choice in resolution.Choices)
+                {
+                    <li>@string.Format(Text["Resolved_Choice"].Value, choice.Path, Text["Choice_" + choice.Kind].Value)</li>
+                }
+            </ul>
+        </Alert>
+    }
+    else
+    {
+        <p class="text-body-secondary">@Text["Conflict_Help"]</p>
+    }
+
+    @if (_problem is not null)
+    {
+        <Alert Color="Color.Warning" data-sb="resolve-problem" role="alert">
+            <p class="mb-0">@_problem</p>
+            @if (_errors.Count > 0)
+            {
+                <ul class="mb-0 mt-2">
+                    @foreach (var error in _errors)
+                    {
+                        <li>@error</li>
+                    }
+                </ul>
+            }
+        </Alert>
+    }
+
+    @for (var i = 0; i < conflict.Files.Count; i++)
+    {
+        var file = conflict.Files[i];
+        <ConflictFilePanel @key="file.Path" File="file" Choice="ChoiceFor(file.Path)" Index="i"
+                           Editable="@(conflict.Resolution is null && file.Collides)" OnChanged="StateHasChanged" />
+    }
+
+    @if (conflict.Resolution is null)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            <Button Disabled="@(!Ready || _busy)" OnClick="ResolveAsync" data-sb="resolve">@Text["Resolve_Submit"]</Button>
+            @if (!Ready)
+            {
+                <span class="small text-body-secondary">@Text["Resolve_Missing"]</span>
+            }
+        </div>
+    }
+}
+
+@code {
+    private OpenedConflict? _opened;
+    private readonly Dictionary<string, ConflictFileChoice> _choices = new(StringComparer.Ordinal);
+    private string? _problem;
+    private IReadOnlyList<string> _errors = [];
+    private bool _busy;
+    private bool _loaded;
+
+    [Parameter] public string Repository { get; set; } = "";
+    [Parameter] public string Id { get; set; } = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_loaded || _opened?.Repository != Repository || _opened?.Conflict.Id != Id)
+        {
+            _choices.Clear();
+            _problem = null;
+            _errors = [];
+            _opened = await Desk.OpenAsync(Repository, Id, CancellationToken.None);
+            _loaded = true;
+        }
+    }
+
+    private ConflictFileChoice ChoiceFor(string path)
+    {
+        if (!_choices.TryGetValue(path, out var choice))
+        {
+            _choices[path] = choice = new();
+        }
+        return choice;
+    }
+
+    private bool Ready => _opened is { Conflict: var conflict } &&
+        conflict.Files.Where(file => file.Collides).All(file => ChoiceFor(file.Path).Complete);
+
+    private async Task ResolveAsync()
+    {
+        if (_opened is not { } opened || !Ready || _busy)
+        {
+            return;
+        }
+        _busy = true;
+        _problem = null;
+        _errors = [];
+        try
+        {
+            var choices = opened.Conflict.Files.Where(file => file.Collides)
+                .Select(file => ChoiceFor(file.Path).ToChoice(file.Path)).ToArray();
+            var result = await Desk.ResolveAsync(opened.Repository, opened.Conflict.Id, opened.OpenedAt, choices, false,
+                CancellationToken.None);
+            if (result.Outcome == VaultSyncWriteOutcome.ConfirmationRequired)
+            {
+                var confirmed = await Confirm.ConfirmAsync(new ConfirmOptions
+                {
+                    Title = Text["Discard_Title"].Value,
+                    Message = Text["Discard_Message"].Value,
+                    ConfirmText = Text["Discard_Confirm"].Value,
+                    CancelText = Text["Cancel"].Value,
+                    Color = Color.Danger
+                });
+                if (!confirmed)
+                {
+                    return;
+                }
+                result = await Desk.ResolveAsync(opened.Repository, opened.Conflict.Id, opened.OpenedAt, choices, true,
+                    CancellationToken.None);
+            }
+            await ApplyAsync(opened, result);
+        }
+        catch (Exception error) when (error is KeyNotFoundException or InvalidOperationException or IOException
+                                          or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _problem = string.Format(Text["Resolve_Failed"].Value, error.Message);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ApplyAsync(OpenedConflict opened, VaultSyncWriteResult result)
+    {
+        switch (result.Outcome)
+        {
+            case VaultSyncWriteOutcome.Confirmed:
+                Toasts.Show(string.Format(Text["Resolve_Ok"].Value, Short(result.Revision)), new ToastOptions { Color = Color.Success });
+                _opened = await Desk.OpenAsync(opened.Repository, opened.Conflict.Id, CancellationToken.None);
+                break;
+            case VaultSyncWriteOutcome.Discarded:
+                Toasts.Show(Text["Resolve_Discarded"].Value, new ToastOptions { Color = Color.Info });
+                _opened = await Desk.OpenAsync(opened.Repository, opened.Conflict.Id, CancellationToken.None);
+                break;
+            case VaultSyncWriteOutcome.Stale:
+                // SYNC-035: se enseña la versión actual nueva y la resolución parte de ella; lo elegido se conserva.
+                _opened = opened with
+                {
+                    Conflict = opened.Conflict with { Files = result.Files ?? opened.Conflict.Files },
+                    OpenedAt = result.Revision
+                };
+                _problem = Text["Resolve_Stale"].Value;
+                break;
+            default:
+                _problem = Text["Resolve_Invalid"].Value;
+                _errors = result.Errors ?? [];
+                break;
+        }
+    }
+
+    private static string Short(string commit) => commit.Length > 12 ? commit[..12] : commit;
+}

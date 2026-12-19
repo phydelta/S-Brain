@@ -69,6 +69,34 @@ public sealed class SearchHighlightTests
     }
 
     [TestMethod]
+    [Description("Issue #44, UI-026, SRCH-013: una consulta en forma descompuesta es un solo término: no marca las «n» sueltas y marca «pulgón» y «pulgon»")]
+    public void Srch013_UnaConsultaDescompuestaEsUnSoloTermino()
+    {
+        const string consulta = "pulgo\u0301n";
+        CollectionAssert.AreEqual(new[] { consulta }, SearchHighlight.Terms(consulta), "La marca combinante no parte la palabra.");
+
+        const string fragmento = "El pulgón verde, el pulgon negro y una n suelta; nada de nuez.";
+        var partes = SearchHighlight.Split(fragmento, consulta);
+
+        Assert.AreEqual(fragmento, Unido(partes));
+        CollectionAssert.AreEqual(new[] { "pulgón", "pulgon" }, Marcados(partes), "Solo las dos palabras, nunca las «n» sueltas.");
+        Assert.IsFalse(partes.Any(parte => parte.Match && parte.Text == "n"));
+    }
+
+    [TestMethod]
+    [Description("Issue #44, SRCH-013: un fragmento con caracteres fuera del BMP se reconstruye exacto y la palabra se marca")]
+    public void Srch013_UnFragmentoConCaracteresFueraDelBmpSeReconstruyeYMarcaLaPalabra()
+    {
+        const string fragmento = "\U0001F600 pulgón \U0001F600";
+        var partes = SearchHighlight.Split(fragmento, "pulgon");
+
+        Assert.AreEqual(fragmento, Unido(partes));
+        CollectionAssert.AreEqual(new[] { "pulgón" }, Marcados(partes));
+        Assert.IsTrue(partes.All(parte => !parte.Text.Any(char.IsLowSurrogate) || parte.Text.Any(char.IsHighSurrogate)),
+            "Ningún trozo parte un par sustituto.");
+    }
+
+    [TestMethod]
     [Description("Issue #44, SRCH-013: una consulta con acento también resalta la palabra sin acento, como la búsqueda")]
     public void Srch013_LaConsultaConAcentoResaltaTambienLaPalabraSinAcento()
     {

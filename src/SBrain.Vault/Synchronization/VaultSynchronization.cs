@@ -133,6 +133,33 @@ public sealed partial class VaultSynchronization
 
     public VaultSyncConflict? ReadConflict(string id) => _store.Conflict(id);
 
+    /// <summary>
+    /// Un conflicto para abrirlo y resolverlo (UI-053, SYNC-035). Si está abierto, la versión actual de cada fichero se
+    /// lee en la revisión que se devuelve, en el mismo turno: lo guardado al crearlo puede estar superado por escrituras
+    /// posteriores (SYNC-032), y resolver con esa revisión detecta cualquier cambio desde lo que se ha enseñado. Uno
+    /// resuelto se devuelve tal como quedó.
+    /// </summary>
+    public Task<VaultSyncOpenedConflict?> OpenConflictAsync(string id, CancellationToken cancellationToken = default) =>
+        InTurn(() =>
+        {
+            if (_store.Conflict(id) is not { } conflict)
+            {
+                return null;
+            }
+
+            var head = Revision;
+            if (conflict.Resolution is not null)
+            {
+                return new VaultSyncOpenedConflict(conflict, head);
+            }
+
+            var tree = _git.Tree(head);
+            return new VaultSyncOpenedConflict(conflict with
+            {
+                Files = conflict.Files.Select(file => file with { Current = Version(tree, file.Path) }).ToArray()
+            }, head);
+        }, cancellationToken);
+
     public IReadOnlyList<string> ListConflicts(bool onlyOpen = true) => _store.ConflictIds(onlyOpen);
 
     public Task<VaultSyncStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>

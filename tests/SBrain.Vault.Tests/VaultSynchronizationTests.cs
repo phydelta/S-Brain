@@ -205,6 +205,69 @@ public sealed class VaultSynchronizationTests
     }
 
     [TestMethod]
+    [Description("Issue #44, SYNC-035: OpenConflictAsync lee la actual de cada fichero del HEAD en el mismo turno; resolver con esa revisión confirma sobre lo que se ha visto")]
+    public async Task OpenConflict_AbiertoLeeLaActualDelHeadYResolverConEsaRevisionConfirma()
+    {
+        using var repo = new Fixture();
+        var old = repo.Sync.Revision;
+        await repo.Write(A, "actual A");
+        var conflict = await repo.Sync.WriteAsync(Request(old, VaultSyncActor.Agent, (A, "entrante")), Valid);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, conflict.Outcome);
+        var id = conflict.ConflictId!;
+        var guardada = repo.Sync.ReadConflict(id)!.Files.Single();
+        Assert.AreEqual("actual A", Text(guardada.Current!.Content!), "Precondición: lo guardado es A.");
+        await repo.Write(A, "escrito despues B");
+
+        var abierto = await repo.Sync.OpenConflictAsync(id);
+
+        Assert.IsNotNull(abierto);
+        Assert.AreEqual(repo.Sync.Revision, abierto.Revision, "Lleva la revisión del HEAD en la que se ha leído.");
+        Assert.AreEqual("escrito despues B", Text(abierto.Conflict.Files.Single().Current!.Content!), "Abierto, la actual sale del HEAD.");
+        Assert.AreEqual("entrante", Text(abierto.Conflict.Files.Single().Incoming!.Content!), "La entrante no cambia.");
+        Assert.AreEqual("actual A", Text(repo.Sync.ReadConflict(id)!.Files.Single().Current!.Content!), "Lo guardado no se toca.");
+
+        var resolucion = await repo.Sync.ResolveAsync(id, abierto.Revision, [new(A, VaultSyncChoiceKind.Incoming)], Valid);
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, resolucion.Outcome);
+        Assert.AreEqual("entrante", repo.Read(resolucion.Revision, A));
+    }
+
+    [TestMethod]
+    [Description("Issue #44, SYNC-035: OpenConflictAsync devuelve null si el conflicto no existe (control negativo del caso válido)")]
+    public async Task OpenConflict_UnIdInexistenteDevuelveNull()
+    {
+        using var repo = new Fixture();
+        var old = repo.Sync.Revision;
+        await repo.Write(A, "actual");
+        var conflict = await repo.Sync.WriteAsync(Request(old, VaultSyncActor.Agent, (A, "entrante")), Valid);
+
+        Assert.IsNotNull(await repo.Sync.OpenConflictAsync(conflict.ConflictId!), "Control positivo.");
+        Assert.IsNull(await repo.Sync.OpenConflictAsync("no-existe"));
+    }
+
+    [TestMethod]
+    [Description("Issue #44, SYNC-035, SYNC-036: un conflicto resuelto se devuelve tal como quedó, con las versiones guardadas, aunque el fichero cambie después")]
+    public async Task OpenConflict_ResueltoDevuelveLasVersionesGuardadas()
+    {
+        using var repo = new Fixture();
+        var old = repo.Sync.Revision;
+        await repo.Write(A, "actual A");
+        var conflict = await repo.Sync.WriteAsync(Request(old, VaultSyncActor.Agent, (A, "entrante")), Valid);
+        var id = conflict.ConflictId!;
+        var resolucion = await repo.Sync.ResolveAsync(id, repo.Sync.Revision, [new(A, VaultSyncChoiceKind.Incoming)], Valid);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, resolucion.Outcome);
+        await repo.Write(A, "posterior a la resolucion");
+
+        var abierto = await repo.Sync.OpenConflictAsync(id);
+
+        Assert.IsNotNull(abierto);
+        Assert.IsNotNull(abierto.Conflict.Resolution);
+        Assert.AreEqual(resolucion.Revision, abierto.Conflict.Resolution.Commit);
+        Assert.AreEqual("actual A", Text(abierto.Conflict.Files.Single().Current!.Content!), "No se relee del HEAD.");
+        Assert.AreEqual(repo.Sync.Revision, abierto.Revision);
+    }
+
+    [TestMethod]
     public async Task Resolve_BaseDesconocidaYResolucionConservanOperacionAutorYTrailers()
     {
         using var repo = new Fixture();

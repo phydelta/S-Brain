@@ -150,6 +150,7 @@
     private IReadOnlyList<ShellVault> _vaults = [];
     private string? _lastQuery;
     private string _searched = "";
+    private VaultSearchRequest? _request;
     private int _page = 1;
     private VaultSearchResult? _result;
 
@@ -169,24 +170,39 @@
 
     private void Submit() => Run(1);
 
-    private void GoToPage(int page) => Run(page);
+    /// <summary>Otra página de la búsqueda enviada: los filtros que se hayan tocado después sin enviar no cuentan.</summary>
+    private void GoToPage(int page)
+    {
+        if (_request is not null)
+        {
+            Show(_request, page);
+        }
+    }
 
     private void Run(int page)
     {
-        _searched = _filters.Query.Trim();
-        if (_searched.Length == 0)
+        var query = _filters.Query.Trim();
+        if (query.Length == 0)
         {
+            _searched = "";
+            _request = null;
             _result = null;
             return;
         }
-        _page = Math.Max(1, page);
         var types = Enum.TryParse<PageType>(_filters.Type, out var type) ? new[] { type } : null;
         var tags = _filters.Tags.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        _result = Installation.Search(new VaultSearchRequest(_searched,
+        _request = new VaultSearchRequest(query,
             _filters.Vault.Length == 0 ? null : [_filters.Vault], types,
             _filters.Vault.Length == 0 || _filters.Folder.Trim().Length == 0 ? null : _filters.Folder.Trim().Trim('/'),
-            tags.Length == 0 ? null : tags, _filters.Language.Length == 0 ? null : _filters.Language,
-            PageSize, (_page - 1) * PageSize));
+            tags.Length == 0 ? null : tags, _filters.Language.Length == 0 ? null : _filters.Language, PageSize);
+        Show(_request, page);
+    }
+
+    private void Show(VaultSearchRequest request, int page)
+    {
+        _page = Math.Max(1, page);
+        _searched = request.Query;
+        _result = Installation.Search(request with { Offset = (_page - 1) * PageSize });
     }
 
     private string VaultTitle(string name) => _vaults.FirstOrDefault(vault => vault.Name == name)?.Title ?? name;

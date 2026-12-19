@@ -83,12 +83,13 @@ public static partial class SearchHighlight
         return (folded.ToString(), origins.ToArray());
     }
 
-    /// <summary>Palabras de la consulta (también las de una frase entre comillas), sin repetir y de mayor a menor
+    /// <summary>Palabras de la consulta, con la misma definición de palabra que el analizador del índice
+    /// (<c>SearchText</c>): una consulta en forma descompuesta no se parte en sus marcas. Palabras de la consulta (también las de una frase entre comillas), sin repetir y de mayor a menor
     /// para que una palabra larga gane a su prefijo.</summary>
     public static string[] Terms(string query) =>
         Words().Matches(query).Select(match => match.Value).Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderByDescending(word => word.Length).ToArray();
 
-    [GeneratedRegex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"[\p{L}\p{N}\p{Co}][\p{L}\p{N}\p{Co}\p{M}]*", RegexOptions.CultureInvariant)]
     private static partial Regex Words();
 }
