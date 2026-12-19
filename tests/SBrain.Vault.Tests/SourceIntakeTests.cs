@@ -19,7 +19,6 @@ namespace SBrain.Vault.Tests;
 /// BIN-004, BIN-011, BIN-012, UI-045 y UI-046.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class SourceIntakeTests
 {
     private const long MiB = 1024 * 1024;

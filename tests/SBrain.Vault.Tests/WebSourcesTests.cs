@@ -18,7 +18,6 @@ namespace SBrain.Vault.Tests;
 /// fuentes están en <see cref="WebSourceFormsTests"/>.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebSourcesTests : BunitContext
 {
     private static ReadingWorld s_world = null!;

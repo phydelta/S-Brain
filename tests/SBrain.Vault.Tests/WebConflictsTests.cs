@@ -20,7 +20,6 @@ namespace SBrain.Vault.Tests;
 /// criterio «un conflicto se puede revisar y resolver desde la web; la resolución queda registrada».
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebConflictsTests : BunitContext
 {
     private static ReadingWorld s_world = null!;
@@ -633,7 +632,6 @@ public sealed class WebConflictsTests : BunitContext
 
 /// <summary>Issue #44, UI-053: la lista de conflictos sin ninguno, sobre una instalación propia que nunca los tiene.</summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebConflictsEmptyTests : BunitContext
 {
     private static ReadingWorld s_world = null!;
