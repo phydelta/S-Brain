@@ -7,10 +7,10 @@ namespace SBrain.Vault.Tests;
 /// Issue #43: <see cref="PageEditing"/> con una instalación real (escritura y choque reales, sin red) sobre el vault
 /// sintético de <see cref="ReadingWorld"/>. Cubre la validación y el guardado del editor (UI-032, UI-037, UI-039,
 /// UI-040, UI-042, ALC-026), la creación de páginas (UI-038) y la vista previa (UI-033, DIAG-020). Cada prueba usa sus
-/// propios slugs; la clase no se paraleliza porque todas escriben en el mismo repositorio y comparan su HEAD.
+/// propios slugs; sus métodos se ejecutan en orden (paralelización por clases) porque todos escriben en el mismo
+/// repositorio y comparan su HEAD.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class PageEditingTests
 {
     private static ReadingWorld s_world = null!;
