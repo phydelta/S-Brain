@@ -118,6 +118,13 @@ public sealed class WebConflictsTests : BunitContext
 
     private static bool ResolverDesactivado(IRenderedComponent<ConflictView> cut) => cut.Find("[data-sb=resolve]").HasAttribute("disabled");
 
+    // El editor de la combinación manual se pinta después del clic; con las clases en paralelo puede tardar.
+    private static IRenderedComponent<CodeEditor> EditorManual(IRenderedComponent<ConflictView> cut)
+    {
+        cut.WaitForAssertion(() => Assert.HasCount(1, cut.FindComponents<CodeEditor>()), TimeSpan.FromSeconds(30));
+        return cut.FindComponents<CodeEditor>().Single();
+    }
+
     private static async Task ResolverAsync(IRenderedComponent<ConflictView> cut) =>
         await cut.InvokeAsync(() => cut.Find("[data-sb=resolve]").Click());
 
@@ -373,7 +380,7 @@ public sealed class WebConflictsTests : BunitContext
         Assert.IsTrue(ResolverDesactivado(cut), "La combinación con bloques sin elegir no está completa.");
         cut.Find("[data-sb=merge-manual]").Click();
         var combinada = Pagina("resolver-combinada", "Ñandú combinado a mano.\r\nSegunda línea 😀.");
-        var editor = cut.FindComponents<CodeEditor>().Single();
+        var editor = EditorManual(cut);
         await cut.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync(combinada));
         Assert.IsFalse(ResolverDesactivado(cut));
 
@@ -395,7 +402,7 @@ public sealed class WebConflictsTests : BunitContext
         var antes = Head();
         Elegir(cut, ruta, 2);
         cut.Find("[data-sb=merge-manual]").Click();
-        var editor = cut.FindComponents<CodeEditor>().Single();
+        var editor = EditorManual(cut);
         await cut.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync("sin frontmatter\n"));
 
         await ResolverAsync(cut);
