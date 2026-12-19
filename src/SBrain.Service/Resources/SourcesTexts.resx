@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Sources_Subtitle" xml:space="preserve"><value>Ficheros registrados en raw/ de cada vault y su estado de ingest.</value></data>
+  <data name="Sources_Upload" xml:space="preserve"><value>Subir ficheros</value></data>
+  <data name="Sources_Paste" xml:space="preserve"><value>Pegar texto</value></data>
+  <data name="Sources_OnlyPending" xml:space="preserve"><value>Solo pendientes de ingest</value></data>
+  <data name="Sources_NoVaults_Title" xml:space="preserve"><value>No hay vaults disponibles</value></data>
+  <data name="Sources_NoVaults_Text" xml:space="preserve"><value>Cuando haya un vault disponible podrá registrar fuentes en él.</value></data>
+  <data name="Sources_Empty_Title" xml:space="preserve"><value>Este vault no tiene fuentes</value></data>
+  <data name="Sources_Empty_Text" xml:space="preserve"><value>Suba un fichero o pegue un texto para registrar la primera fuente.</value></data>
+  <data name="Sources_NoPending_Title" xml:space="preserve"><value>No hay fuentes pendientes</value></data>
+  <data name="Sources_NoPending_Text" xml:space="preserve"><value>Todas las fuentes de este vault ya tienen su página de resumen.</value></data>
+  <data name="Sources_Col_CiteKey" xml:space="preserve"><value>Clave de cita</value></data>
+  <data name="Sources_Col_Path" xml:space="preserve"><value>Ruta</value></data>
+  <data name="Sources_Col_Extension" xml:space="preserve"><value>Extensión</value></data>
+  <data name="Sources_Col_Size" xml:space="preserve"><value>Tamaño</value></data>
+  <data name="Sources_Col_Registered" xml:space="preserve"><value>Registrada</value></data>
+  <data name="Sources_Col_Note" xml:space="preserve"><value>Nota de ingest</value></data>
+  <data name="Sources_Col_Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Sources_Col_Status" xml:space="preserve"><value>Página de la fuente</value></data>
+  <data name="Sources_FilterExtension" xml:space="preserve"><value>Filtrar por extensión</value></data>
+  <data name="Sources_FilterStatus" xml:space="preserve"><value>Filtrar por estado</value></data>
+  <data name="Sources_Text_Available" xml:space="preserve"><value>Disponible</value></data>
+  <data name="Sources_Text_None" xml:space="preserve"><value>Sin texto</value></data>
+  <data name="Sources_Pages" xml:space="preserve"><value>{0} páginas</value></data>
+  <data name="Sources_Pending" xml:space="preserve"><value>Pendiente</value></data>
+  <data name="Sources_Summarized" xml:space="preserve"><value>Con página</value></data>
+  <data name="Sources_CitedBy" xml:space="preserve"><value>La citan:</value></data>
+  <data name="Source_NotFound_Title" xml:space="preserve"><value>No existe esa fuente</value></data>
+  <data name="Source_NotFound_Text" xml:space="preserve"><value>El vault no tiene una fuente con esa clave de cita, o el vault no está disponible.</value></data>
+  <data name="Source_Back" xml:space="preserve"><value>Volver a las fuentes</value></data>
+  <data name="Source_Details" xml:space="preserve"><value>Datos de la fuente</value></data>
+  <data name="Source_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Source_Download" xml:space="preserve"><value>Descargar el original</value></data>
+  <data name="Source_Page" xml:space="preserve"><value>Página de la fuente</value></data>
+  <data name="Source_Pending_Text" xml:space="preserve"><value>Fuente registrada, todavía sin página de resumen.</value></data>
+  <data name="Source_CitedBy" xml:space="preserve"><value>Páginas que la citan</value></data>
+  <data name="Source_CitedBy_None" xml:space="preserve"><value>Ninguna página la cita todavía.</value></data>
+  <data name="Source_Text" xml:space="preserve"><value>Texto extraído</value></data>
+  <data name="Source_NoText_Title" xml:space="preserve"><value>Sin texto extraído</value></data>
+  <data name="Source_Text_Error" xml:space="preserve"><value>No se pudo leer el texto de la fuente.</value></data>
+  <data name="Source_Page_N" xml:space="preserve"><value>Página {0}</value></data>
+  <data name="Source_Truncated" xml:space="preserve"><value>Se muestran los primeros {0} caracteres de {1}. El resto se lee con read_source_text.</value></data>
+  <data name="Upload_Title" xml:space="preserve"><value>Subir fuentes</value></data>
+  <data name="Upload_Subtitle" xml:space="preserve"><value>Cada fichero se registra por separado en raw/ del vault.</value></data>
+  <data name="Upload_Drop" xml:space="preserve"><value>Suelte aquí los ficheros o pulse para elegirlos</value></data>
+  <data name="Upload_Limit" xml:space="preserve"><value>Tamaño máximo por fichero: {0}.</value></data>
+  <data name="Upload_Empty_Title" xml:space="preserve"><value>Aún no hay ficheros</value></data>
+  <data name="Upload_Empty_Text" xml:space="preserve"><value>Elija o suelte uno o varios ficheros. Antes de registrarlos podrá cambiar su nombre, su subcarpeta y su nota.</value></data>
+  <data name="Upload_Register" xml:space="preserve"><value>Registrar</value></data>
+  <data name="Upload_Clear" xml:space="preserve"><value>Vaciar la lista</value></data>
+  <data name="Upload_NotRegistered" xml:space="preserve"><value>No se registró; vea el motivo en su ficha.</value></data>
+  <data name="Form_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Form_Name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Form_Name_Help" xml:space="preserve"><value>Clave de cita derivada del nombre del fichero; puede cambiarla.</value></data>
+  <data name="Form_Name_Invalid" xml:space="preserve"><value>El nombre debe ser un slug de 1 a 80 caracteres: minúsculas, números y guiones.</value></data>
+  <data name="Form_Folder" xml:space="preserve"><value>Subcarpeta de raw/</value></data>
+  <data name="Form_Folder_Help" xml:space="preserve"><value>Opcional. Por ejemplo, articulos/2026.</value></data>
+  <data name="Form_Note" xml:space="preserve"><value>Nota de ingest</value></data>
+  <data name="Form_Note_Help" xml:space="preserve"><value>Opcional, hasta {0} caracteres.</value></data>
+  <data name="Form_Path" xml:space="preserve"><value>Ruta en el vault</value></data>
+  <data name="Paste_Title" xml:space="preserve"><value>Pegar texto como fuente</value></data>
+  <data name="Paste_Subtitle" xml:space="preserve"><value>El texto se guarda como un fichero de texto en raw/ del vault.</value></data>
+  <data name="Paste_FileName" xml:space="preserve"><value>Nombre del fichero</value></data>
+  <data name="Paste_FileName_Help" xml:space="preserve"><value>Con una extensión de texto: {0}.</value></data>
+  <data name="Paste_Extension_Invalid" xml:space="preserve"><value>La extensión no es de texto: use una de las admitidas.</value></data>
+  <data name="Paste_Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Paste_Text_Help" xml:space="preserve"><value>Hasta {0}.</value></data>
+  <data name="Paste_Text_Empty" xml:space="preserve"><value>Escriba o pegue el texto de la fuente.</value></data>
+  <data name="Paste_Register" xml:space="preserve"><value>Registrar la fuente</value></data>
+  <data name="Outcome_Registered" xml:space="preserve"><value>Fuente registrada como</value></data>
+  <data name="Outcome_Duplicate" xml:space="preserve"><value>Ya existe una fuente con el mismo contenido:</value></data>
+  <data name="Outcome_TooLarge" xml:space="preserve"><value>La fuente supera el límite de {0}.</value></data>
+  <data name="Outcome_Unavailable" xml:space="preserve"><value>El vault no está disponible ahora mismo; inténtelo de nuevo en unos minutos.</value></data>
+  <data name="Outcome_Rejected" xml:space="preserve"><value>La fuente no se registró; no se ha escrito nada:</value></data>
+</root>

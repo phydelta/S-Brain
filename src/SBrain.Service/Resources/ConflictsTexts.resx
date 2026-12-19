@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Conflicts_Subtitle" xml:space="preserve"><value>Operaciones que chocaron con cambios del vault. No se pierde ninguna versión hasta que usted decida.</value></data>
+  <data name="Conflicts_ShowResolved" xml:space="preserve"><value>Mostrar también los resueltos</value></data>
+  <data name="Conflicts_Empty_Title" xml:space="preserve"><value>No hay conflictos abiertos</value></data>
+  <data name="Conflicts_Empty_Text" xml:space="preserve"><value>Cuando una operación choque con un cambio del vault aparecerá aquí para que la resuelva.</value></data>
+  <data name="Conflicts_None_Title" xml:space="preserve"><value>No hay conflictos</value></data>
+  <data name="Conflicts_None_Text" xml:space="preserve"><value>Ninguna operación ha chocado con un cambio del vault.</value></data>
+  <data name="Col_Operation" xml:space="preserve"><value>Operación</value></data>
+  <data name="Col_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Col_Files" xml:space="preserve"><value>Ficheros que chocan</value></data>
+  <data name="Col_Origin" xml:space="preserve"><value>Origen</value></data>
+  <data name="Col_Actor" xml:space="preserve"><value>Autor</value></data>
+  <data name="Col_Created" xml:space="preserve"><value>Creado</value></data>
+  <data name="Col_Status" xml:space="preserve"><value>Estado</value></data>
+  <data name="Origin_AgentWrite" xml:space="preserve"><value>Escritura de un agente</value></data>
+  <data name="Origin_Proposal" xml:space="preserve"><value>Propuesta</value></data>
+  <data name="Origin_Sync" xml:space="preserve"><value>Sincronización</value></data>
+  <data name="Actor_Owner" xml:space="preserve"><value>Propietario</value></data>
+  <data name="Actor_Agent" xml:space="preserve"><value>Agente «{0}»</value></data>
+  <data name="Actor_System" xml:space="preserve"><value>Sistema</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>Abierto</value></data>
+  <data name="Status_Resolved" xml:space="preserve"><value>Resuelto</value></data>
+  <data name="Status_Discarded" xml:space="preserve"><value>Descartado</value></data>
+  <data name="Conflict_Title" xml:space="preserve"><value>Conflicto {0}</value></data>
+  <data name="Conflict_NotFound_Title" xml:space="preserve"><value>No se encuentra el conflicto</value></data>
+  <data name="Conflict_NotFound_Text" xml:space="preserve"><value>No existe o su repositorio no está disponible ahora.</value></data>
+  <data name="Conflict_Loading" xml:space="preserve"><value>Leyendo el conflicto…</value></data>
+  <data name="Conflict_Help" xml:space="preserve"><value>Para cada fichero que ha chocado, elija la versión entrante (la de la operación), la actual (la del vault) o una combinación editada. Los ficheros sin choque toman la versión entrante. El resultado se valida como la operación original antes de confirmarlo.</value></data>
+  <data name="Meta_Repository" xml:space="preserve"><value>Repositorio</value></data>
+  <data name="Meta_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Meta_Operation" xml:space="preserve"><value>Operación</value></data>
+  <data name="Meta_Origin" xml:space="preserve"><value>Origen</value></data>
+  <data name="Meta_Actor" xml:space="preserve"><value>Autor</value></data>
+  <data name="Meta_Created" xml:space="preserve"><value>Creado</value></data>
+  <data name="Meta_Obstruction" xml:space="preserve"><value>Obstáculo</value></data>
+  <data name="File_Collides" xml:space="preserve"><value>Ha chocado</value></data>
+  <data name="File_NoCollision" xml:space="preserve"><value>Sin choque: toma la versión entrante</value></data>
+  <data name="Version_Base" xml:space="preserve"><value>Común</value></data>
+  <data name="Version_Current" xml:space="preserve"><value>Actual (vault)</value></data>
+  <data name="Version_Incoming" xml:space="preserve"><value>Entrante (operación)</value></data>
+  <data name="Version_Missing" xml:space="preserve"><value>{0}: no existe (borrado)</value></data>
+  <data name="Version_Binary" xml:space="preserve"><value>{0}: contenido binario de {1}</value></data>
+  <data name="Version_Unavailable" xml:space="preserve"><value>{0}: no disponible ({1})</value></data>
+  <data name="Choice_Label" xml:space="preserve"><value>Versión que se guarda</value></data>
+  <data name="Choice_Incoming" xml:space="preserve"><value>Entrante</value></data>
+  <data name="Choice_Current" xml:space="preserve"><value>Actual</value></data>
+  <data name="Choice_Edited" xml:space="preserve"><value>Combinación editada</value></data>
+  <data name="Choice_RawOnly" xml:space="preserve"><value>Las fuentes de raw/ no se combinan: elija una versión.</value></data>
+  <data name="Choice_NoCombine" xml:space="preserve"><value>Solo se pueden combinar dos versiones de texto que existan.</value></data>
+  <data name="Merge_Pending" xml:space="preserve"><value>Quedan bloques en conflicto por elegir.</value></data>
+  <data name="Merge_EditManually" xml:space="preserve"><value>Editar el resultado a mano</value></data>
+  <data name="Merge_Result" xml:space="preserve"><value>Resultado combinado</value></data>
+  <data name="Resolve_Submit" xml:space="preserve"><value>Resolver el conflicto</value></data>
+  <data name="Resolve_Missing" xml:space="preserve"><value>Elija una versión para cada fichero que ha chocado y termine las combinaciones.</value></data>
+  <data name="Resolve_Ok" xml:space="preserve"><value>Conflicto resuelto en el commit {0}.</value></data>
+  <data name="Resolve_Discarded" xml:space="preserve"><value>Operación descartada: el conflicto se ha cerrado sin commit.</value></data>
+  <data name="Resolve_Invalid" xml:space="preserve"><value>El resultado no es válido y no se ha confirmado nada. Se conserva lo que había elegido.</value></data>
+  <data name="Resolve_Stale" xml:space="preserve"><value>Algún fichero ha cambiado desde que abrió el conflicto. Revise la nueva versión actual: se conserva lo que había elegido.</value></data>
+  <data name="Resolve_Failed" xml:space="preserve"><value>No se ha podido resolver el conflicto: {0}</value></data>
+  <data name="Discard_Title" xml:space="preserve"><value>Descartar la operación entrante</value></data>
+  <data name="Discard_Message" xml:space="preserve"><value>Ha elegido la versión actual en todos los ficheros. La operación entrante se descarta entera, también sus ficheros sin choque, y el conflicto se cierra sin commit. Seguirá consultable entre los conflictos resueltos.</value></data>
+  <data name="Discard_Confirm" xml:space="preserve"><value>Descartar la operación</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Resolved_Commit" xml:space="preserve"><value>Resuelto el {0} en el commit {1}.</value></data>
+  <data name="Resolved_Discarded" xml:space="preserve"><value>Resuelto el {0} descartando la operación entrante.</value></data>
+  <data name="Resolved_Choice" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Back" xml:space="preserve"><value>Volver a los conflictos</value></data>
+</root>

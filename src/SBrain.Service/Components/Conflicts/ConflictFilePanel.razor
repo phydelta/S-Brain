@@ -1,0 +1,169 @@
+@inject IStringLocalizer<ConflictsTexts> Text
+
+@* Un fichero de un conflicto (UI-053, SYNC-034). Enseña las versiones enfrentadas y sus diferencias; si ha chocado y
+   el conflicto está abierto, deja elegir la entrante, la actual o una combinación a tres vías (MergeView) que se puede
+   retocar a mano. Las fuentes de raw/ y las versiones binarias o que faltan solo se eligen, no se combinan. *@
+<Card Class="mb-4" data-sb="conflict-file" data-path="@File.Path">
+    <CardHeader>
+        <code>@File.Path</code>
+        @if (File.Collides)
+        {
+            <Badge Color="Color.Danger" Variant="BadgeVariant.Soft" Class="ms-2">@Text["File_Collides"]</Badge>
+        }
+        else
+        {
+            <Badge Color="Color.Secondary" Variant="BadgeVariant.Soft" Class="ms-2">@Text["File_NoCollision"]</Badge>
+        }
+    </CardHeader>
+    <CardBody>
+        @foreach (var line in Describe())
+        {
+            <p class="small text-body-secondary mb-1" data-sb="version-note">@line</p>
+        }
+
+        @if (ShowMerge)
+        {
+            <MergeView BaseText="@(ConflictDesk.Text(File.Base) ?? "")" LeftText="@_current" RightText="@_incoming"
+                       Value="@Choice.Merged" ValueChanged="MergedChanged"
+                       AllResolved="Choice.MergeResolved" AllResolvedChanged="MergeResolvedChanged"
+                       BaseVersion="@(new DiffVersion { Title = Text["Version_Base"].Value })"
+                       LeftVersion="@(new DiffVersion { Title = Text["Version_Current"].Value })"
+                       RightVersion="@(new DiffVersion { Title = Text["Version_Incoming"].Value })"
+                       ShowResult="@(!Choice.Manual)" />
+            @if (Choice.Manual)
+            {
+                <FormField Label="@Text["Merge_Result"]" Class="mt-3">
+                    <CodeEditor Value="@Choice.Edited" ValueChanged="EditedChanged" Language="CodeEditorLanguage.Markdown"
+                                LineWrapping="true" AriaLabel="@Text["Merge_Result"]" Class="sb-code-editor" />
+                </FormField>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                    @if (!Choice.MergeResolved)
+                    {
+                        <span class="small text-danger" data-sb="merge-pending">@Text["Merge_Pending"]</span>
+                    }
+                    <Button Variant="ButtonVariant.Outline" Size="Size.Small" OnClick="EditManually" data-sb="merge-manual">
+                        @Text["Merge_EditManually"]
+                    </Button>
+                </div>
+            }
+        }
+        else if (_current is not null || _incoming is not null)
+        {
+            <DiffView OldText="@(_current ?? "")" NewText="@(_incoming ?? "")" ShowModeSwitch="true"
+                      OldVersion="@(new DiffVersion { Title = Text["Version_Current"].Value })"
+                      NewVersion="@(new DiffVersion { Title = Text["Version_Incoming"].Value })" />
+        }
+
+        @if (Editable)
+        {
+            <FormField Label="@Text["Choice_Label"]" Group="true" Class="mt-3 mb-0">
+                <FormRadioGroup TValue="VaultSyncChoiceKind?" Value="Choice.Kind" ValueChanged="KindChanged"
+                                ValueExpression="() => Choice.Kind" Inline="true" Name="@($"eleccion-{Index}")">
+                    <FormRadio TValue="VaultSyncChoiceKind?" Value="VaultSyncChoiceKind.Incoming" Label="@Text["Choice_Incoming"].Value" />
+                    <FormRadio TValue="VaultSyncChoiceKind?" Value="VaultSyncChoiceKind.Current" Label="@Text["Choice_Current"].Value" />
+                    @if (ConflictDesk.CanCombine(File))
+                    {
+                        <FormRadio TValue="VaultSyncChoiceKind?" Value="VaultSyncChoiceKind.Edited" Label="@Text["Choice_Edited"].Value" />
+                    }
+                </FormRadioGroup>
+            </FormField>
+            @if (!ConflictDesk.CanCombine(File))
+            {
+                <p class="small text-body-secondary mb-0 mt-1">
+                    @Text[ConflictDesk.IsRaw(File.Path) ? "Choice_RawOnly" : "Choice_NoCombine"]
+                </p>
+            }
+        }
+    </CardBody>
+</Card>
+
+@code {
+    private string? _current;
+    private string? _incoming;
+
+    [Parameter, EditorRequired] public VaultSyncConflictFile File { get; set; } = null!;
+
+    /// <summary>Lo que el propietario ha elegido para este fichero; lo conserva la vista entre intentos (SYNC-034,
+    /// SYNC-035).</summary>
+    [Parameter, EditorRequired] public ConflictFileChoice Choice { get; set; } = null!;
+
+    /// <summary>Si se puede elegir: el conflicto está abierto y el fichero ha chocado.</summary>
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>Posición del fichero en el conflicto, para nombrar sus controles.</summary>
+    [Parameter] public int Index { get; set; }
+
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private bool ShowMerge => Editable && Choice.Kind == VaultSyncChoiceKind.Edited && ConflictDesk.CanCombine(File);
+
+    protected override void OnParametersSet()
+    {
+        _current = ConflictDesk.Text(File.Current);
+        _incoming = ConflictDesk.Text(File.Incoming);
+    }
+
+    /// <summary>Notas de las versiones que no se pueden enseñar como texto: borradas, binarias o no disponibles.</summary>
+    private IEnumerable<string> Describe()
+    {
+        foreach (var (key, version) in new[] { ("Version_Current", File.Current), ("Version_Incoming", File.Incoming) })
+        {
+            var title = Text[key].Value;
+            if (version is null)
+            {
+                yield return string.Format(Text["Version_Missing"].Value, title);
+            }
+            else if (version.Unavailable is { } reason)
+            {
+                yield return string.Format(Text["Version_Unavailable"].Value, title, reason);
+            }
+            else if (ConflictDesk.Text(version) is null && version.Content is { } bytes)
+            {
+                yield return string.Format(Text["Version_Binary"].Value, title, SourceRows.Size(bytes.LongLength));
+            }
+        }
+    }
+
+    private Task KindChanged(VaultSyncChoiceKind? kind)
+    {
+        Choice.Kind = kind;
+        if (kind == VaultSyncChoiceKind.Edited && !Choice.Manual && _current is not null && _incoming is not null)
+        {
+            // Punto de partida de la combinación, sin esperar a que MergeView avise: sin bloques en conflicto ya está
+            // completa; con ellos, el texto lleva las marcas hasta que se elige cada bloque.
+            var merge = Phydelta.Ph4Blazor.Diffing.TextMerge.Compute(ConflictDesk.Text(File.Base) ?? "", _current, _incoming);
+            Choice.Merged = merge.GetText(new Dictionary<int, Phydelta.Ph4Blazor.Diffing.MergeChoice>(),
+                Text["Version_Current"].Value, Text["Version_Incoming"].Value);
+            Choice.MergeResolved = !merge.HasConflicts;
+        }
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task MergedChanged(string value)
+    {
+        Choice.Merged = value;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task MergeResolvedChanged(bool value)
+    {
+        Choice.MergeResolved = value;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task EditManually()
+    {
+        Choice.Manual = true;
+        Choice.Edited = Choice.Merged;
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task EditedChanged(string value)
+    {
+        Choice.Edited = value;
+        return OnChanged.InvokeAsync();
+    }
+}

@@ -1,19 +1,130 @@
 @page "/fuentes"
 @attribute [Authorize]
 @inject ServiceContent Content
-@inject IStringLocalizer<ShellTexts> Text
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<SourcesTexts> Text
 
-<ViewHeader Title="@Text["View_Sources"]" />
-@foreach (var vault in Content.Read().Vaults)
+@* Fuentes de cada vault (UI-029, ING-018, ING-019): tabla que se ordena y se filtra, con los datos de ING-018, y el
+   filtro «solo pendientes», que enseña además las páginas que ya citan cada fuente pendiente (de cualquier vault). *@
+<ViewHeader Title="@Shell["View_Sources"].Value" Subtitle="@Text["Sources_Subtitle"].Value">
+    <Actions>
+        <Button Href="@ShellRoutes.SourceUpload()" Variant="ButtonVariant.Outline">@Text["Sources_Upload"]</Button>
+        <Button Href="@ShellRoutes.SourcePaste()" Variant="ButtonVariant.Outline">@Text["Sources_Paste"]</Button>
+    </Actions>
+</ViewHeader>
+
+<FormSwitch @bind-Value="_pendingOnly" Label="@Text["Sources_OnlyPending"].Value" Class="mb-3" data-sb="only-pending" />
+
+@if (_vaults.Count == 0)
 {
-    var catalog = Content.Catalogs[vault.Vault.Name];
-    <section>
-        <h2>@vault.Vault.Config.Title</h2>
-        <ul>
-        @foreach (var source in catalog.Sources)
+    <EmptyState Title="@Text["Sources_NoVaults_Title"].Value" Description="@Text["Sources_NoVaults_Text"].Value" />
+}
+@foreach (var vault in _vaults)
+{
+    IReadOnlyList<SourceRow> rows = _pendingOnly ? vault.Rows.Where(row => row.Pending).ToArray() : vault.Rows;
+    <section class="mb-5" data-sb="sources-vault" data-vault="@vault.Name" aria-labelledby="fuentes-@vault.Name">
+        <h2 class="h4" id="fuentes-@vault.Name">@vault.Title</h2>
+        @if (vault.Rows.Count == 0)
         {
-            <li id="@ShellRoutes.SourceAnchor(vault.Vault.Name, source.CiteKey)">@source.CiteKey — @source.Path (@(Content.TextInfo(vault, source).HasText ? "texto disponible" : "pendiente"))</li>
+            <EmptyState Title="@Text["Sources_Empty_Title"].Value"
+                        Description="@Text["Sources_Empty_Text"].Value">
+                <Actions>
+                    <Button Href="@ShellRoutes.SourceUpload(vault.Name)">@Text["Sources_Upload"]</Button>
+                </Actions>
+            </EmptyState>
         }
-        </ul>
+        else if (rows.Count == 0)
+        {
+            <EmptyState Title="@Text["Sources_NoPending_Title"].Value"
+                        Description="@Text["Sources_NoPending_Text"].Value" />
+        }
+        else
+        {
+            <DataTable TItem="SourceRow" Items="rows" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+                       AriaLabel="@vault.Title" ItemKey="row => row.Source.CiteKey">
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_CiteKey"].Value"
+                                SortBy="@(DataTableSort<SourceRow>.By(row => row.Source.CiteKey))" SearchValue="row => row.Source.CiteKey">
+                    <a id="@ShellRoutes.SourceAnchor(vault.Name, context.Source.CiteKey)"
+                       href="@ShellRoutes.Source(vault.Name, context.Source.CiteKey)">@context.Source.CiteKey</a>
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Path"].Value"
+                                SortBy="@(DataTableSort<SourceRow>.By(row => row.Source.Path))" SearchValue="row => row.Source.Path">
+                    <code>@context.Source.Path</code>
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Extension"].Value" Filterable="true"
+                                FilterPlaceholder="@Text["Sources_FilterExtension"].Value"
+                                SortBy="@(DataTableSort<SourceRow>.By(row => row.Source.Extension))" SearchValue="row => row.Source.Extension">
+                    @context.Source.Extension
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Size"].Value"
+                                SortBy="@(DataTableSort<SourceRow>.By(row => row.Source.Size))">
+                    @SourceRows.Size(context.Source.Size)
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Registered"].Value"
+                                SortBy="@(DataTableSort<SourceRow>.By(row => row.Source.RegisteredAt))">
+                    @SourceRows.Date(context.Source.RegisteredAt)
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Note"].Value"
+                                SearchValue="row => row.Source.IngestNote ?? string.Empty">
+                    @context.Source.IngestNote
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Text"].Value">
+                    @if (context.Entry.Text.HasText)
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Success">@Text["Sources_Text_Available"]</Badge>
+                        @if (context.Entry.Text.Pages is { } pages)
+                        {
+                            <small class="text-body-secondary">@string.Format(Text["Sources_Pages"].Value, pages)</small>
+                        }
+                    }
+                    else
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Warning">@Text["Sources_Text_None"]</Badge>
+                        <small class="d-block text-body-secondary">@context.Entry.Text.NoTextReason</small>
+                    }
+                </TemplateColumn>
+                <TemplateColumn TItem="SourceRow" Title="@Text["Sources_Col_Status"].Value" Filterable="true"
+                                FilterPlaceholder="@Text["Sources_FilterStatus"].Value"
+                                SortBy="@(DataTableSort<SourceRow>.By(row => row.Pending))"
+                                SearchValue="StatusLabel">
+                    @if (context.Summary is { } summary)
+                    {
+                        <a href="@ShellRoutes.VaultPage(summary.Vault, summary.Slug)">@summary.Title</a>
+                    }
+                    else
+                    {
+                        <Badge Variant="BadgeVariant.Soft" Color="Color.Warning">@Text["Sources_Pending"]</Badge>
+                        @if (context.CitedBy.Count > 0)
+                        {
+                            <small class="d-block text-body-secondary">@Text["Sources_CitedBy"]</small>
+                            <ul class="list-unstyled mb-0 small" data-sb="cited-by">
+                                @foreach (var citing in context.CitedBy)
+                                {
+                                    <li><a href="@ShellRoutes.VaultPage(citing.Vault, citing.Slug)">@citing.Title</a>
+                                        <span class="sb-vault">(@citing.Vault)</span></li>
+                                }
+                            </ul>
+                        }
+                    }
+                </TemplateColumn>
+            </DataTable>
+        }
     </section>
+}
+
+@code {
+    private sealed record VaultRows(string Name, string Title, IReadOnlyList<SourceRow> Rows);
+
+    private IReadOnlyList<VaultRows> _vaults = [];
+    private bool _pendingOnly;
+
+    private string StatusLabel(SourceRow row) => row.Pending ? Text["Sources_Pending"].Value : Text["Sources_Summarized"].Value;
+
+    protected override void OnInitialized()
+    {
+        var snapshot = Content.Read();
+        _vaults = snapshot.Vaults.Select(revision => revision.Vault).Where(vault => snapshot.Find(vault.Name) is not null)
+            .Select(vault => new VaultRows(vault.Name, vault.Config.Title ?? vault.Name, SourceRows.Of(Content, snapshot, vault.Name)))
+            .ToArray();
+    }
 }

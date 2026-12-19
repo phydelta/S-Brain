@@ -1,0 +1,19 @@
+@inject IStringLocalizer<ConflictsTexts> Text
+
+@* Estado de un conflicto (SYNC-031): abierto, resuelto con commit o resuelto descartando la operación (SYNC-036). *@
+@if (Conflict.Resolution is null)
+{
+    <Badge Color="Color.Danger" Variant="BadgeVariant.Soft" data-status="open">@Text["Status_Open"]</Badge>
+}
+else if (Conflict.Resolution.Commit is null)
+{
+    <Badge Color="Color.Secondary" Variant="BadgeVariant.Soft" data-status="discarded">@Text["Status_Discarded"]</Badge>
+}
+else
+{
+    <Badge Color="Color.Success" Variant="BadgeVariant.Soft" data-status="resolved">@Text["Status_Resolved"]</Badge>
+}
+
+@code {
+    [Parameter, EditorRequired] public VaultSyncConflict Conflict { get; set; } = null!;
+}

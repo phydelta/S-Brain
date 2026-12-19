@@ -1,0 +1,48 @@
+@inject IStringLocalizer<SourcesTexts> Text
+
+@* Resultado de registrar una fuente (UI-045, UI-046): registrada, duplicada (BIN-012, con la cite-key existente),
+   demasiado grande (BIN-011) o rechazada con los motivos del núcleo. *@
+@switch (Outcome.Kind)
+{
+    case SourceOutcomeKind.Registered:
+        <Alert Color="Color.Success" HeadingLevel="3" data-sb="outcome" data-outcome="registered">
+            @Text["Outcome_Registered"]
+            <a href="@ShellRoutes.Source(Vault, Outcome.Source!.CiteKey)">@Outcome.Source.CiteKey</a>
+            (<code>@Outcome.Source.Path</code>)
+        </Alert>
+        break;
+    case SourceOutcomeKind.Duplicate:
+        <Alert Color="Color.Warning" HeadingLevel="3" data-sb="outcome" data-outcome="duplicate">
+            @Text["Outcome_Duplicate"]
+            @if (Outcome.ExistingCiteKey is { } existing)
+            {
+                <a href="@ShellRoutes.Source(Vault, existing)">@existing</a>
+            }
+        </Alert>
+        break;
+    case SourceOutcomeKind.TooLarge:
+        <Alert Color="Color.Danger" HeadingLevel="3" data-sb="outcome" data-outcome="too-large">@string.Format(Text["Outcome_TooLarge"].Value, Limit)</Alert>
+        break;
+    case SourceOutcomeKind.Unavailable:
+        <Alert Color="Color.Danger" HeadingLevel="3" data-sb="outcome" data-outcome="unavailable">@Text["Outcome_Unavailable"]</Alert>
+        break;
+    default:
+        <Alert Color="Color.Danger" HeadingLevel="3" data-sb="outcome" data-outcome="rejected">
+            @Text["Outcome_Rejected"]
+            <ul class="mb-0">
+                @foreach (var error in Outcome.Errors ?? [])
+                {
+                    <li>@error.Message</li>
+                }
+            </ul>
+        </Alert>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public SourceOutcome Outcome { get; set; } = null!;
+    [Parameter, EditorRequired] public string Vault { get; set; } = "";
+
+    /// <summary>Límite que se enseña si la fuente es demasiado grande.</summary>
+    [Parameter] public string Limit { get; set; } = "";
+}

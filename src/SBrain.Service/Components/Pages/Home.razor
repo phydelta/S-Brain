@@ -3,8 +3,13 @@
 @inject VaultInstallation Installation
 @inject ServiceContent Content
 @inject IStringLocalizer<ShellTexts> Text
+@inject IStringLocalizer<RepositoriesTexts> Repositories
 
-<ViewHeader Title="@Text["View_Home"]" Subtitle="@Text["View_Home_Subtitle"]" />
+<ViewHeader Title="@Text["View_Home"]" Subtitle="@Text["View_Home_Subtitle"]">
+    <Actions>
+        <Button Href="@ShellRoutes.CreateVault" Variant="ButtonVariant.Outline" data-sb="create-vault">@Repositories["Sync_CreateVault"]</Button>
+    </Actions>
+</ViewHeader>
 @if (_vaults.Length == 0)
 {
     <p>No hay vaults disponibles.</p>

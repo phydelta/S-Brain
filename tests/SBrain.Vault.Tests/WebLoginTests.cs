@@ -683,7 +683,7 @@ public sealed partial class WebLoginTests
         // UI-017: el válido a «pulgon» enlaza a su página.
         Assert.Contains("href=\"/vault/demo/page/pulgon\"", html);
         // UI-019: la cita lleva a la fuente con su localizador visible cuando lo tiene.
-        Assert.Contains("href=\"/fuentes#fuente-demo-diario-del-bancal\"", html);
+        Assert.Contains("href=\"/fuentes/demo/diario-del-bancal\"", html);
         // UI-016: metadatos (tipo, etiquetas) y UI-020: enlaces entrantes agrupados.
         Assert.Contains("plaga", html);
         Assert.Contains("class=\"sb-meta", html);

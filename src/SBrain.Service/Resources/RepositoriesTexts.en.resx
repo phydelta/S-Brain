@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Sync_Subtitle" xml:space="preserve"><value>State of each content repository and its synchronization with the remote.</value></data>
+  <data name="Sync_Loading" xml:space="preserve"><value>Reading the repositories state…</value></data>
+  <data name="Sync_All" xml:space="preserve"><value>Synchronize all</value></data>
+  <data name="Sync_Now" xml:space="preserve"><value>Synchronize now</value></data>
+  <data name="Sync_Now_Repository" xml:space="preserve"><value>Synchronize repository {0} now</value></data>
+  <data name="Sync_CreateVault" xml:space="preserve"><value>Create a vault</value></data>
+  <data name="Sync_Empty_Title" xml:space="preserve"><value>There are no configured repositories</value></data>
+  <data name="Sync_Empty_Text" xml:space="preserve"><value>Add a repository to repos.yaml and apply the change.</value></data>
+  <data name="Sync_Ok" xml:space="preserve"><value>{0}: synchronized.</value></data>
+  <data name="Sync_Failed" xml:space="preserve"><value>{0}: could not be synchronized. {1}</value></data>
+  <data name="Stat_Repositories" xml:space="preserve"><value>Repositories</value></data>
+  <data name="Stat_Unpublished" xml:space="preserve"><value>Unpublished commits</value></data>
+  <data name="Stat_Conflicts" xml:space="preserve"><value>Open conflicts</value></data>
+  <data name="Stat_Problems" xml:space="preserve"><value>With problems</value></data>
+  <data name="Phase_ok" xml:space="preserve"><value>Synchronized</value></data>
+  <data name="Phase_retrying" xml:space="preserve"><value>Retrying</value></data>
+  <data name="Phase_stopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Phase_unavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="Phase_initializing" xml:space="preserve"><value>Starting</value></data>
+  <data name="Field_Remote" xml:space="preserve"><value>Remote</value></data>
+  <data name="Field_Branch" xml:space="preserve"><value>Branch</value></data>
+  <data name="Field_Vaults" xml:space="preserve"><value>Vaults</value></data>
+  <data name="Field_LastSuccess" xml:space="preserve"><value>Last successful synchronization</value></data>
+  <data name="Field_NextAttempt" xml:space="preserve"><value>Next scheduled</value></data>
+  <data name="Field_Unpublished" xml:space="preserve"><value>Unpublished commits</value></data>
+  <data name="Field_Conflicts" xml:space="preserve"><value>Open conflicts</value></data>
+  <data name="Field_Revision" xml:space="preserve"><value>Local commit</value></data>
+  <data name="Field_Bundle" xml:space="preserve"><value>Last generated bundle</value></data>
+  <data name="Field_Error" xml:space="preserve"><value>Last error</value></data>
+  <data name="Value_Never" xml:space="preserve"><value>Never</value></data>
+  <data name="Value_None" xml:space="preserve"><value>None</value></data>
+  <data name="Value_Unpublished" xml:space="preserve"><value>{0}, the oldest for {1} min</value></data>
+  <data name="Transport_Encrypted" xml:space="preserve"><value>Encrypted transport</value></data>
+  <data name="Transport_Plain" xml:space="preserve"><value>The credential and the content travel unencrypted (http://).</value></data>
+  <data name="Warn_Pending" xml:space="preserve"><value>There are changes unpublished for more than 10 minutes.</value></data>
+  <data name="Warn_Stopped" xml:space="preserve"><value>Synchronization is stopped.</value></data>
+  <data name="Create_Title" xml:space="preserve"><value>Create a vault</value></data>
+  <data name="Create_Subtitle" xml:space="preserve"><value>Creates the vault folder with its initial structure in a configured repository, in a single commit that is published. It does not change repos.yaml.</value></data>
+  <data name="Create_Step_Repository" xml:space="preserve"><value>Repository</value></data>
+  <data name="Create_Step_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Create_Step_Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Create_Step_Done" xml:space="preserve"><value>Done</value></data>
+  <data name="Create_Repository" xml:space="preserve"><value>Repository</value></data>
+  <data name="Create_Repository_Help" xml:space="preserve"><value>Among the configured and available ones.</value></data>
+  <data name="Create_NoRepositories_Title" xml:space="preserve"><value>There are no available repositories</value></data>
+  <data name="Create_NoRepositories_Text" xml:space="preserve"><value>When a configured repository is available you will be able to create vaults in it.</value></data>
+  <data name="Create_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Create_Name_Help" xml:space="preserve"><value>Identifier of 1 to 64 characters: lowercase letters, digits and hyphens. It is the vault folder.</value></data>
+  <data name="Create_Language" xml:space="preserve"><value>Default language</value></data>
+  <data name="Language_es" xml:space="preserve"><value>Spanish</value></data>
+  <data name="Language_en" xml:space="preserve"><value>English</value></data>
+  <data name="Create_VaultTitle" xml:space="preserve"><value>Title (optional)</value></data>
+  <data name="Create_VaultTitle_Help" xml:space="preserve"><value>A single line of up to 200 characters.</value></data>
+  <data name="Create_Summary" xml:space="preserve"><value>The folder {0}/ will be created in repository {1} with vault.yaml, index.md, log.md and schema/AGENTS.md, in the commit vault({0}): create.</value></data>
+  <data name="Create_Submit" xml:space="preserve"><value>Create the vault</value></data>
+  <data name="Create_Rejected" xml:space="preserve"><value>The vault was not created and nothing was written.</value></data>
+  <data name="Create_Done" xml:space="preserve"><value>Vault {0} was created in commit {1}.</value></data>
+  <data name="Create_Open" xml:space="preserve"><value>Open the vault</value></data>
+  <data name="Create_Repository_Invalid" xml:space="preserve"><value>Choose a configured and available repository.</value></data>
+  <data name="Create_Name_Invalid" xml:space="preserve"><value>The name must have 1 to 64 characters: lowercase letters, digits and hyphens, with no leading, trailing or repeated hyphens.</value></data>
+  <data name="Create_Name_Taken" xml:space="preserve"><value>A vault with that name already exists in a configured repository.</value></data>
+  <data name="Create_Language_Invalid" xml:space="preserve"><value>Choose Spanish or English.</value></data>
+  <data name="Create_Title_Invalid" xml:space="preserve"><value>The title must be a single line of up to 200 characters.</value></data>
+</root>

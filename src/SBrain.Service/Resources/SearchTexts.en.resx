@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Search_Query" xml:space="preserve"><value>Query</value></data>
+  <data name="Search_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Search_AllVaults" xml:space="preserve"><value>All vaults</value></data>
+  <data name="Search_Type" xml:space="preserve"><value>Type</value></data>
+  <data name="Search_AllTypes" xml:space="preserve"><value>All types</value></data>
+  <data name="Search_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Search_Folder_Help" xml:space="preserve"><value>Only with a vault selected. For example, wiki/concepts.</value></data>
+  <data name="Search_Tags" xml:space="preserve"><value>Tags</value></data>
+  <data name="Search_Tags_Help" xml:space="preserve"><value>Comma-separated; all of them must match.</value></data>
+  <data name="Search_Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Search_AnyLanguage" xml:space="preserve"><value>Any</value></data>
+  <data name="Search_Lang_es" xml:space="preserve"><value>Spanish</value></data>
+  <data name="Search_Lang_en" xml:space="preserve"><value>English</value></data>
+  <data name="Search_Submit" xml:space="preserve"><value>Search</value></data>
+  <data name="Search_Results" xml:space="preserve"><value>Search results</value></data>
+  <data name="Search_Count" xml:space="preserve"><value>Results {0} to {1}</value></data>
+  <data name="Search_Idle_Title" xml:space="preserve"><value>Enter a query</value></data>
+  <data name="Search_Idle_Text" xml:space="preserve"><value>Search the pages of all vaults, or just one, and narrow by type, folder, tags or language.</value></data>
+  <data name="Search_None_Title" xml:space="preserve"><value>No results</value></data>
+  <data name="Search_None_Text" xml:space="preserve"><value>No page matches "{0}". Try other terms or remove filters.</value></data>
+  <data name="Search_Error" xml:space="preserve"><value>The search failed</value></data>
+</root>

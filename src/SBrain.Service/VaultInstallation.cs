@@ -49,6 +49,14 @@ internal sealed class VaultInstallation : BackgroundService
     internal Task<VaultSyncStatus> SynchronizeAsync(string repositoryId, CancellationToken cancellationToken) =>
         GetWriter(repositoryId).SyncNowAsync(cancellationToken);
 
+    /// <summary>Crea un vault en un repositorio (REPO-021, VAULT-006) sin tocar la configuración. La unicidad del
+    /// nombre se comprueba también en los clones de los demás repositorios (REPO-016).</summary>
+    internal Task<VaultCreation> CreateVaultAsync(string repositoryId, string name, string language, string? title,
+        CancellationToken cancellationToken) =>
+        GetWriter(repositoryId).CreateVaultAsync(name, language, title,
+            _repositories.Where(repository => repository.Id != repositoryId).Select(repository => repository.Root),
+            cancellationToken);
+
     internal Task<string?> BundlePendingAsync(string repositoryId, CancellationToken cancellationToken) =>
         GetWriter(repositoryId).BundlePendingAsync(cancellationToken);
 

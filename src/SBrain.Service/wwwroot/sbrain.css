@@ -33,3 +33,4 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-editor-pane { padding: 0.5rem 0.75rem; }
 .sb-code-editor { --p4b-code-editor-min-height: 22rem; --p4b-code-editor-max-height: 60vh; }
 .sb-merge { margin: 1rem 0; }
+.sb-source-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; }

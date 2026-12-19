@@ -1,0 +1,157 @@
+@page "/crear-vault"
+@attribute [Authorize]
+@implements IDisposable
+@inject RepositoryDesk Desk
+@inject ToastService Toasts
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<RepositoriesTexts> Text
+
+@* Crear un vault (UI-054, ALC-017, REPO-021): un asistente con el repositorio (configurados y disponibles), el nombre,
+   el idioma por defecto y el título opcional. Cada paso enseña los motivos de REPO-021 que se pueden saber antes de
+   escribir; el núcleo comprueba el resto al crear y, si rechaza, se muestra su motivo y no se escribe nada. *@
+<ViewHeader Title="@Text["Create_Title"].Value" Subtitle="@Text["Create_Subtitle"].Value"
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Sync"].Value, ShellRoutes.Sync)])" />
+
+@if (_repositories.Count == 0)
+{
+    <EmptyState Title="@Text["Create_NoRepositories_Title"].Value" Description="@Text["Create_NoRepositories_Text"].Value" />
+}
+else
+{
+    @if (_rejection is not null)
+    {
+        <Alert Color="Color.Danger" role="alert" data-sb="create-rejected">
+            <p class="mb-1">@Text["Create_Rejected"]</p>
+            <p class="mb-0">@_rejection</p>
+        </Alert>
+    }
+    <Wizard EditContext="_context" FormName="crear-vault" OnFinish="FinishAsync" @bind-CurrentStep="_step" FinishText="@Text["Create_Submit"].Value"
+            data-sb="create-wizard">
+        <WizardStep Title="@Text["Create_Step_Repository"].Value">
+            <FormField Label="@Text["Create_Repository"]" Help="@Text["Create_Repository_Help"]">
+                <FormSelect TValue="string" @bind-Value="_input.Repository">
+                    @foreach (var repository in _repositories)
+                    {
+                        <option value="@repository">@repository</option>
+                    }
+                </FormSelect>
+            </FormField>
+        </WizardStep>
+        <WizardStep Title="@Text["Create_Step_Vault"].Value">
+            <FormField Label="@Text["Create_Name"]" Help="@Text["Create_Name_Help"]">
+                <FormInput @bind-Value="_input.Name" autocomplete="off" maxlength="@RepositoryDesk.MaxVaultName" />
+            </FormField>
+            <FormField Label="@Text["Create_Language"]">
+                <FormSelect TValue="string" @bind-Value="_input.Language">
+                    <option value="es">@Text["Language_es"]</option>
+                    <option value="en">@Text["Language_en"]</option>
+                </FormSelect>
+            </FormField>
+            <FormField Label="@Text["Create_VaultTitle"]" Help="@Text["Create_VaultTitle_Help"]">
+                <FormInput @bind-Value="_input.Title" autocomplete="off" maxlength="@RepositoryDesk.MaxTitle" />
+            </FormField>
+        </WizardStep>
+        <WizardStep Title="@Text["Create_Step_Confirm"].Value">
+            <p data-sb="create-summary">@string.Format(Text["Create_Summary"].Value, _input.Name.Trim(), _input.Repository)</p>
+        </WizardStep>
+        <WizardStep Title="@Text["Create_Step_Done"].Value" Final="true">
+            @if (_created is { Vault: { } vault } created)
+            {
+                <Alert Color="Color.Success" data-sb="create-done">@string.Format(Text["Create_Done"].Value, vault, Short(created.Commit!))</Alert>
+                <Button Href="@ShellRoutes.Vault(vault)">@Text["Create_Open"]</Button>
+            }
+        </WizardStep>
+    </Wizard>
+}
+
+@code {
+    private readonly VaultCreationInput _input = new();
+    private EditContext _context = null!;
+    private ValidationMessageStore _messages = null!;
+    private IReadOnlyList<string> _repositories = [];
+    private VaultCreationOutcome? _created;
+    private string? _rejection;
+    private int _step;
+    private bool _creating;
+
+    [SupplyParameterFromQuery(Name = "repositorio")] private string? RepositoryName { get; set; }
+
+    protected override void OnInitialized()
+    {
+        _repositories = Desk.AvailableRepositories();
+        _input.Repository = _repositories.Contains(RepositoryName) ? RepositoryName! : _repositories.FirstOrDefault() ?? "";
+        _context = new EditContext(_input);
+        _messages = new ValidationMessageStore(_context);
+        _context.OnValidationRequested += ValidationRequested;
+        _context.OnFieldChanged += FieldChanged;
+    }
+
+    /// <summary>Validación al avanzar o al finalizar: los motivos de REPO-021 de la web, por campo, solo de los campos
+    /// del paso en curso (un campo de un paso por llegar no se marca antes de tiempo); en la confirmación, todos.</summary>
+    private void ValidationRequested(object? sender, ValidationRequestedEventArgs args)
+    {
+        foreach (var field in _step switch
+                 {
+                     0 => [nameof(_input.Repository)],
+                     1 => [nameof(_input.Name), nameof(_input.Language), nameof(_input.Title)],
+                     _ => new[] { nameof(_input.Repository), nameof(_input.Name), nameof(_input.Language), nameof(_input.Title) }
+                 })
+        {
+            Validate(field);
+        }
+    }
+
+    private void FieldChanged(object? sender, FieldChangedEventArgs args) => Validate(args.FieldIdentifier.FieldName);
+
+    private void Validate(string field)
+    {
+        var identifier = _context.Field(field);
+        _messages.Clear(identifier);
+        foreach (var problem in Desk.Problems(_input).Where(problem => problem.Field == field))
+        {
+            _messages.Add(identifier, Text[problem.Key].Value);
+        }
+        _context.NotifyValidationStateChanged();
+    }
+
+    private async Task FinishAsync(WizardFinishEventArgs args)
+    {
+        if (_creating)
+        {
+            // Un segundo «Crear» mientras se crea no lanza otra creación.
+            args.Cancel = true;
+            return;
+        }
+        _creating = true;
+        _rejection = null;
+        VaultCreationOutcome outcome;
+        try
+        {
+            outcome = await Desk.CreateAsync(_input, CancellationToken.None);
+        }
+        finally
+        {
+            _creating = false;
+        }
+        if (!outcome.Created)
+        {
+            args.Cancel = true;
+            _rejection = outcome.Error ?? string.Join(' ', outcome.Problems.Select(problem => Text[problem.Key].Value));
+            return;
+        }
+        _created = outcome;
+        Toasts.Show(string.Format(Text["Create_Done"].Value, outcome.Vault, Short(outcome.Commit!)),
+            new ToastOptions { Color = Color.Success });
+    }
+
+    private static string Short(string commit) => commit.Length > 12 ? commit[..12] : commit;
+
+    public void Dispose()
+    {
+        if (_context is not null)
+        {
+            _context.OnValidationRequested -= ValidationRequested;
+            _context.OnFieldChanged -= FieldChanged;
+        }
+    }
+}

@@ -1,0 +1,205 @@
+@page "/fuentes/subir"
+@attribute [Authorize]
+@inject SourceRegistrar Registrar
+@inject IShellData ShellData
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<SourcesTexts> Text
+
+@* Subir ficheros como fuentes (UI-045, ING-001, ING-002): uno o varios, cada uno con su nombre derivado (editable), su
+   subcarpeta de raw/ y su nota de ingest. Cada fichero se registra por separado con el mismo núcleo que
+   ops/register_source (mismos límites y Git LFS) y enseña su propio resultado. No admite URLs (ING-005). *@
+<ViewHeader Title="@Text["Upload_Title"].Value" Subtitle="@Text["Upload_Subtitle"].Value"
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Sources"].Value, ShellRoutes.Sources)])" />
+
+@if (_vaults.Count == 0)
+{
+    <EmptyState Title="@Text["Sources_NoVaults_Title"].Value" Description="@Text["Sources_NoVaults_Text"].Value" />
+}
+else
+{
+    <div class="row g-4">
+        <div class="col-12 col-xl-5">
+            <FormField Label="@Text["Form_Vault"]">
+                <FormSelect TValue="string" @bind-Value="_vault" disabled="@_busy">
+                    @foreach (var vault in _vaults)
+                    {
+                        <option value="@vault.Name">@vault.Title</option>
+                    }
+                </FormSelect>
+            </FormField>
+            <FileDropZone @ref="_zone" Multiple="true" AutoUpload="false" MaxFileSize="Registrar.MaxFileBytes"
+                          Message="@Text["Upload_Drop"].Value" OnFilesAdded="Added" OnFileRemoved="Removed" OnUpload="UploadAsync"
+                          Disabled="_busy" />
+            <p class="form-text">@string.Format(Text["Upload_Limit"].Value, SourceRows.Size(Registrar.MaxFileBytes))</p>
+        </div>
+        <div class="col-12 col-xl-7">
+            @if (_rows.Count == 0)
+            {
+                <EmptyState HeadingLevel="2" Title="@Text["Upload_Empty_Title"].Value"
+                            Description="@Text["Upload_Empty_Text"].Value" />
+            }
+            else
+            {
+                <div class="d-grid gap-3" data-sb="upload-files">
+                    @foreach (var row in _rows)
+                    {
+                        <Card @key="row">
+                            <CardHeader>
+                                @row.Item.Name <small class="text-body-secondary">(@SourceRows.Size(row.Item.Size))</small>
+                            </CardHeader>
+                            <CardBody>
+                                @if (row.Outcome is { } outcome)
+                                {
+                                    <SourceOutcomeAlert Outcome="outcome" Vault="@row.Vault" Limit="@SourceRows.Size(Registrar.MaxFileBytes)" />
+                                }
+                                else if (row.Item.Status == FileUploadStatus.Rejected)
+                                {
+                                    <Alert Color="Color.Danger" HeadingLevel="3" data-sb="outcome" data-outcome="too-large">@row.Item.Error</Alert>
+                                }
+                                else
+                                {
+                                    <div class="row g-3">
+                                        <div class="col-12 col-md-6">
+                                            <FormField Label="@Text["Form_Name"]" Help="@Text["Form_Name_Help"]" InputId="@($"{row.Id}-nombre")">
+                                                <input id="@($"{row.Id}-nombre")" class="form-control" autocomplete="off" disabled="@_busy" @bind="row.CiteKey" @bind:event="oninput" />
+                                            </FormField>
+                                        </div>
+                                        <div class="col-12 col-md-6">
+                                            <FormField Label="@Text["Form_Folder"]" Help="@Text["Form_Folder_Help"]" InputId="@($"{row.Id}-carpeta")">
+                                                <input id="@($"{row.Id}-carpeta")" class="form-control" autocomplete="off" disabled="@_busy" @bind="row.Folder" @bind:event="oninput" />
+                                            </FormField>
+                                        </div>
+                                        <div class="col-12">
+                                            <FormField Label="@Text["Form_Note"]" Help="@string.Format(Text["Form_Note_Help"].Value, SourceIntake.MaxNote)">
+                                                <FormTextArea Rows="2" @bind-Value="row.Note" disabled="@_busy" />
+                                            </FormField>
+                                        </div>
+                                    </div>
+                                    <p class="mb-0 small" data-sb="upload-preview">
+                                        @Text["Form_Path"]: <code>@SourceIntake.PreviewPath(row.Folder, row.CiteKey, row.Extension)</code>
+                                        @if (!SourceIntake.NameValid(row.CiteKey))
+                                        {
+                                            <span class="text-danger d-block">@Text["Form_Name_Invalid"]</span>
+                                        }
+                                        @if (row.Note.Length > SourceIntake.MaxNote)
+                                        {
+                                            <span class="text-danger d-block">@string.Format(Text["Form_Note_Help"].Value, SourceIntake.MaxNote)</span>
+                                        }
+                                    </p>
+                                }
+                            </CardBody>
+                        </Card>
+                    }
+                </div>
+                <div class="mt-3 d-flex gap-2 align-items-center">
+                    <Button Disabled="@(!CanRegister)" OnClick="RegisterAll" data-sb="upload-submit">@Text["Upload_Register"]</Button>
+                    <Button Variant="ButtonVariant.Outline" Disabled="_busy" OnClick="Clear">@Text["Upload_Clear"]</Button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private sealed class UploadRow(FileDropZoneItem item, string vault, int number)
+    {
+        /// <summary>Prefijo de los <c>id</c> de sus controles, único en la vista (UI-010).</summary>
+        public string Id { get; } = $"subir-{number}";
+        public FileDropZoneItem Item { get; } = item;
+        public string Vault { get; set; } = vault;
+        public string CiteKey { get; set; } = SourceIntake.DeriveName(item.Name);
+        public string Folder { get; set; } = "";
+        public string Note { get; set; } = "";
+        public string Extension { get; } = SourceIntake.ExtensionOf(item.Name);
+        public SourceOutcome? Outcome { get; set; }
+    }
+
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+
+    private FileDropZone? _zone;
+    private IReadOnlyList<ShellVault> _vaults = [];
+    private readonly List<UploadRow> _rows = [];
+    private int _rowNumber;
+    private string _vault = "";
+    private bool _busy;
+
+    private bool CanRegister => !_busy && _rows.Any(row => row.Outcome is null && row.Item.Status == FileUploadStatus.Pending &&
+        SourceIntake.NameValid(row.CiteKey) && row.Note.Length <= SourceIntake.MaxNote);
+
+    protected override void OnInitialized()
+    {
+        _vaults = ShellData.Vaults().Where(vault => vault.Available).ToArray();
+        _vault = _vaults.Any(vault => vault.Name == VaultName) ? VaultName! : _vaults.FirstOrDefault()?.Name ?? "";
+    }
+
+    private void Added(IReadOnlyList<FileDropZoneItem> items) =>
+        _rows.AddRange(items.Select(item => new UploadRow(item, _vault, ++_rowNumber)));
+
+    private void Removed(FileDropZoneItem item) => _rows.RemoveAll(row => row.Item == item);
+
+    private async Task RegisterAll()
+    {
+        _busy = true;
+        foreach (var row in _rows.Where(row => row.Outcome is null))
+        {
+            row.Vault = _vault;
+        }
+        try
+        {
+            if (_zone is not null)
+            {
+                await _zone.UploadAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task Clear()
+    {
+        _rows.Clear();
+        if (_zone is not null)
+        {
+            await _zone.ClearAsync();
+        }
+    }
+
+    /// <summary>Copia el fichero a un temporal (con progreso) y lo registra con el núcleo: el registro lee el flujo de
+    /// forma síncrona, algo que el flujo del navegador no admite.</summary>
+    private async Task UploadAsync(FileUploadEventArgs e)
+    {
+        var row = _rows.FirstOrDefault(candidate => candidate.Item == e.Item);
+        if (row is null || row.Outcome is not null)
+        {
+            return;
+        }
+        if (!SourceIntake.NameValid(row.CiteKey) || row.Note.Length > SourceIntake.MaxNote)
+        {
+            e.Fail(Text["Form_Name_Invalid"].Value);
+            return;
+        }
+        var temp = Path.Combine(Path.GetTempPath(), "sbrain-upload-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await using (var copy = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.Asynchronous))
+            {
+                await e.CopyToAsync(copy);
+            }
+            await using var content = new FileStream(temp, FileMode.Open, FileAccess.Read, FileShare.Read);
+            row.Outcome = await Registrar.RegisterAsync(row.Vault, e.Item.Name, content, row.Folder, row.CiteKey, row.Note,
+                e.CancellationToken);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+        e.ReportProgress(100);
+        if (row.Outcome.Kind != SourceOutcomeKind.Registered)
+        {
+            e.Fail(Text["Upload_NotRegistered"].Value);
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+}

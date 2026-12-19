@@ -123,6 +123,9 @@ builder.Services.AddAuthentication("OwnerCookie")
 ServiceApi.Add(builder.Services, ServiceVersion.Api);
 // Edición de páginas en la web (UI-032 a UI-042): valida, previsualiza y guarda con las rutas del núcleo.
 builder.Services.AddSingleton<PageEditing>();
+builder.Services.AddSingleton<SourceRegistrar>();
+builder.Services.AddSingleton<ConflictDesk>();
+builder.Services.AddSingleton<RepositoryDesk>();
 builder.Services.AddScoped<NewPageLauncher>();
 var app = builder.Build();
 app.Use(async (context, next) =>
@@ -246,6 +249,8 @@ app.MapPost("/owner/password", async (HttpContext context, InstallationState sta
     }
 }).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
     .AddAuthenticationSchemes("OwnerCookie"));
+
+SourceDownload.Map(app);
 
 app.MapPost("/owner/backups", (InstallationBackup backup) =>
 {
