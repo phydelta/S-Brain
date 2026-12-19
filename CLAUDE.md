@@ -6,28 +6,25 @@ Guía para las sesiones de Claude Code en este repositorio. Las reglas comunes a
 
 ## Roles
 
-El trabajo se reparte entre la sesión principal (orquestador) y dos subagentes definidos en [.claude/agents/](.claude/agents/):
+Se sigue el flujo y el reparto de subagentes de la configuración global de Claude: la sesión principal planifica, implementa y prueba, y delega solo encargos acotados y autocontenidos. En S-Brain, los subagentes de [.claude/agents/](.claude/agents/) sustituyen a los globales `dev` y `test`; para la revisión previa a la PR se usa el global `review`.
 
-| Rol | Modelo | Responsabilidad | No debe |
-|---|---|---|---|
-| **Orquestador** (sesión principal) | el más capaz | Habla con el propietario, prepara y selecciona issues, decide cuestiones de diseño y de especificación (o las eleva al propietario), arbitra, actualiza documentación, ADR y especificación, hace commits, push y PR cuando se le pide | Escribir código de producción o pruebas cuando puede hacerlo un subagente |
-| **`sbrain-developer`** | sonnet | Código de producción en `src/`, `Dockerfile`, `compose.yaml`, `docker/` y `deploy/` | Escribir o ejecutar pruebas, hacer commits |
-| **`sbrain-tester`** | sonnet | Escribe **y ejecuta** las pruebas en `tests/` y las de Mermaid con `npm test`, e informa de los fallos con evidencia | Tocar `src/` ni debilitar una prueba |
+| Subagente | Para qué | No debe |
+|---|---|---|
+| **`sbrain-developer`** | Encargos acotados de código de producción en `src/`, `Dockerfile`, `compose.yaml`, `docker/` y `deploy/` | Escribir o ejecutar pruebas |
+| **`sbrain-tester`** | Escribir **y ejecutar** las pruebas en `tests/` y las de Mermaid con `npm test`, e informar de los fallos con evidencia | Tocar `src/` ni debilitar una prueba |
 
-- El ciclo es: el desarrollador implementa → el tester prueba → si falla, el diagnóstico del tester vuelve al desarrollador. Nunca al revés.
-- Cada subagente trabaja sobre **una sola issue** técnica (AGENTS.md) y ejecuta una especificación cerrada: la issue con su alcance y sus criterios, la especificación y los ADR. **Toda decisión de diseño o de alcance vuelve al orquestador**, y lo que no resuelvan la issue, la especificación ni el código va al propietario.
-- El orquestador pasa a cada subagente un encargo breve y autocontenido: número de issue, requisitos (`UI-0NN`, `DIAG-0NN`…), ficheros afectados, criterios de aceptación y qué ya se ha descartado. Si el tema cambia, se lanza un agente nuevo en lugar de reutilizar uno largo.
-- Los subagentes independientes se lanzan **en paralelo** (p. ej. el tester prepara las pruebas de una issue mientras el desarrollador implementa otra). Dos subagentes nunca editan los mismos ficheros a la vez.
-- Antes de pasar una issue a `In progress`, el orquestador comprueba sus dependencias `Blocked by` y la asigna, según `docs/flujo-de-colaboracion.md`.
+- Los subagentes ejecutan una especificación cerrada: la issue con su alcance y sus criterios, la especificación y los ADR. **Toda decisión de diseño o de alcance vuelve a la sesión principal**, y lo que no resuelvan la issue, la especificación ni el código va al propietario.
+- El encargo a cada subagente incluye el número de issue, los requisitos (`UI-0NN`, `DIAG-0NN`…), los ficheros afectados, los criterios de aceptación y qué ya se ha descartado. Si el tema cambia, se lanza un agente nuevo en lugar de reutilizar uno largo.
+- Dos subagentes nunca editan los mismos ficheros a la vez ni compilan a la vez sobre el mismo árbol de trabajo.
+- Antes de pasar una issue a `In progress`, la sesión principal comprueba sus dependencias `Blocked by` y la asigna, según `docs/flujo-de-colaboracion.md`.
 
 ## Skills de .NET
 
 AGENTS.md exige inspeccionar el catálogo [`dotnet/skills`](https://github.com/dotnet/skills) y cargar **solo** el mínimo pertinente para cada tarea. Con Claude Code eso se cumple así:
 
-- El catálogo es un marketplace de plugins (`dotnet-agent-skills`). `.claude/settings.json` habilita solo los plugins que usa este proyecto y deshabilita `dotnet-data` (S-Brain usa `Microsoft.Data.Sqlite` sin Entity Framework).
-- Cada agente tiene en su definición la tabla de skills que puede usar **según el área de la tarea** (núcleo C#, servicio y API, web Blazor, build y empaquetado, pruebas). Carga con la herramienta `Skill` solo la fila que corresponda, nunca todas.
-- Si ninguna skill cubre el paso, el agente sigue el flujo genérico y lo dice en su informe («sin recurso aplicable en dotnet/skills; flujo genérico» y el motivo). El orquestador lo traslada a la issue o a la PR.
-- Una skill es una técnica, no una especificación: si su consejo choca con `docs/especificacion.md`, un ADR o AGENTS.md, mandan las reglas del proyecto.
+- El catálogo es un marketplace de plugins (`dotnet-agent-skills`). Sus skills se cargan bajo demanda, según la regla global; `.claude/settings.json` declara los plugins que usa este proyecto para quien no los tenga activados. `dotnet-data` no aplica: S-Brain usa `Microsoft.Data.Sqlite` sin Entity Framework.
+- Cada subagente tiene en su definición la tabla de skills **según el área de la tarea** (núcleo C#, servicio y API, web Blazor, build y empaquetado, pruebas); la sesión principal usa las mismas tablas.
+- Cuando un agente informa de que ha seguido el flujo genérico, la sesión principal lo traslada a la issue o a la PR.
 
 | Plugin | Para qué se habilita | Quién lo usa |
 |---|---|---|
@@ -77,6 +74,5 @@ docker compose up --build                             # demo en http://localhost
 ## Git y PR
 
 - `main` solo recibe cambios por PR con **PR validation** en verde. Ramas: `spec/<issue>-<tema>` para la especificación (AGENTS.md) y `feature/`, `fix/` o `docs/<issue>-<tema>` para lo demás.
-- Solo el orquestador hace commits y push, y solo cuando el propietario lo pide. Nunca fusiona, nunca hace force-push ni push directo a `main`.
+- Nunca force-push.
 - La PR incluye `Closes #<issue>` y la evidencia de validación (resultado de `dotnet test` y, si aplica, de `npm test` o de la demo Docker).
-- Antes de publicar, se revisa el diff completo: repositorio público, sin secretos, credenciales, rutas privadas, direcciones de la red local ni contenido de los vaults del propietario.

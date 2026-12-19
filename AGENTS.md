@@ -16,7 +16,7 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 - Las ramas de especificación siguen `spec/<número-issue>-<tema>` y las PR se dirigen a `main`.
 - Solo el propietario revisa, aprueba y fusiona. No fusiones tú.
 - Este repositorio es público: nunca añadas secretos, credenciales, datos personales, rutas privadas ni contenido de los vaults del propietario. Antes de publicar, revisa el diff completo.
-- No abras una PR ni publiques cambios salvo petición expresa.
+- Cada tarea termina con su rama publicada y una PR abierta contra `main`.
 
 ## Documentos
 
