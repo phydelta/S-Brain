@@ -37,10 +37,10 @@ internal static class SourceIntake
         return $"raw/{clean}{citeKey}.{extension}";
     }
 
-    /// <summary>Argumentos que el núcleo no valida porque son del contrato: nota de hasta 2 000 caracteres y nombre
-    /// original no vacío.</summary>
+    /// <summary>Argumentos que el núcleo no valida porque son del contrato: nota opcional de hasta 2 000 caracteres y
+    /// nombre original no vacío.</summary>
     public static bool ArgumentsValid(string originalName, string? note) =>
-        note?.Length <= MaxNote && originalName.Length > 0;
+        (note is null || note.Length <= MaxNote) && originalName.Length > 0;
 
     public static bool InlineFits(string content, InstallationOptions options) =>
         Encoding.UTF8.GetByteCount(content) <= options.SourceInlineBytes;

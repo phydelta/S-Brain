@@ -30,23 +30,25 @@ else
                 </FormField>
             </div>
             <div class="col-12 col-md-4">
-                <FormField Label="@Text["Paste_FileName"]" Help="@string.Format(Text["Paste_FileName_Help"].Value, string.Join(", ", SourceIntake.TextExtensions))">
-                    <input class="form-control" autocomplete="off" @bind="_input.FileName" @bind:event="oninput" />
+                <FormField Label="@Text["Paste_FileName"]" InputId="pegar-nombre" Help="@string.Format(Text["Paste_FileName_Help"].Value, string.Join(", ", SourceIntake.TextExtensions))">
+                    <input id="pegar-nombre" class="form-control" autocomplete="off" @bind="_input.FileName" @bind:event="oninput" />
                 </FormField>
             </div>
             <div class="col-12 col-md-4">
-                <FormField Label="@Text["Form_Folder"]" Help="@Text["Form_Folder_Help"]">
-                    <input class="form-control" autocomplete="off" @bind="_input.Folder" @bind:event="oninput" />
+                <FormField Label="@Text["Form_Folder"]" Help="@Text["Form_Folder_Help"]" InputId="pegar-carpeta">
+                    <input id="pegar-carpeta" class="form-control" autocomplete="off" @bind="_input.Folder" @bind:event="oninput" />
                 </FormField>
             </div>
             <div class="col-12">
-                <FormField Label="@Text["Paste_Text"]" Help="@string.Format(Text["Paste_Text_Help"].Value, SourceRows.Size(Registrar.MaxInlineBytes))">
-                    <FormTextArea Rows="14" @bind-Value="_input.Text" @bind-Value:event="oninput" />
+                <FormField Label="@Text["Paste_Text"]" InputId="pegar-texto" Help="@string.Format(Text["Paste_Text_Help"].Value, SourceRows.Size(Registrar.MaxInlineBytes))">
+                    <textarea id="pegar-texto" class="form-control" rows="14" value="@_input.Text"
+                              @oninput="e => _input.Text = Typed(e)" @onchange="e => _input.Text = Typed(e)"></textarea>
                 </FormField>
             </div>
             <div class="col-12">
-                <FormField Label="@Text["Form_Note"]" Help="@string.Format(Text["Form_Note_Help"].Value, SourceIntake.MaxNote)">
-                    <FormTextArea Rows="2" @bind-Value="_input.Note" @bind-Value:event="oninput" />
+                <FormField Label="@Text["Form_Note"]" InputId="pegar-nota" Help="@string.Format(Text["Form_Note_Help"].Value, SourceIntake.MaxNote)">
+                    <textarea id="pegar-nota" class="form-control" rows="2" value="@_input.Note"
+                              @oninput="e => _input.Note = Typed(e)" @onchange="e => _input.Note = Typed(e)"></textarea>
                 </FormField>
             </div>
         </div>
@@ -87,6 +89,10 @@ else
     private bool _busy;
 
     private string Extension => SourceIntake.ExtensionOf(_input.FileName);
+
+    /// <summary>Valor de un área de texto al escribir (<c>input</c>) o al perder el foco (<c>change</c>): el texto se
+    /// valida mientras se escribe y no se pierde si el navegador solo avisa del cambio.</summary>
+    private static string Typed(ChangeEventArgs args) => args.Value as string ?? "";
 
     protected override void OnInitialized()
     {

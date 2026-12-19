@@ -186,7 +186,7 @@ public sealed class WebSourceFormsTests : BunitContext
 
         Assert.AreEqual("mi-nota-nandu", CampoNombre(cut).GetAttribute("value"));
         StringAssert.Contains(Vista(cut), "raw/mi-nota-nandu.md");
-        Assert.AreEqual(SourceIntake.PreviewPath(null, SourceIntake.DeriveName("Mi Nota Ñandú.MD"), SourceIntake.ExtensionOf("Mi Nota Ñandú.MD")), "raw/mi-nota-nandu.md");
+        Assert.AreEqual("raw/mi-nota-nandu.md", SourceIntake.PreviewPath(null, SourceIntake.DeriveName("Mi Nota Ñandú.MD"), SourceIntake.ExtensionOf("Mi Nota Ñandú.MD")));
 
         CampoNombre(cut).Input("otro-nombre");
         CampoCarpeta(cut).Input("articulos/2026");
@@ -260,9 +260,10 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Ui045_RegistrarUnTextoLoGuardaEnRawConSuContenidoExacto(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var cut = Subir("vecino");
-        const string contenido = "# Subido desde la web\r\n\r\nTexto con ñ y 😀.\n";
-        Elegir(cut, "Subido Web 44.md", contenido);
+        var contenido = $"# Subido desde la web {n}\r\n\r\nTexto con ñ y 😀.\n";
+        Elegir(cut, $"Subido Web {n}.md", contenido);
         CampoCarpeta(cut).Input("web");
         if (conNota) { Nota(cut, "Nota de prueba"); }
         var antes = Head();
@@ -271,14 +272,14 @@ public sealed class WebSourceFormsTests : BunitContext
 
         Assert.AreEqual("registered", Resultado(cut));
         var enlace = cut.Find("[data-sb=outcome] a");
-        Assert.AreEqual(ShellRoutes.Source("vecino", "subido-web-44"), enlace.GetAttribute("href"));
-        Assert.AreEqual("subido-web-44", enlace.TextContent.Trim());
-        StringAssert.Contains(cut.Find("[data-sb=outcome]").TextContent, "raw/web/subido-web-44.md");
+        Assert.AreEqual(ShellRoutes.Source("vecino", $"subido-web-{n}"), enlace.GetAttribute("href"));
+        Assert.AreEqual($"subido-web-{n}", enlace.TextContent.Trim());
+        StringAssert.Contains(cut.Find("[data-sb=outcome]").TextContent, $"raw/web/subido-web-{n}.md");
         Assert.AreNotEqual(antes, Head(), "Registrar crea un commit.");
-        Assert.AreEqual(contenido, Git("show", "HEAD:vecino/raw/web/subido-web-44.md").ReplaceLineEndings("\n") is var texto && texto == contenido ? contenido : File.ReadAllText(Path.Combine(Repositorio, "vecino", "raw", "web", "subido-web-44.md")),
+        Assert.AreEqual(contenido, Git("show", $"HEAD:vecino/raw/web/subido-web-{n}.md").ReplaceLineEndings("\n") is var texto && texto == contenido ? contenido : File.ReadAllText(Path.Combine(Repositorio, "vecino", "raw", "web", $"subido-web-{n}.md")),
             "El contenido guardado coincide byte a byte (sin conversión de finales de línea, BIN-004).");
-        CollectionAssert.AreEqual(System.Text.Encoding.UTF8.GetBytes(contenido), File.ReadAllBytes(Path.Combine(Repositorio, "vecino", "raw", "web", "subido-web-44.md")));
-        Assert.IsFalse(Git("show", "HEAD:vecino/raw/web/subido-web-44.md").StartsWith("version https://git-lfs", StringComparison.Ordinal), "Un texto no va a LFS (BIN-002).");
+        CollectionAssert.AreEqual(System.Text.Encoding.UTF8.GetBytes(contenido), File.ReadAllBytes(Path.Combine(Repositorio, "vecino", "raw", "web", $"subido-web-{n}.md")));
+        Assert.IsFalse(Git("show", $"HEAD:vecino/raw/web/subido-web-{n}.md").StartsWith("version https://git-lfs", StringComparison.Ordinal), "Un texto no va a LFS (BIN-002).");
     }
 
     [TestMethod]
@@ -288,16 +289,17 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Ui045_RegistrarUnBinarioLoGuardaEnLfs(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var cut = Subir("personal");
-        var bytes = Enumerable.Range(0, 2048).Select(i => (byte)(i * 31 % 251)).ToArray();
-        ElegirBytes(cut, "Datos Binarios 44.bin", bytes);
+        var bytes = Enumerable.Range(0, 2048).Select(i => (byte)(i * 31 % 251)).Append((byte)(conNota ? 1 : 0)).ToArray();
+        ElegirBytes(cut, $"Datos Binarios {n}.bin", bytes);
         if (conNota) { Nota(cut, "Nota de prueba"); }
 
         await RegistrarAsync(cut);
 
         Assert.AreEqual("registered", Resultado(cut));
-        StringAssert.StartsWith(Git("show", "HEAD:personal/raw/datos-binarios-44.bin"), "version https://git-lfs.github.com/spec/v1", "El blob de Git debe ser un puntero LFS.");
-        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(Path.Combine(Repositorio, "personal", "raw", "datos-binarios-44.bin")),
+        StringAssert.StartsWith(Git("show", $"HEAD:personal/raw/datos-binarios-{n}.bin"), "version https://git-lfs.github.com/spec/v1", "El blob de Git debe ser un puntero LFS.");
+        CollectionAssert.AreEqual(bytes, File.ReadAllBytes(Path.Combine(Repositorio, "personal", "raw", $"datos-binarios-{n}.bin")),
             "El árbol de trabajo conserva el contenido original.");
     }
 
@@ -308,23 +310,24 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Bin012_UnContenidoDuplicadoAvisaConLaCiteKeyExistente(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var cut = Subir("personal");
-        Elegir(cut, "Original Duplicable.txt", "contenido único para duplicar 44");
+        Elegir(cut, $"Original Duplicable {n}.txt", $"contenido único para duplicar {n}");
         if (conNota) { Nota(cut, "Nota de prueba"); }
         await RegistrarAsync(cut);
         Assert.AreEqual("registered", Resultado(cut));
         var despues = Head();
 
         var segunda = Subir("personal");
-        Elegir(segunda, "Copia Duplicada.txt", "contenido único para duplicar 44");
+        Elegir(segunda, $"Copia Duplicada {n}.txt", $"contenido único para duplicar {n}");
         if (conNota) { Nota(segunda, "Otra nota"); }
         await RegistrarAsync(segunda);
 
         Assert.AreEqual("duplicate", Resultado(segunda));
-        Assert.AreEqual(ShellRoutes.Source("personal", "original-duplicable"), segunda.Find("[data-sb=outcome] a").GetAttribute("href"));
-        Assert.AreEqual("original-duplicable", segunda.Find("[data-sb=outcome] a").TextContent.Trim());
+        Assert.AreEqual(ShellRoutes.Source("personal", $"original-duplicable-{n}"), segunda.Find("[data-sb=outcome] a").GetAttribute("href"));
+        Assert.AreEqual($"original-duplicable-{n}", segunda.Find("[data-sb=outcome] a").TextContent.Trim());
         Assert.AreEqual(despues, Head(), "Un duplicado no escribe nada (BIN-012).");
-        Assert.IsFalse(ExisteEnHead("personal/raw/copia-duplicada.txt"));
+        Assert.IsFalse(ExisteEnHead($"personal/raw/copia-duplicada-{n}.txt"));
     }
 
     [TestMethod]
@@ -334,15 +337,16 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Ing002_UnNombreYaUsadoSeRechazaSinEscribirNada(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var cut = Subir("personal");
-        Elegir(cut, "Nombre Repetido 44.txt", "primer contenido 44");
+        Elegir(cut, $"Nombre Repetido {n}.txt", $"primer contenido {n}");
         if (conNota) { Nota(cut, "Nota de prueba"); }
         await RegistrarAsync(cut);
         Assert.AreEqual("registered", Resultado(cut), "Precondición: el primer registro con ese nombre se acepta.");
         var despues = Head();
 
         var segunda = Subir("personal");
-        Elegir(segunda, "Nombre Repetido 44.txt", "segundo contenido distinto 44");
+        Elegir(segunda, $"Nombre Repetido {n}.txt", $"segundo contenido distinto {n}");
         if (conNota) { Nota(segunda, "Otra nota"); }
         await RegistrarAsync(segunda);
 
@@ -358,9 +362,10 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Ui045_VariosFicherosTienenCadaUnoSuResultado(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var cut = Subir("vecino");
-        Elegir(cut, "Lote Uno 44.txt", "lote uno 44");
-        Elegir(cut, "Lote Dos 44.txt", "lote dos 44");
+        Elegir(cut, $"Lote Uno {n}.txt", $"lote uno {n}");
+        Elegir(cut, $"Lote Dos {n}.txt", $"lote dos {n}");
         Assert.HasCount(2, cut.FindAll("[data-sb=upload-files] .card"));
         if (conNota) { Nota(cut, "Nota uno", 0); Nota(cut, "Nota dos", 1); }
 
@@ -369,8 +374,8 @@ public sealed class WebSourceFormsTests : BunitContext
 
         Assert.AreEqual("registered", Resultado(cut, 0));
         Assert.AreEqual("registered", Resultado(cut, 1));
-        Assert.IsTrue(ExisteEnHead("vecino/raw/lote-uno-44.txt"));
-        Assert.IsTrue(ExisteEnHead("vecino/raw/lote-dos-44.txt"));
+        Assert.IsTrue(ExisteEnHead($"vecino/raw/lote-uno-{n}.txt"));
+        Assert.IsTrue(ExisteEnHead($"vecino/raw/lote-dos-{n}.txt"));
     }
 
     // ---------- Pegar texto (UI-046) ----------
@@ -586,9 +591,10 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Ui046_PegarYRegistrarGuardaElTextoYLimpiaElFormulario(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var cut = Pegar("vecino");
-        const string texto = "Línea uno\r\nLínea dos con ñ y 😀\n";
-        Teclear(cut, Etiqueta("Paste_FileName"), "Pegado Web 44.txt");
+        var texto = $"Línea uno {n}\r\nLínea dos con ñ y 😀\n";
+        Teclear(cut, Etiqueta("Paste_FileName"), $"Pegado Web {n}.txt");
         Teclear(cut, Etiqueta("Form_Folder"), "pegados");
         Teclear(cut, Etiqueta("Paste_Text"), texto);
         if (conNota) { Teclear(cut, Etiqueta("Form_Note"), "Nota de ingest pegada"); }
@@ -598,16 +604,16 @@ public sealed class WebSourceFormsTests : BunitContext
         cut.WaitForAssertion(() => Assert.HasCount(1, cut.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(20));
 
         Assert.AreEqual("registered", cut.Find("[data-sb=outcome]").GetAttribute("data-outcome"));
-        Assert.AreEqual(ShellRoutes.Source("vecino", "pegado-web-44"), cut.Find("[data-sb=outcome] a").GetAttribute("href"));
+        Assert.AreEqual(ShellRoutes.Source("vecino", $"pegado-web-{n}"), cut.Find("[data-sb=outcome] a").GetAttribute("href"));
         Assert.AreNotEqual(antes, Head());
         CollectionAssert.AreEqual(System.Text.Encoding.UTF8.GetBytes(texto),
-            File.ReadAllBytes(Path.Combine(Repositorio, "vecino", "raw", "pegados", "pegado-web-44.txt")));
+            File.ReadAllBytes(Path.Combine(Repositorio, "vecino", "raw", "pegados", $"pegado-web-{n}.txt")));
         if (conNota)
         {
             StringAssert.Contains(Git("log", "-1", "--format=%B", "HEAD"), "Nota de ingest pegada");
         }
-        Assert.AreEqual("", Campo(cut, Etiqueta("Paste_Text")).TextContent, "Tras registrar se vacía el texto.");
-        Assert.AreEqual("", Campo(cut, Etiqueta("Form_Note")).TextContent);
+        Assert.AreEqual("", Campo(cut, Etiqueta("Paste_Text")).GetAttribute("value") ?? "", "Tras registrar se vacía el texto.");
+        Assert.AreEqual("", Campo(cut, Etiqueta("Form_Note")).GetAttribute("value") ?? "");
         Assert.IsTrue(Desactivado(cut), "Y el registro vuelve a estar desactivado.");
     }
 
@@ -618,25 +624,26 @@ public sealed class WebSourceFormsTests : BunitContext
     public async Task Ui046_PegarUnTextoDuplicadoAvisaYConservaElTexto(bool conNota)
     {
         Preparar();
+        var n = conNota ? "44n" : "44"; // cada variante con sus propios nombres y contenidos: el vault es compartido
         var primera = Pegar("personal");
-        Teclear(primera, Etiqueta("Paste_FileName"), "Pegado Original 44.md");
-        Teclear(primera, Etiqueta("Paste_Text"), "texto pegado para duplicar 44");
+        Teclear(primera, Etiqueta("Paste_FileName"), $"Pegado Original {n}.md");
+        Teclear(primera, Etiqueta("Paste_Text"), $"texto pegado para duplicar {n}");
         if (conNota) { Teclear(primera, Etiqueta("Form_Note"), "Nota de prueba"); }
         await primera.InvokeAsync(() => primera.Find("form[data-sb=paste-form]").Submit());
         primera.WaitForAssertion(() => Assert.HasCount(1, primera.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(20));
         var despues = Head();
 
         var segunda = Pegar("personal");
-        Teclear(segunda, Etiqueta("Paste_FileName"), "Pegado Copia 44.md");
-        Teclear(segunda, Etiqueta("Paste_Text"), "texto pegado para duplicar 44");
+        Teclear(segunda, Etiqueta("Paste_FileName"), $"Pegado Copia {n}.md");
+        Teclear(segunda, Etiqueta("Paste_Text"), $"texto pegado para duplicar {n}");
         if (conNota) { Teclear(segunda, Etiqueta("Form_Note"), "Otra nota"); }
         await segunda.InvokeAsync(() => segunda.Find("form[data-sb=paste-form]").Submit());
         segunda.WaitForAssertion(() => Assert.HasCount(1, segunda.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(20));
 
         Assert.AreEqual("duplicate", segunda.Find("[data-sb=outcome]").GetAttribute("data-outcome"));
-        Assert.AreEqual(ShellRoutes.Source("personal", "pegado-original-44"), segunda.Find("[data-sb=outcome] a").GetAttribute("href"));
+        Assert.AreEqual(ShellRoutes.Source("personal", $"pegado-original-{n}"), segunda.Find("[data-sb=outcome] a").GetAttribute("href"));
         Assert.AreEqual(despues, Head());
-        Assert.AreEqual("texto pegado para duplicar 44", Campo(segunda, Etiqueta("Paste_Text")).TextContent, "Un duplicado no vacía el texto.");
+        Assert.AreEqual($"texto pegado para duplicar {n}", Campo(segunda, Etiqueta("Paste_Text")).GetAttribute("value"), "Un duplicado no vacía el texto.");
     }
 
     [TestMethod]

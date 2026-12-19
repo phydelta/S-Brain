@@ -244,7 +244,8 @@ public sealed class SourceIntakeTests
     [Description("Issue #44, ING-001, BIN-002, BIN-004: un texto se registra igual por la API y por la web: en raw/, fuera de LFS y byte a byte")]
     public async Task Ing001_UnTextoSeRegistraIgualPorLaApiYPorLaWeb(bool conNota)
     {
-        const string contenido = "# Texto\r\n\r\nCon ñ, 😀 y finales CRLF.\n";
+        // Cada variante con su propio contenido: la instalación es compartida y un contenido repetido es un duplicado.
+        var contenido = $"# Texto {(conNota ? "con" : "sin")} nota\r\n\r\nCon ñ, 😀 y finales CRLF.\n";
         var nota = conNota ? "Céntrate en el capítulo 3" : null;
         var nombreApi = Nuevo("api-texto");
         var nombreWeb = Nuevo("web-texto");

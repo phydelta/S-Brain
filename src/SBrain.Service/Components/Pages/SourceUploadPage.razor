@@ -20,7 +20,7 @@ else
     <div class="row g-4">
         <div class="col-12 col-xl-5">
             <FormField Label="@Text["Form_Vault"]">
-                <FormSelect TValue="string" @bind-Value="_vault" Disabled="_busy">
+                <FormSelect TValue="string" @bind-Value="_vault" disabled="@_busy">
                     @foreach (var vault in _vaults)
                     {
                         <option value="@vault.Name">@vault.Title</option>
@@ -60,13 +60,13 @@ else
                                 {
                                     <div class="row g-3">
                                         <div class="col-12 col-md-6">
-                                            <FormField Label="@Text["Form_Name"]" Help="@Text["Form_Name_Help"]">
-                                                <input class="form-control" autocomplete="off" disabled="@_busy" @bind="row.CiteKey" @bind:event="oninput" />
+                                            <FormField Label="@Text["Form_Name"]" Help="@Text["Form_Name_Help"]" InputId="@($"{row.Id}-nombre")">
+                                                <input id="@($"{row.Id}-nombre")" class="form-control" autocomplete="off" disabled="@_busy" @bind="row.CiteKey" @bind:event="oninput" />
                                             </FormField>
                                         </div>
                                         <div class="col-12 col-md-6">
-                                            <FormField Label="@Text["Form_Folder"]" Help="@Text["Form_Folder_Help"]">
-                                                <input class="form-control" autocomplete="off" disabled="@_busy" @bind="row.Folder" @bind:event="oninput" />
+                                            <FormField Label="@Text["Form_Folder"]" Help="@Text["Form_Folder_Help"]" InputId="@($"{row.Id}-carpeta")">
+                                                <input id="@($"{row.Id}-carpeta")" class="form-control" autocomplete="off" disabled="@_busy" @bind="row.Folder" @bind:event="oninput" />
                                             </FormField>
                                         </div>
                                         <div class="col-12">
@@ -101,8 +101,10 @@ else
 }
 
 @code {
-    private sealed class UploadRow(FileDropZoneItem item, string vault)
+    private sealed class UploadRow(FileDropZoneItem item, string vault, int number)
     {
+        /// <summary>Prefijo de los <c>id</c> de sus controles, único en la vista (UI-010).</summary>
+        public string Id { get; } = $"subir-{number}";
         public FileDropZoneItem Item { get; } = item;
         public string Vault { get; set; } = vault;
         public string CiteKey { get; set; } = SourceIntake.DeriveName(item.Name);
@@ -117,6 +119,7 @@ else
     private FileDropZone? _zone;
     private IReadOnlyList<ShellVault> _vaults = [];
     private readonly List<UploadRow> _rows = [];
+    private int _rowNumber;
     private string _vault = "";
     private bool _busy;
 
@@ -130,7 +133,7 @@ else
     }
 
     private void Added(IReadOnlyList<FileDropZoneItem> items) =>
-        _rows.AddRange(items.Select(item => new UploadRow(item, _vault)));
+        _rows.AddRange(items.Select(item => new UploadRow(item, _vault, ++_rowNumber)));
 
     private void Removed(FileDropZoneItem item) => _rows.RemoveAll(row => row.Item == item);
 

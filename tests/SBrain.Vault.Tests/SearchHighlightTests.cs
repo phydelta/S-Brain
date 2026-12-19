@@ -58,6 +58,26 @@ public sealed class SearchHighlightTests
     }
 
     [TestMethod]
+    [Description("Issue #44, UI-026, SRCH-013: el texto en forma descompuesta (vocal y tilde combinante) se marca entero y se conserva tal cual")]
+    public void Srch013_LaFormaDescompuestaSeResaltaEnteraYSeConserva()
+    {
+        const string fragmento = "El pulgo\u0301n verde y el PULGÓN negro";
+        var partes = SearchHighlight.Split(fragmento, "pulgon");
+
+        Assert.AreEqual(fragmento, Unido(partes));
+        CollectionAssert.AreEqual(new[] { "pulgo\u0301n", "PULGÓN" }, Marcados(partes));
+    }
+
+    [TestMethod]
+    [Description("Issue #44, SRCH-013: una consulta con acento también resalta la palabra sin acento, como la búsqueda")]
+    public void Srch013_LaConsultaConAcentoResaltaTambienLaPalabraSinAcento()
+    {
+        var partes = SearchHighlight.Split("cosecha y cosechá", "cosechá");
+
+        CollectionAssert.AreEqual(new[] { "cosecha", "cosechá" }, Marcados(partes));
+    }
+
+    [TestMethod]
     [Description("Issue #44, SRCH-013: las palabras de una frase entre comillas se resaltan una a una y sin comillas")]
     public void Srch013_UnaFraseEntreComillasResaltaSusPalabras()
     {

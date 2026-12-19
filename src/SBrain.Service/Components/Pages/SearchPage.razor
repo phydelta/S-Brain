@@ -42,13 +42,13 @@
             </FormField>
         </div>
         <div class="col-6 col-lg-3">
-            <FormField Label="@Text["Search_Folder"]" Help="@Text["Search_Folder_Help"]" BottomMargin="false">
-                <input class="form-control" autocomplete="off" disabled="@(_filters.Vault.Length == 0)" @bind="_filters.Folder" />
+            <FormField Label="@Text["Search_Folder"]" Help="@Text["Search_Folder_Help"]" InputId="buscar-carpeta" BottomMargin="false">
+                <input id="buscar-carpeta" class="form-control" autocomplete="off" disabled="@(_filters.Vault.Length == 0)" @bind="_filters.Folder" />
             </FormField>
         </div>
         <div class="col-6 col-lg-3">
-            <FormField Label="@Text["Search_Tags"]" Help="@Text["Search_Tags_Help"]" BottomMargin="false">
-                <input class="form-control" autocomplete="off" @bind="_filters.Tags" />
+            <FormField Label="@Text["Search_Tags"]" Help="@Text["Search_Tags_Help"]" InputId="buscar-etiquetas" BottomMargin="false">
+                <input id="buscar-etiquetas" class="form-control" autocomplete="off" @bind="_filters.Tags" />
             </FormField>
         </div>
         <div class="col-6 col-lg-3">
