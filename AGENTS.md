@@ -13,10 +13,10 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 - La fuente de verdad es GitHub: `phydelta/S-Brain`, con remoto `origin` en `https://github.com/phydelta/S-Brain.git`.
 - Se usan las herramientas de GitHub y `gh` para issues, PR, milestones y operaciones del repositorio.
 - Todo cambio del repositorio nace en una issue cuando el trabajo lo requiera. La numeración y las referencias cruzadas usan `#<número>`.
-- Las ramas de especificación siguen `spec/<número-issue>-<tema>` y las PR se dirigen a `main`.
+- Ramas: `spec/issue-<número>-<tema>` para la especificación, `feature/issue-<número>-<tema>` y `fix/issue-<número>-<tema>` para lo demás; sin issue, `feature/<tema>`, y `chore/<tema>` para mantenimiento. Las PR se dirigen a `main`.
 - Solo el propietario revisa, aprueba y fusiona. No fusiones tú.
 - Este repositorio es público: nunca añadas secretos, credenciales, datos personales, rutas privadas ni contenido de los vaults del propietario. Antes de publicar, revisa el diff completo.
-- No abras una PR ni publiques cambios salvo petición expresa.
+- Cada tarea termina con su rama publicada y una PR abierta contra `main`.
 
 ## Documentos
 
@@ -28,7 +28,7 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 ## Proceso de cambio de la especificación
 
 1. Vincular el trabajo con una issue de GitHub. La antigua meta #1 está cerrada; los cambios posteriores usan issues nuevas.
-2. Trabajar en una rama `spec/<número-issue>-<tema>` cuando se vaya a publicar la propuesta.
+2. Trabajar en una rama `spec/issue-<número>-<tema>` cuando se vaya a publicar la propuesta.
 3. Actualizar, cuando aplique, la sección afectada, los ADR, el historial de versiones (§0.1), la trazabilidad (Anexo A) y la matriz de requisitos (Anexo B).
 4. Validar con búsquedas cruzadas que no queden requisitos, ADR o ejemplos contradictorios.
 

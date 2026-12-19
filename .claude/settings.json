@@ -31,8 +31,7 @@
     "dotnet11@dotnet-agent-skills": true,
     "dotnet-msbuild@dotnet-agent-skills": true,
     "dotnet-diag@dotnet-agent-skills": true,
-    "dotnet-test@dotnet-agent-skills": true,
-    "dotnet-data@dotnet-agent-skills": false
+    "dotnet-test@dotnet-agent-skills": true
   },
   "extraKnownMarketplaces": {
     "dotnet-agent-skills": {

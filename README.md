@@ -22,7 +22,7 @@ Este repositorio es público y contiene la especificación aprobada del sistema,
 - [Manual de operación](docs/operacion.md): HTTPS, secretos, copias, restauración y bundles.
 - [Instrucciones compartidas para agentes](AGENTS.md): fuente común para trabajar en este repositorio.
 - [Instrucciones específicas de Copilot](.github/copilot-instructions.md): solo contexto propio de la integración; no duplica las reglas comunes.
-- [Instrucciones específicas de Claude Code](CLAUDE.md): orquestador, agentes de desarrollo y pruebas (`.claude/agents/`) y skills de .NET por área; importa `AGENTS.md` sin duplicarlo.
+- [Instrucciones específicas de Claude Code](CLAUDE.md): reparto con los subagentes de desarrollo y pruebas (`.claude/agents/`) y skills de .NET por área; importa `AGENTS.md` sin duplicarlo.
 
 ## Colaboración en GitHub
 
@@ -37,7 +37,7 @@ Cada cambio parte de una issue con objetivo, alcance, aceptación, dependencias 
 
 1. Crea o selecciona una issue de la plantilla correspondiente.
 2. Comprueba sus dependencias y evita incluir datos privados.
-3. Trabaja en una rama `spec/<número-issue>-<tema>` para cambios de especificación.
+3. Trabaja en una rama `spec/issue-<número>-<tema>` para cambios de especificación.
 4. Actualiza la sección afectada, ADR, historial, trazabilidad y matriz cuando corresponda.
 5. Ejecuta la validación indicada y deja evidencia revisable.
 6. Abre una PR solo cuando se haya solicitado o acordado; no fusiones sin la revisión del propietario.

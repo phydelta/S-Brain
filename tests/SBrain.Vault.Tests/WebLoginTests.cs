@@ -248,7 +248,10 @@ public sealed partial class WebLoginTests
     [TestMethod]
     public async Task Ui001_LoginNoReferenciaOrigenesExternosYSusRecursosDevuelven200()
     {
-        await using var servicio = await ServicioWeb.IniciarAsync();
+        // Los recursos estáticos (_content/..., _framework/blazor.web.js, sbrain.css) solo están en disco en una
+        // publicación. Desde la salida del build, el servicio los sirve con el manifiesto de recursos web estáticos,
+        // que solo se carga en Development; desde el runtime 11.0.1, en Production todos devuelven 404.
+        await using var servicio = await ServicioWeb.IniciarAsync(conRecursosEstaticos: true, entorno: "Development");
         var (respuesta, html) = await servicio.GetAsync("/login");
         using var _ = respuesta;
         var referencias = Referencias().Matches(html).Select(m => WebUtility.HtmlDecode(m.Groups[2].Value)).ToList();
