@@ -99,9 +99,23 @@ public sealed class WebConflictsTests : BunitContext
     private static IElement Panel(IRenderedComponent<ConflictView> cut, string ruta) =>
         cut.Find($"[data-sb=conflict-file][data-path='{ruta}']");
 
-    /// <summary>Marca la elección de un fichero: 0 entrante, 1 actual, 2 combinación editada.</summary>
-    private static void Elegir(IRenderedComponent<ConflictView> cut, string ruta, int opcion) =>
+    /// <summary>Marca la elección de un fichero (0 entrante, 1 actual, 2 combinación editada) y espera a que la vista la
+    /// pinte: con la máquina cargada el renderizado llega después del evento, y la combinación tiene que estar ya en
+    /// pantalla para seguir.</summary>
+    private static void Elegir(IRenderedComponent<ConflictView> cut, string ruta, int opcion)
+    {
         Panel(cut, ruta).QuerySelectorAll("input[type=radio]")[opcion].Change(new[] { "Incoming", "Current", "Edited" }[opcion]);
+        cut.WaitForAssertion(() =>
+        {
+            Assert.IsTrue(Panel(cut, ruta).QuerySelectorAll("input[type=radio]")[opcion].HasAttribute("checked"),
+                "La opción elegida aparece marcada.");
+            if (opcion == 2)
+            {
+                Assert.IsNotNull(Panel(cut, ruta).QuerySelector("[data-sb=merge-manual], .sb-code-editor"),
+                    "La combinación está en pantalla.");
+            }
+        }, TimeSpan.FromSeconds(30));
+    }
 
     private static bool ResolverDesactivado(IRenderedComponent<ConflictView> cut) => cut.Find("[data-sb=resolve]").HasAttribute("disabled");
 
