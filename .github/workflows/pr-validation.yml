@@ -42,3 +42,15 @@ jobs:
       - name: Test Mermaid rendering in Chromium
         working-directory: src/SBrain.Vault/Diagrams/Engine
         run: npm test
+
+  docker-demo:
+    name: Docker demo smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Build, start and check the demo
+        run: deploy/docker-demo/smoke-test.sh

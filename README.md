@@ -67,10 +67,16 @@ Este repositorio es público. No publiques secretos, credenciales, tokens, rutas
 
 ## Despliegue y operación
 
-La demostración Docker reproducible está en `compose.yaml` y usa la configuración y el vault de `deploy/docker-demo`:
+La demostración Docker levanta en una sola orden S-Brain con la web y el vault de ejemplo «Huerto urbano» (`deploy/docker-demo`). Solo necesita Docker con Compose v2; no hace falta .NET ni Node.js en la máquina, ni credenciales de ningún registro de paquetes.
 
 ```powershell
 docker compose up --build
 ```
+
+Abre `http://localhost:8080` e inicia sesión con la contraseña de `deploy/docker-demo/owner-password.txt`.
+
+> **Solo para demostración.** Esa contraseña es pública y la demo se sirve por HTTP sin cifrar. No la uses con datos reales ni la expongas fuera de tu máquina.
+
+Para usar otro puerto, define `SBRAIN_DEMO_PORT` (por ejemplo, `SBRAIN_DEMO_PORT=8081`). El reinicio, el borrado y la prueba de humo están en [la sección de la demo del manual de operación](docs/operacion.md#demostración-local).
 
 En un despliegue real, consulta [el manual de operación](docs/operacion.md) para HTTPS, secretos, copias, restauración y bundles.

@@ -5,6 +5,43 @@ repositorios vive en GitHub; `/data` contiene clones y estado reconstruible,
 `/backups` contiene únicamente copias verificadas de SQLite y `/run/secrets`
 contiene secretos montados en solo lectura.
 
+## Demostración local
+
+`compose.yaml` y `deploy/docker-demo` forman una demostración de una sola
+orden con el vault de ejemplo «Huerto urbano». **No es un despliegue real**:
+usa HTTP sin cifrar, una contraseña pública y un remoto ficticio con el que
+la sincronización no puede completarse.
+
+- **Requisitos:** Docker con Compose v2 (la prueba de humo usa
+  `up --wait --wait-timeout`) y el puerto 8080 libre (o otro, con
+  `SBRAIN_DEMO_PORT`). La construcción restaura los paquetes desde nuget.org
+  sin credenciales (ADR-0119).
+- **Arranque:** `docker compose up --build`, o con `-d` para dejarlo en
+  segundo plano. En el primer arranque, el contenedor copia el vault de ejemplo
+  en el volumen `sbrain-data` y lo confirma como repositorio git; en los
+  siguientes lo conserva tal como esté, con los cambios hechos desde la web.
+- **Acceso:** `http://localhost:8080` y la contraseña de
+  `deploy/docker-demo/owner-password.txt`. El contenedor la fija en cada
+  arranque, así que un cambio hecho con `sbrain password set` se pierde al
+  reiniciar, y avisa en el log de que es solo para demostración. El puerto solo
+  se publica en `127.0.0.1`.
+- **Reinicio:** `docker compose restart s-brain`. Los datos se conservan, pero
+  la sesión del propietario se cierra porque la contraseña se vuelve a fijar.
+- **Borrado:** `docker compose down -v` elimina el contenedor y los volúmenes
+  `sbrain-data` y `sbrain-backups`; el siguiente arranque vuelve a sembrar el
+  vault de ejemplo desde cero.
+- **Prueba de humo:** `deploy/docker-demo/smoke-test.sh` (bash; en Windows,
+  Git Bash) construye la imagen y la arranca con un proyecto y volúmenes
+  propios en el puerto 18080. Comprueba `/api/v1/status`, inicia sesión y lee
+  una página con diagramas Mermaid, y verifica que la imagen no contiene
+  configuración ni caché de NuGet. Al terminar lo elimina todo. El workflow
+  **PR validation** la ejecuta en cada pull request.
+
+El contenedor de la demo tiene el sistema de ficheros de solo lectura,
+`cap_drop: ALL` y `no-new-privileges`. Mermaid se valida en el contenedor con
+el Node.js de la imagen y el navegador lo dibuja con los recursos que sirve el
+propio servicio, sin red externa.
+
 ## Despliegue seguro
 
 1. Prepare `/config/settings.yaml`, `/config/repos.yaml` y

@@ -1,0 +1,14 @@
+# Contexto mínimo de la imagen: código fuente, configuración de NuGet y la demo.
+.git
+.github
+.claude
+.vs
+.vscode
+.worktrees
+docs
+tests
+**/bin
+**/obj
+**/node_modules
+**/TestResults
+**/*.user
