@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.2.0 |
+| Versión | 2.2.1 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -52,6 +52,7 @@
 | 2.0.1 | 2026-12-05 | La web se construye con la librería de componentes Ph4Blazor, consumida solo desde nuget.org con licencia MIT y tema Bootstrap, sin fuentes privadas ni credenciales en el desarrollo, el CI ni la imagen Docker. Notas de DEP-004 y DEP-005 y riesgo nuevo en §15.5; ningún requisito cambia de significado (ADR-0119). | #39 |
 | 2.1.0 | 2026-12-06 | El documento aislado de render de Mermaid tiene su propia política de seguridad de contenidos: admite estilos en línea y ser incrustado solo por el propio origen, sin conexiones ni scripts en línea; el resto de respuestas conserva la política general (nota de SEC-038, ADR-0120, que sustituye a ADR-0094). | #42 |
 | 2.2.0 | 2026-12-06 | La web dibuja los diagramas Mermaid en la propia página con el componente de diagramas de Ph4Blazor, que trae la versión fijada de Mermaid, y quita de cada bloque las directivas y la configuración del frontmatter antes de dibujarlo. Se retira el documento aislado de render y su excepción en la política de seguridad de contenidos: todas las respuestas llevan la política general (notas de DIAG-008, DIAG-016 y SEC-038; ADR-0121, que sustituye a ADR-0120). | #42 |
+| 2.2.1 | 2026-12-19 | Las ramas de cambio de la especificación se llaman `spec/issue-<nº>-<tema>`, igual que el resto de ramas del repositorio (§0.3). | #64 |
 
 ### 0.2 Versionado
 
@@ -64,7 +65,7 @@ El documento sigue `MAYOR.MENOR.PARCHE`:
 ### 0.3 Proceso de cambio
 
 1. Todo cambio parte de una **issue pública de GitHub** (una hija de #1 o una nueva). No debe incluir datos privados ni contenido sensible de los vaults.
-2. Se trabaja en una rama `spec/<nº-issue>-<tema>` y se abre una **PR** contra `main` que referencia la issue.
+2. Se trabaja en una rama `spec/issue-<nº>-<tema>` y se abre una **PR** contra `main` que referencia la issue.
 3. La PR actualiza, cuando aplique:
    - la sección afectada de este documento;
    - los ADR nuevos o modificados en [`adr/`](adr/README.md);

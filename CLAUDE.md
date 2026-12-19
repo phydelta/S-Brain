@@ -10,7 +10,7 @@ Se sigue el flujo y el reparto de subagentes de la configuración global de Clau
 
 | Subagente | Para qué | No debe |
 |---|---|---|
-| **`sbrain-developer`** | Encargos acotados de código de producción en `src/`, `Dockerfile`, `compose.yaml`, `docker/` y `deploy/` | Escribir o ejecutar pruebas |
+| **`sbrain-developer`** | Encargos acotados y mecánicos de código de producción en `src/`, `Dockerfile`, `compose.yaml`, `docker/` y `deploy/` | Escribir o ejecutar pruebas |
 | **`sbrain-tester`** | Escribir **y ejecutar** las pruebas en `tests/` y las de Mermaid con `npm test`, e informar de los fallos con evidencia | Tocar `src/` ni debilitar una prueba |
 
 - Los subagentes ejecutan una especificación cerrada: la issue con su alcance y sus criterios, la especificación y los ADR. **Toda decisión de diseño o de alcance vuelve a la sesión principal**, y lo que no resuelvan la issue, la especificación ni el código va al propietario.
@@ -73,6 +73,6 @@ docker compose up --build                             # demo en http://localhost
 
 ## Git y PR
 
-- `main` solo recibe cambios por PR con **PR validation** en verde. Ramas: `spec/<issue>-<tema>` para la especificación (AGENTS.md) y `feature/`, `fix/` o `docs/<issue>-<tema>` para lo demás.
+- `main` solo recibe cambios por PR con **PR validation** en verde.
 - Nunca force-push.
 - La PR incluye `Closes #<issue>` y la evidencia de validación (resultado de `dotnet test` y, si aplica, de `npm test` o de la demo Docker).
