@@ -264,6 +264,178 @@ public sealed partial class VaultInstallationTests
         }
     }
 
+    // #61: FM-022 y VAULT-003 también para las escrituras de agentes (write_page, ingest, archive_answer).
+    private const string NoCanonica = "\uFEFF---\r\ntags:\r\n- tema-a\r\n- tema-b\r\ntitle: 'Título canónico'\r\n" +
+        "summary: 'Resumen simple'\r\ntype: concept\r\nlang: es\r\nbased_on:\r\n- muestra\r\n---\r\nLínea uno\r\n\r\nLínea dos\r\n";
+
+    private const string Canonica = "---\ntype: concept\ntitle: Título canónico\nsummary: Resumen simple\nlang: es\n" +
+        "based_on: [muestra]\ntags: [tema-a, tema-b]\n---\nLínea uno\n\nLínea dos\n";
+
+    private static string NoCanonicaModificada => NoCanonica.Replace("Resumen simple", "Resumen modificado", StringComparison.Ordinal);
+
+    private static string CanonicaModificada => Canonica.Replace("Resumen simple", "Resumen modificado", StringComparison.Ordinal);
+
+    [TestMethod]
+    public async Task Api_WritePage_FrontmatterNoCanonico_ConfirmaBytesCanonicosIgualesALaWebAlCrearYModificar()
+    {
+        await using var montaje = new Montaje();
+        await montaje.SembrarAsync(fuentes: true);
+        await montaje.AbrirAsync();
+        await montaje.EsperarSanosAsync(montaje.ShaA);
+        await using var app = await ApiAsync(montaje);
+        try
+        {
+            using var client = Cliente(app);
+            var web = PaginasWeb(montaje);
+
+            // Crear.
+            var esperadoWeb = web.PrepareCreate("wiki", NoCanonica, PageAuthor.Agent);
+            using var creada = await client.PostAsJsonAsync("/api/v1/ops/write_page",
+                new { vault = "alfa", @base = montaje.ShaA, content = NoCanonica });
+            Assert.AreEqual(HttpStatusCode.OK, creada.StatusCode, await creada.Content.ReadAsStringAsync());
+            var respuesta = await creada.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual("committed", respuesta.GetProperty("outcome").GetString());
+            var commit = respuesta.GetProperty("commit").GetString()!;
+            var bytes = await BytesAsync(montaje, commit, "alfa/wiki/titulo-canonico.md");
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(Canonica), bytes);
+            CollectionAssert.AreEqual(esperadoWeb.Write!.Utf8.ToArray(), bytes, "La API debe escribir lo mismo que la web.");
+
+            // Modificar una página existente.
+            await montaje.EsperarSanosAsync(commit);
+            web = PaginasWeb(montaje);
+            esperadoWeb = web.PrepareUpdate("wiki/titulo-canonico.md", NoCanonicaModificada, PageAuthor.Agent);
+            using var modificada = await client.PostAsJsonAsync("/api/v1/ops/write_page",
+                new { vault = "alfa", @base = commit, slug = "titulo-canonico", content = NoCanonicaModificada });
+            Assert.AreEqual(HttpStatusCode.OK, modificada.StatusCode, await modificada.Content.ReadAsStringAsync());
+            var segundo = (await modificada.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commit").GetString()!;
+            bytes = await BytesAsync(montaje, segundo, "alfa/wiki/titulo-canonico.md");
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(CanonicaModificada), bytes);
+            CollectionAssert.AreEqual(esperadoWeb.Write!.Utf8.ToArray(), bytes, "La API debe escribir lo mismo que la web.");
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task Api_WritePage_FrontmatterInvalido_SigueRechazandoseSinPerderLaClaveYSinCommit()
+    {
+        await using var montaje = new Montaje();
+        await montaje.SembrarAsync(fuentes: true);
+        await montaje.AbrirAsync();
+        await montaje.EsperarSanosAsync(montaje.ShaA);
+        await using var app = await ApiAsync(montaje);
+        try
+        {
+            using var client = Cliente(app);
+            const string invalida = "---\ntype: concept\ntitle: Con clave rara\nbased_on: [muestra]\nclave_desconocida: valor\n---\nTexto\n";
+
+            using var rechazada = await client.PostAsJsonAsync("/api/v1/ops/write_page",
+                new { vault = "alfa", @base = montaje.ShaA, content = invalida });
+            var cuerpo = await rechazada.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.AreEqual(HttpStatusCode.BadRequest, rechazada.StatusCode);
+            Assert.AreEqual("validation-failed", cuerpo.GetProperty("error").GetProperty("code").GetString());
+            var detalles = string.Join("; ", cuerpo.GetProperty("error").GetProperty("details").EnumerateArray()
+                .Select(item => item.GetString()));
+            StringAssert.Contains(detalles, "clave_desconocida");
+            Assert.AreEqual(montaje.ShaA, await montaje.GitClonAsync(RepoA, "rev-parse", "refs/heads/main"));
+
+            // Control positivo: la misma página sin la clave sobrante se acepta.
+            using var valida = await client.PostAsJsonAsync("/api/v1/ops/write_page", new
+            {
+                vault = "alfa", @base = montaje.ShaA,
+                content = invalida.Replace("clave_desconocida: valor\n", "", StringComparison.Ordinal)
+            });
+            Assert.AreEqual(HttpStatusCode.OK, valida.StatusCode, await valida.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task Api_SubmitIngestYArchiveAnswer_ConfirmanLasPaginasNoCanonicasEnFormaCanonica()
+    {
+        await using var montaje = new Montaje();
+        await montaje.SembrarAsync(fuentes: true);
+        await montaje.AbrirAsync();
+        await montaje.EsperarSanosAsync(montaje.ShaA);
+        var (cita, registro) = await RegistrarAsync(montaje);
+        await using var app = await ApiAsync(montaje);
+        try
+        {
+            using var client = Cliente(app);
+            var web = PaginasWeb(montaje);
+            var fuente = $"\uFEFF---\r\nsource: {cita}\r\ntags:\r\n- tema-a\r\ntitle: 'Nota de campo'\r\ntype: source\r\n---\r\n" +
+                $"Resumen de [@{cita}].\r\n\r\nFin.\r\n";
+            var fuenteCanonica = $"---\ntype: source\ntitle: Nota de campo\nsource: {cita}\ntags: [tema-a]\n---\n" +
+                $"Resumen de [@{cita}].\n\nFin.\n";
+            var webFuente = web.PrepareCreate("wiki", fuente, PageAuthor.Agent, "nota-de-campo");
+
+            using var ingest = await client.PostAsJsonAsync("/api/v1/ops/submit_ingest", new
+            {
+                vault = "alfa", @base = registro, source = cita, summary = "Notas de campo",
+                changes = new[] { new { action = "write_page", path = "wiki/nota-de-campo.md", content = fuente } }
+            });
+            Assert.AreEqual(HttpStatusCode.OK, ingest.StatusCode, await ingest.Content.ReadAsStringAsync());
+            var commit = (await ingest.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commit").GetString()!;
+            var bytes = await BytesAsync(montaje, commit, PaginaSource);
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(fuenteCanonica), bytes);
+            CollectionAssert.AreEqual(webFuente.Write!.Utf8.ToArray(), bytes, "El ingest debe escribir lo mismo que la web.");
+
+            var respuesta = $"\uFEFF---\r\nbased_on:\r\n- nota-de-campo\r\ntitle: 'Respuesta'\r\ntype: synthesis\r\n---\r\n" +
+                $"Según [@{cita}].\r\n";
+            var respuestaCanonica = $"---\ntype: synthesis\ntitle: Respuesta\nbased_on: [nota-de-campo]\n---\nSegún [@{cita}].\n";
+            await montaje.EsperarSanosAsync(commit);
+            web = PaginasWeb(montaje);
+            var webRespuesta = web.PrepareCreate("wiki", respuesta, PageAuthor.Agent, "respuesta");
+            using var archivo = await client.PostAsJsonAsync("/api/v1/ops/archive_answer", new
+            {
+                vault = "alfa", @base = commit, question = "¿Qué dice la nota?",
+                changes = new[] { new { action = "write_page", path = "wiki/respuesta.md", content = respuesta } }
+            });
+            Assert.AreEqual(HttpStatusCode.OK, archivo.StatusCode, await archivo.Content.ReadAsStringAsync());
+            var archivado = (await archivo.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("commit").GetString()!;
+            bytes = await BytesAsync(montaje, archivado, "alfa/wiki/respuesta.md");
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(respuestaCanonica), bytes);
+            CollectionAssert.AreEqual(webRespuesta.Write!.Utf8.ToArray(), bytes, "archive_answer debe escribir lo mismo que la web.");
+        }
+        finally
+        {
+            await app.StopAsync();
+        }
+    }
+
+    /// <summary>Editor web sobre el vault «alfa» tal como está ahora en el clon del servicio.</summary>
+    private static VaultPages PaginasWeb(Montaje montaje)
+    {
+        var repositorio = montaje.Host.Repositories.Single(item => item.Id == RepoA);
+        return new VaultPages(repositorio.ReadRevision()!.Vaults.Single().Vault, (_, _) => true);
+    }
+
+    /// <summary>Bytes exactos del fichero confirmado (sin decodificar, para ver BOM y finales de línea).</summary>
+    private static async Task<byte[]> BytesAsync(Montaje montaje, string commit, string ruta)
+    {
+        var inicio = new System.Diagnostics.ProcessStartInfo("git")
+        {
+            WorkingDirectory = montaje.Clon(RepoA), UseShellExecute = false, RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argumento in new[] { "--no-pager", "cat-file", "blob", $"{commit}:{ruta}" })
+        {
+            inicio.ArgumentList.Add(argumento);
+        }
+        using var proceso = System.Diagnostics.Process.Start(inicio)!;
+        using var memoria = new MemoryStream();
+        var errores = proceso.StandardError.ReadToEndAsync();
+        await proceso.StandardOutput.BaseStream.CopyToAsync(memoria, montaje.Token);
+        await proceso.WaitForExitAsync(montaje.Token);
+        Assert.AreEqual(0, proceso.ExitCode, await errores);
+        return memoria.ToArray();
+    }
+
     private static VaultChange Cambio(string ruta, string contenido) =>
         new(VaultChangeAction.WritePage, ruta, Encoding.UTF8.GetBytes(contenido));
 

@@ -163,6 +163,47 @@ public sealed partial class VaultInstallationTests
     }
 
     [TestMethod]
+    public async Task Mcp_WritePage_FrontmatterNoCanonico_ConfirmaBytesCanonicosIgualesALaWebAlCrearYModificar()
+    {
+        await using var montaje = new Montaje();
+        await montaje.SembrarAsync(fuentes: true);
+        await montaje.AbrirAsync();
+        await montaje.EsperarSanosAsync(montaje.ShaA);
+        using var local = new CarpetaLocal();
+        var app = await ApiAsync(montaje);
+        try
+        {
+            await using var mcp = await ClienteMcp.AbrirAsync(local.Opciones(Url(app)), montaje.Token);
+            var cliente = mcp.Cliente;
+            var web = PaginasWeb(montaje);
+
+            var esperadoWeb = web.PrepareCreate("wiki", NoCanonica, PageAuthor.Agent);
+            var creada = await OkAsync(cliente, "write_page", montaje.Token, ("vault", "alfa"), ("base", montaje.ShaA),
+                ("content", NoCanonica));
+            var commit = creada.GetProperty("commit").GetString()!;
+            var bytes = await BytesAsync(montaje, commit, "alfa/wiki/titulo-canonico.md");
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(Canonica), bytes);
+            CollectionAssert.AreEqual(esperadoWeb.Write!.Utf8.ToArray(), bytes, "MCP debe escribir lo mismo que la web.");
+
+            await montaje.EsperarSanosAsync(commit);
+            web = PaginasWeb(montaje);
+            esperadoWeb = web.PrepareUpdate("wiki/titulo-canonico.md", NoCanonicaModificada, PageAuthor.Agent);
+            var modificada = await OkAsync(cliente, "write_page", montaje.Token, ("vault", "alfa"), ("base", commit),
+                ("slug", "titulo-canonico"), ("content", NoCanonicaModificada));
+            bytes = await BytesAsync(montaje, modificada.GetProperty("commit").GetString()!, "alfa/wiki/titulo-canonico.md");
+            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes(CanonicaModificada), bytes);
+            CollectionAssert.AreEqual(esperadoWeb.Write!.Utf8.ToArray(), bytes, "MCP debe escribir lo mismo que la web.");
+
+            Assert.AreEqual("validation-failed", await FalloAsync(cliente, "write_page", montaje.Token, ("vault", "alfa"),
+                ("base", montaje.ShaA), ("content", "---\ntype: concept\ntitle: Rara\nbased_on: [muestra]\nclave_desconocida: x\n---\nTexto\n")));
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
     public async Task Mcp_Escrituras_RepitenPorRequestIdSinSegundoCommitYNoGuardanLosRechazos()
     {
         await using var montaje = new Montaje();
