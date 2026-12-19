@@ -17,7 +17,6 @@ namespace SBrain.Vault.Tests;
 /// sin resultados, con error, con resultados, con <c>?q=</c> y <c>?vault=</c>, con filtros y con paginación.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebSearchTests : BunitContext
 {
     private const int Pagina = 20;

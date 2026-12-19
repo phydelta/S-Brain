@@ -19,7 +19,6 @@ namespace SBrain.Vault.Tests;
 /// API». La comparación detallada con <c>ops/register_source</c> está en <see cref="SourceIntakeTests"/>.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebSourceFormsTests : BunitContext
 {
     private static ReadingWorld s_world = null!;

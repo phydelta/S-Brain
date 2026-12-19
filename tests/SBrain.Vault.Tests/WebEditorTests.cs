@@ -21,7 +21,6 @@ namespace SBrain.Vault.Tests;
 /// invocando el <c>ValueChanged</c> del <see cref="CodeEditor"/>, que es lo que haría el navegador.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebEditorTests : BunitContext
 {
     private static ReadingWorld s_world = null!;

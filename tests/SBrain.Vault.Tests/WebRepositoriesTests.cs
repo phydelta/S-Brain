@@ -20,7 +20,6 @@ namespace SBrain.Vault.Tests;
 /// verdad en el clon. El remoto de la instalación de pruebas es un dominio <c>.invalid</c>: sincronizar siempre falla.
 /// </summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebRepositoriesTests : BunitContext
 {
     private static ReadingWorld s_world = null!;
@@ -486,7 +485,6 @@ public sealed class WebRepositoriesTests : BunitContext
 
 /// <summary>Issue #44, UI-054 y UI-055: las vistas de repositorios sin ningún repositorio configurado.</summary>
 [TestClass]
-[DoNotParallelize]
 public sealed class WebRepositoriesEmptyTests : BunitContext
 {
     private static string s_directory = null!;
