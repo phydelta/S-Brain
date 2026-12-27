@@ -50,8 +50,8 @@ propio servicio, sin red externa.
    el modo por defecto. Los dos ficheros van en PEM: el certificado con su
    cadena intermedia y la clave sin contraseña. Tras renovarlos, reinicie el
    servicio. No exponga el puerto HTTPS a Internet.
-3. Monte las credenciales con los nombres `git-<nombre>.key` o
-   `git-<nombre>.token`.
+3. Monte las credenciales git como se explica en
+   [Credenciales git](#credenciales-git).
 4. Monte volúmenes independientes en `/data` y `/backups`.
 5. Ejecute `docker compose up -d` y espere a que la comprobación de salud
    indique que el servicio está listo.
@@ -69,12 +69,42 @@ docker compose exec s-brain sbrain password set
 La contraseña se introduce dos veces por entrada estándar. No se acepta como
 argumento ni se registra.
 
+### Credenciales git
+
+Cada repositorio usa la credencial que indica su campo `credential` en
+`repos.yaml` o, si no lo tiene, la llamada `default`. La misma credencial sirve
+para git y para Git LFS. Su fichero depende del protocolo del remoto:
+
+| Remoto | Fichero en `/run/secrets` | Contenido |
+|---|---|---|
+| SSH (`ssh://git@github.com/…` o `git@github.com:…`) | `git-<nombre>.key` | Clave privada OpenSSH sin frase de paso |
+| HTTPS (`https://github.com/…`) | `git-<nombre>.token` | Una línea `<usuario>:<token>` |
+
+- Si falta el fichero, no se puede leer, están los dos o no corresponde al
+  protocolo, el servicio no se conecta a ese remoto. Los demás repositorios no
+  se ven afectados, y el que ya estaba clonado se sigue pudiendo leer y editar.
+- El fichero se lee en cada conexión: para rotar la credencial basta con
+  sustituirlo. Tras un fallo, el siguiente intento puede tardar hasta
+  `sync.retry_max_seconds` (15 minutos por defecto).
+- El fichero debe poder leerlo el usuario del contenedor, `10001`. SSH rechaza
+  además una clave que sea de ese usuario y que otros puedan leer: use
+  `chown 10001` y `chmod 400`.
+- El token solo se envía al servidor del remoto configurado.
+
+Con SSH, el servidor debe figurar en `/config/known_hosts`; una clave
+desconocida o distinta impide la conexión. Obtenga las de GitHub de su
+[documentación](https://docs.github.com/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)
+y no de la salida de `ssh-keyscan` sin contrastar.
+
 ### Avisos de la instalación
 
 La web muestra en todas las vistas, además del transporte inseguro:
 
 - **Credencial git:** falta su fichero, no se puede leer, existen a la vez el
-  `.key` y el `.token`, o el remoto la rechaza.
+  `.key` y el `.token`, no corresponde al protocolo del remoto, no tiene el
+  formato esperado o el remoto la rechaza.
+- **Repositorio no disponible:** entre otros motivos, la clave del servidor SSH
+  no figura en `known_hosts` o no coincide.
 - **Espacio libre:** por debajo de la reserva, el mayor de `storage.reserve_gib`
   (2 GiB por defecto) y `storage.reserve_percent` (5 % del volumen).
 - **`repos.yaml` no válido:** el servicio sigue con la configuración con la que

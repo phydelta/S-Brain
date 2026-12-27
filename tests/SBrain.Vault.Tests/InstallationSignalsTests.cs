@@ -19,6 +19,10 @@ public sealed class InstallationSignalsTests
 
     private readonly DirectoryInfo _directorio = Directory.CreateTempSubdirectory("sbrain-avisos-");
 
+    /// <summary>Los repositorios de estas pruebas no declaran credencial: sin la predeterminada, avisarían siempre.</summary>
+    [TestInitialize]
+    public void SembrarCredencial() => File.WriteAllText(Ruta("git-default.token"), "usuario:x");
+
     [TestCleanup]
     public void Limpiar()
     {
@@ -101,15 +105,19 @@ public sealed class InstallationSignalsTests
     public void Sec030_LaCredencialIlegibleSeDistingueDeLaAusente()
     {
         using var bloqueado = new FileStream(Ruta("git-lector.token"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
-        Assert.Contains("no se puede leer", GitCredentials.Problem("lector", _directorio.FullName)!);
+        Assert.Contains("no se puede leer", GitCredentials.Problem(Opciones("lector").Repositories[0], _directorio.FullName)!);
     }
 
     [TestMethod]
-    public async Task Sec030_ConLaCredencialPresenteOSinDeclararNoAvisa()
+    public async Task Sec030_ConLaCredencialDeclaradaOLaPredeterminadaNoAvisaYSinNingunaSi()
     {
-        File.WriteAllText(Ruta("git-lector.token"), "x");
+        File.WriteAllText(Ruta("git-lector.token"), "usuario:x");
         Assert.IsEmpty((await LeerAsync(Opciones("lector"), preparar: CopiaCorrecta)).Avisos);
         Assert.IsEmpty((await LeerAsync(Opciones(), preparar: CopiaCorrecta)).Avisos);
+        File.Delete(Ruta("git-default.token"));
+        var aviso = (await LeerAsync(Opciones(), preparar: CopiaCorrecta)).Avisos.Single();
+        Assert.AreEqual(NoticeKind.CredentialFailed, aviso.Kind);
+        Assert.Contains("«default»", aviso.Detail!);
     }
 
     [TestMethod]
@@ -119,7 +127,7 @@ public sealed class InstallationSignalsTests
         remoto.Start();
         var atender = ResponderSiempre401Async(remoto);
         var url = $"http://127.0.0.1:{((IPEndPoint)remoto.LocalEndpoint).Port}/demo.git";
-        File.WriteAllText(Ruta("git-lector.token"), "x");
+        File.WriteAllText(Ruta("git-lector.token"), "usuario:x");
 
         var aviso = (await LeerAsync(Opciones("lector", url), preparar: CopiaCorrecta, esperarFallo: true)).Avisos.Single();
         remoto.Stop();
@@ -137,7 +145,7 @@ public sealed class InstallationSignalsTests
         var atender = ResponderSiempre401Async(remoto);
         var url = $"http://127.0.0.1:{((IPEndPoint)remoto.LocalEndpoint).Port}/demo.git";
         var opciones = Opciones("lector", url);
-        File.WriteAllText(Ruta("git-lector.token"), "x");
+        File.WriteAllText(Ruta("git-lector.token"), "usuario:x");
         using (var mundo = ReadingWorld.CreateSynthetic())
         {
             ReadingInstallation.Seed(mundo.Repo, opciones.DataDirectory);

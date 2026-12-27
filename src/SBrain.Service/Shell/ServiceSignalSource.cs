@@ -27,16 +27,18 @@ internal sealed class ServiceSignalSource(VaultInstallation installation, Instal
     private async Task<RepositorySignal> ReadRepositoryAsync(RepositoryRuntime repository, CancellationToken cancellationToken)
     {
         var credentialError = Read($"credencial de {repository.Id}",
-            () => GitCredentials.Problem(repository.Options.Credential, options.SecretsDirectory));
+            () => GitCredentials.Problem(repository.Options, options.SecretsDirectory));
         try
         {
             var status = await installation.StatusAsync(repository, cancellationToken);
-            credentialError ??= repository.Failure is { CredentialRejected: true } || GitCredentials.IsRejection(status.Sync?.LastError)
-                ? GitCredentials.Rejected(repository.Options.Credential)
-                : null;
+            credentialError ??= repository.Failure is { CredentialRejected: true } rejection ? rejection.Error
+                : GitCredentials.IsRejection(status.Sync?.LastError)
+                    ? GitCredentials.Rejected(repository.Options.Credential, status.Sync!.LastError)
+                    : null;
+            var hostKeyError = GitCredentials.HostKeyProblem(status.Sync?.LastError);
             return new(repository.Id,
-                Available: status.Phase != "unavailable",
-                Error: credentialError ?? status.Error,
+                Available: status.Phase != "unavailable" && hostKeyError is null,
+                Error: credentialError ?? hostKeyError ?? status.Error,
                 CredentialFailed: credentialError is not null,
                 UnpublishedCommits: status.Sync?.Unpublished.Count,
                 UnpublishedWarning: status.Sync is { } sync && (sync.WarnUnpublished || sync.Phase == VaultSyncPhase.Stopped));

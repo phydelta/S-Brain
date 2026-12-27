@@ -13,6 +13,8 @@ services:
     secrets:
       - source: owner-password
         target: owner-password
+      - source: git-default
+        target: git-default.token
     read_only: true
     tmpfs:
       - /tmp
@@ -34,3 +36,6 @@ volumes:
 secrets:
   owner-password:
     file: ./deploy/docker-demo/owner-password.txt
+  # Credencial ficticia: el remoto de la demostración no existe (example.invalid).
+  git-default:
+    file: ./deploy/docker-demo/git-default.token

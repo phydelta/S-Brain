@@ -35,6 +35,7 @@ public sealed partial class VaultSynchronization
     {
         Validate(options);
         _options = options;
+        VaultRemoteAccess.Register(repositoryPath, options.Access);
         _git = new VaultSyncGit(repositoryPath, options);
         if (expectedRemote is not null)
         {
@@ -91,7 +92,7 @@ public sealed partial class VaultSynchronization
             }
 
             Directory.CreateDirectory(parent);
-            var git = new SourceGit(parent, skipSmudge: true);
+            var git = new SourceGit(parent, skipSmudge: true, access: options.Access);
             git.Run(["clone", "--no-tags", "--single-branch", "--config", "core.autocrlf=false", "--branch", options.Branch,
                 "--origin", options.Remote, "--", remote, root], cancellationToken: cancellationToken);
             new SourceGit(root).Run(["lfs", "install", "--local", "--skip-repo"]);

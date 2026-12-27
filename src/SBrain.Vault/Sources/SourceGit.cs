@@ -7,7 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace SBrain.Vault;
 
-internal sealed class SourceGit(string repositoryPath, string? indexPath = null, bool skipSmudge = false)
+internal sealed class SourceGit(string repositoryPath, string? indexPath = null, bool skipSmudge = false,
+    VaultRemoteAccess? access = null)
 {
     internal string Text(params string[] arguments) => Encoding.UTF8.GetString(Bytes(arguments));
 
@@ -98,6 +99,18 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var operation = 0;
+        while (arguments[operation] == "-c")
+        {
+            operation += 2;
+        }
+
+        var remote = access ?? VaultRemoteAccess.For(repositoryPath);
+        if (arguments[operation] is "clone" or "fetch" or "push" && remote?.Problem() is { } problem)
+        {
+            throw new SourceGitException(problem);
+        }
+
         var info = new ProcessStartInfo("git")
         {
             WorkingDirectory = repositoryPath,
@@ -122,6 +135,7 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
         }
 
         info.Environment.Remove("GIT_LFS_SKIP_DOWNLOAD_ERRORS");
+        remote?.Apply(info.Environment);
         if (indexPath is not null)
         {
             info.Environment["GIT_INDEX_FILE"] = indexPath;
@@ -189,13 +203,8 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
             cancellationToken.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
             {
-                var operation = 0;
-                while (arguments[operation] == "-c")
-                {
-                    operation += 2;
-                }
-
-                throw new SourceGitException(arguments[operation], process.ExitCode, stderr.GetAwaiter().GetResult().Trim());
+                var detail = stderr.GetAwaiter().GetResult().Trim();
+                throw new SourceGitException(arguments[operation], process.ExitCode, remote?.Redact(detail) ?? detail);
             }
 
             stdin.GetAwaiter().GetResult();
@@ -225,10 +234,15 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
 
 internal sealed record GitAuthor(string Name, string Email, DateTimeOffset? Date = null);
 
-internal sealed class SourceGitException(string operation, int exitCode, string detail)
-    : IOException($"Git ({operation}) terminó con código {exitCode}: {detail}")
+internal sealed class SourceGitException : IOException
 {
-    internal int ExitCode { get; } = exitCode;
+    internal SourceGitException(string operation, int exitCode, string detail)
+        : base($"Git ({operation}) terminó con código {exitCode}: {detail}") => ExitCode = exitCode;
+
+    /// <summary>No se llegó a ejecutar Git.</summary>
+    internal SourceGitException(string message) : base(message) => ExitCode = -1;
+
+    internal int ExitCode { get; }
 }
 
 internal static class SourceHash
