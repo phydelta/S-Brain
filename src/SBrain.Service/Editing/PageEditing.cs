@@ -1,3 +1,4 @@
+using Phydelta.Ph4Blazor.Integrations.CodeEditor;
 using SBrain.Vault;
 
 namespace SBrain.Service;
@@ -77,6 +78,20 @@ internal sealed class PageEditing(ServiceContent content, VaultInstallation inst
                     (page.Frontmatter.Title ?? page.Slug) + " · " + Value(item.Vault.Name, page.Slug))))
             .ToArray();
         return new(tags, sources, pages);
+    }
+
+    /// <summary>Sugerencias de enlaces, imágenes y citas para lo que se está escribiendo (UI-035, UI-036).</summary>
+    public IReadOnlyList<CodeCompletionItem> Suggest(string vault, string slug, string text, CodeCompletionContext context)
+    {
+        try
+        {
+            return ReferenceCompletion.Suggest(content.Read(), vault, slug, text, context);
+        }
+        catch (IOException)
+        {
+            // Si el repositorio no se puede leer se sigue escribiendo sin sugerencias; validar y guardar dan el motivo.
+            return [];
+        }
     }
 
     /// <summary>Valida el texto con la misma preparación que el guardado (ALC-026) y devuelve todos los problemas.</summary>

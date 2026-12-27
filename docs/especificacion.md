@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.3.0 |
+| Versión | 2.3.1 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -54,6 +54,7 @@
 | 2.2.0 | 2026-12-06 | La web dibuja los diagramas Mermaid en la propia página con el componente de diagramas de Ph4Blazor, que trae la versión fijada de Mermaid, y quita de cada bloque las directivas y la configuración del frontmatter antes de dibujarlo. Se retira el documento aislado de render y su excepción en la política de seguridad de contenidos: todas las respuestas llevan la política general (notas de DIAG-008, DIAG-016 y SEC-038; ADR-0121, que sustituye a ADR-0120). | #42 |
 | 2.2.1 | 2026-12-19 | Las ramas de cambio de la especificación se llaman `spec/issue-<nº>-<tema>`, igual que el resto de ramas del repositorio (§0.3). | #65 |
 | 2.3.0 | 2026-12-27 | La web avisa también cuando todavía no se ha hecho ninguna copia del estado (UI-003, NFR-032). | #58 |
+| 2.3.1 | 2026-12-27 | El grafo local de una página y el autocompletado de enlaces y citas del editor se adelantan a v0.1. Su compromiso sigue siendo v1 y ningún requisito cambia de significado (notas en UI-027, UI-035 y UI-036, y en el Anexo B). | #47 |
 
 ### 0.2 Versionado
 
@@ -6453,6 +6454,8 @@ La web **DEBE** ofrecer la búsqueda de §12 en todos los vaults o en el vault a
 
 La vista de una página **DEBE** ofrecer su grafo local: la página, las páginas y fuentes a 1 salto (ampliable a 2) y las referencias entre ellas, de todos los vaults. Los nodos **DEBEN** distinguir páginas de fuentes y mostrar el tipo de página; las aristas, la clase de referencia (enlace, `based_on`, cita). Tocar un nodo **DEBE** llevar a su vista.
 
+*Notas:* adelantado a v0.1 (#47).
+
 #### UI-028 — Grafo del vault
 
 | Nivel | Versión | Origen | Verificación | Estado |
@@ -6523,6 +6526,8 @@ El frontmatter **DEBE** editarse en un formulario generado del esquema de §6.3.
 
 Al escribir `[[`, el editor **DEBE** sugerir páginas del vault por título y por slug, y de otros vaults si se escribe su prefijo `vault:`, e insertar el slug. Tras `#`, **DEBE** sugerir las secciones de la página elegida. Al escribir `![[`, **DEBE** sugerir las imágenes de `raw/assets/`.
 
+*Notas:* adelantado a v0.1 (#47).
+
 #### UI-036 — Autocompletado de citas
 
 | Nivel | Versión | Origen | Verificación | Estado |
@@ -6530,6 +6535,8 @@ Al escribir `[[`, el editor **DEBE** sugerir páginas del vault por título y po
 | DEBE | v1 | LNK-003; LNK-011; Gitea \#20 (histórico) | Demo | Aprobado |
 
 Al escribir `[@`, el editor **DEBE** sugerir las cite-keys del vault, y de otros vaults con su prefijo, mostrando el título de la página `source` de cada fuente si la tiene.
+
+*Notas:* adelantado a v0.1 (#47).
 
 #### UI-037 — Validar antes de guardar
 
@@ -10315,7 +10322,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | UI-024 | Versiones anteriores | DEBE | v1 | §8.3.2 | ADR-0020; Gitea \#20 (histórico) | Aprobado |
 | UI-025 | Restaurar una versión | DEBE | v1 | §8.3.2 | ADR-0002; Gitea \#20 (histórico) | Aprobado |
 | UI-026 | Búsqueda | DEBE | v0 | §8.3.2 | ALC-006; SRCH-011; SRCH-015; Gitea \#20 (histórico) | Aprobado |
-| UI-027 | Grafo local | DEBE | v1 | §8.3.2 | Borrador §8, §11.6; ADR-0089; Gitea \#20 (histórico) | Aprobado |
+| UI-027 | Grafo local | DEBE | v1 (adelantado a v0.1, #47) | §8.3.2 | Borrador §8, §11.6; ADR-0089; Gitea \#20 (histórico) | Aprobado |
 | UI-028 | Grafo del vault | DEBE | v1 | §8.3.2 | Borrador §8, §11.6; ADR-0089; Gitea \#20 (histórico) | Aprobado |
 | UI-029 | Lista de fuentes | DEBE | v0 | §8.3.2 | ING-018; ING-019; ING-020; Gitea \#20 (histórico) | Aprobado |
 | UI-030 | Vista de una fuente | DEBE | v0 | §8.3.2 | ING-011; ING-014; ING-015; ADR-0092; Gitea \#20 (histórico) | Aprobado |
@@ -10323,8 +10330,8 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | UI-032 | Editor de texto markdown | DEBE | v0 | §8.3.3 | ALC-007; ADR-0086; Gitea \#20 (histórico) | Aprobado |
 | UI-033 | Vista previa | DEBE | v0 | §8.3.3 | ADR-0086; ADR-0031; DIAG-020; Gitea \#20 (histórico) | Aprobado |
 | UI-034 | Formulario de frontmatter | DEBE | v0 | §8.3.3 | ADR-0087; ADR-0022; FM-013; Gitea \#20 (histórico) | Aprobado |
-| UI-035 | Autocompletado de enlaces | DEBE | v1 | §8.3.3 | LNK-002; LNK-004; LNK-010; Gitea \#20 (histórico) | Aprobado |
-| UI-036 | Autocompletado de citas | DEBE | v1 | §8.3.3 | LNK-003; LNK-011; Gitea \#20 (histórico) | Aprobado |
+| UI-035 | Autocompletado de enlaces | DEBE | v1 (adelantado a v0.1, #47) | §8.3.3 | LNK-002; LNK-004; LNK-010; Gitea \#20 (histórico) | Aprobado |
+| UI-036 | Autocompletado de citas | DEBE | v1 (adelantado a v0.1, #47) | §8.3.3 | LNK-003; LNK-011; Gitea \#20 (histórico) | Aprobado |
 | UI-037 | Validar antes de guardar | DEBE | v0 | §8.3.3 | ALC-026; CU-08; Gitea \#20 (histórico) | Aprobado |
 | UI-038 | Crear una página | DEBE | v0 | §8.3.3 | ALC-007; VAULT-012; ADR-0017; Gitea \#20 (histórico) | Aprobado |
 | UI-039 | Guardar sobre una versión base | NO DEBE | v0 | §8.3.3 | ADR-0088; ADR-0011; MCP-013; Gitea \#20 (histórico) | Aprobado |

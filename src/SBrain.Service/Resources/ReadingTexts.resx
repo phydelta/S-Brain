@@ -92,4 +92,16 @@
   <data name="Reading_Index_Col_Folder" xml:space="preserve"><value>Carpeta</value></data>
   <data name="Reading_Index_Col_Summary" xml:space="preserve"><value>Resumen</value></data>
   <data name="Reading_Index_FilterType" xml:space="preserve"><value>Filtrar por tipo</value></data>
+  <data name="Reading_Graph_Title" xml:space="preserve"><value>Grafo local</value></data>
+  <data name="Reading_Graph_None" xml:space="preserve"><value>Esta página no tiene referencias con otras páginas ni con fuentes.</value></data>
+  <data name="Reading_Graph_Depth" xml:space="preserve"><value>Alcance del grafo</value></data>
+  <data name="Reading_Graph_Hops_1" xml:space="preserve"><value>1 salto</value></data>
+  <data name="Reading_Graph_Hops_2" xml:space="preserve"><value>2 saltos</value></data>
+  <data name="Reading_Graph_Label" xml:space="preserve"><value>Grafo local de «{0}»: {1} nodos y {2} referencias, que están también en la lista de debajo.</value></data>
+  <data name="Reading_Graph_Edges" xml:space="preserve"><value>Clases de referencia</value></data>
+  <data name="Reading_Graph_List" xml:space="preserve"><value>Ver las referencias como lista ({0})</value></data>
+  <data name="Reading_Graph_Link" xml:space="preserve"><value>Enlace</value></data>
+  <data name="Reading_Graph_BasedOn" xml:space="preserve"><value>Basada en</value></data>
+  <data name="Reading_Graph_Citation" xml:space="preserve"><value>Cita</value></data>
+  <data name="Reading_Graph_Source" xml:space="preserve"><value>Fuente original</value></data>
 </root>

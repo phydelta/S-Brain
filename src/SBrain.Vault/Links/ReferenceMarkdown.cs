@@ -21,13 +21,9 @@ internal static class ReferenceMarkdown
     {
         foreach (var heading in document.Descendants<HeadingBlock>())
         {
-            if (heading.Inline?.FirstChild is not { } first || heading.Inline.LastChild is not { } last)
+            if (HeadingText(heading, body) == section)
             {
-                continue;
-            }
-
-            if (body.AsSpan(first.Span.Start, last.Span.End - first.Span.Start + 1).Trim().SequenceEqual(section))
-            {
+                var first = heading.Inline!.FirstChild!;
                 if (!heading.IsSetext)
                 {
                     return new ReferencePosition(heading.Line + bodyStartLine, heading.Column + 1);
@@ -41,6 +37,28 @@ internal static class ReferenceMarkdown
         }
 
         return null;
+    }
+
+    /// <summary>Secciones a las que se puede enlazar (LNK-007), en el orden del documento: los encabezados cuyo texto
+    /// cabe en la gramática de un wikilink.</summary>
+    internal static IEnumerable<string> LinkableSections(MarkdownDocument document, string body) =>
+        document.Descendants<HeadingBlock>().Select(heading => HeadingText(heading, body)).OfType<string>()
+            .Where(text => IsSection(text) && text.IndexOfAny(['|', ']', '\r', '\n']) < 0);
+
+    /// <summary>Texto Markdown de un encabezado, con el que se comparan las secciones.</summary>
+    private static string? HeadingText(HeadingBlock heading, string body) =>
+        heading.Inline?.FirstChild is { } first && heading.Inline.LastChild is { } last
+            ? body.AsSpan(first.Span.Start, last.Span.End - first.Span.Start + 1).Trim().ToString() : null;
+
+    private static bool IsSection(string section) =>
+        section.Length > 0 && section[0] != '^' && !section.Contains('\\');
+
+    /// <summary>Si la ruta, relativa a <c>raw/assets/</c>, puede ser el destino de un embed (LNK-004).</summary>
+    internal static bool IsImageTarget(string target)
+    {
+        var extension = target.LastIndexOf('.');
+        return extension >= 0 && target[extension..] is (".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".svg") &&
+            target[..extension].Split('/').All(part => PageNames.IsValid(part));
     }
 
     /// <summary>Canal con la gramática de referencias de §6.4. La web lo reutiliza con sus extensiones
@@ -188,10 +206,7 @@ internal static class ReferenceMarkdown
                 var colon = contents.IndexOf(':');
                 var vault = colon < 0 ? "" : contents[..colon].ToString();
                 var target = contents[(colon + 1)..].ToString();
-                var extension = target.LastIndexOf('.');
-                if ((colon >= 0 && !PageNames.IsValid(vault, 64)) || extension < 0 ||
-                    target[extension..] is not (".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" or ".svg") ||
-                    target[..extension].Split('/').Any(part => !PageNames.IsValid(part)))
+                if ((colon >= 0 && !PageNames.IsValid(vault, 64)) || !IsImageTarget(target))
                 {
                     return null;
                 }
@@ -201,7 +216,7 @@ internal static class ReferenceMarkdown
 
             var hash = contents.IndexOf('#');
             var section = hash < 0 ? null : contents[(hash + 1)..].ToString();
-            if (section is not null && (section.Length == 0 || section[0] == '^' || section.Contains('\\')))
+            if (section is not null && !IsSection(section))
             {
                 return null;
             }
