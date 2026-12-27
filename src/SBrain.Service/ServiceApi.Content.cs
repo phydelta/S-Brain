@@ -220,7 +220,8 @@ internal static partial class ServiceApi
             StatusCodes.Status422UnprocessableEntity, StatusCodes.Status503ServiceUnavailable);
 
         Describe<SourceFileResponse>(routes.MapPost("/ops/get_source_file", (SourceFileRequest request,
-                HttpContext context, ServiceContent content, InstallationOptions options, ServiceTransfers transfers) =>
+                HttpContext context, ServiceContent content, VaultInstallation installation, InstallationOptions options,
+                ServiceTransfers transfers) =>
             {
                 if ((request.CiteKey is null) == (request.Path is null))
                 {
@@ -265,7 +266,10 @@ internal static partial class ServiceApi
                     }
                 }
                 var mime = MimeTypes.TryGetContentType(path, out var type) ? type : "application/octet-stream";
-                var id = transfers.Offer(Token(context), Path.GetFileName(path), mime, open);
+                var id = transfers.Offer(Token(context), Path.GetFileName(path), mime,
+                    // La descarga dura una hora y el clon de un repositorio retirado no se borra (REPO-012).
+                    () => installation.Repositories.Any(item => item.Root == target.Vault.RepositoryPath) ? open()
+                        : throw new IOException("El repositorio de la fuente ya no está en la instalación."));
                 return Results.Ok(new SourceFileResponse(target.Vault.Name, request.CiteKey, path, size, mime, sha256, id,
                     target.Commit, options.SourceInlineBytes));
             }), "get_source_file", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,

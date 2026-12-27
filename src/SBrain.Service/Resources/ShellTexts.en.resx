@@ -42,6 +42,7 @@
   <data name="Notice_InvalidRepositoriesConfiguration" xml:space="preserve"><value>repos.yaml is not valid: the previous configuration is still in use. {1}</value></data>
   <data name="Notice_InvalidCertificate" xml:space="preserve"><value>The current TLS certificate files cannot be used, so the previous certificate stays in use. {1}</value></data>
   <data name="Notice_RetiredUnpublished" xml:space="preserve"><value>Repository "{0}" was removed, or its remote or branch changed, with unpublished commits. They are kept in {1}</value></data>
+  <data name="Notice_RetiredConflicts" xml:space="preserve"><value>Repository "{0}" was removed, or its remote or branch changed, with unresolved conflicts ({1}). To resolve them, add it back as it was.</value></data>
   <data name="Notice_RetiredUnsaved" xml:space="preserve"><value>Could not check whether the removed repository "{0}" has unpublished commits. Its clone is kept and the check will be retried.</value></data>
   <data name="Notice_CertificateExpiring" xml:space="preserve"><value>The TLS certificate expires in {0} days.</value></data>
   <data name="Notice_CertificateExpired" xml:space="preserve"><value>The TLS certificate has expired.</value></data>

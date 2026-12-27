@@ -54,7 +54,7 @@ internal sealed class InstallationState : IDisposable
                     outcome TEXT NOT NULL CHECK(outcome IN ('ok','failed'))
                 );
                 CREATE TABLE IF NOT EXISTS retired_repositories (
-                    repository TEXT PRIMARY KEY, bundle TEXT, retired_at INTEGER NOT NULL
+                    repository TEXT PRIMARY KEY, bundle TEXT, conflicts INTEGER NOT NULL, retired_at INTEGER NOT NULL
                 );
                 """;
             command.ExecuteNonQuery();
@@ -345,16 +345,18 @@ internal sealed class InstallationState : IDisposable
     }
 
     /// <summary>Anota que un repositorio retirado ya se ha revisado (REPO-012), con el bundle de sus commits sin
-    /// publicar si los tenía.</summary>
-    internal void RecordRetired(string repository, string? bundle, DateTimeOffset now)
+    /// publicar, si los tenía, y sus conflictos abiertos.</summary>
+    internal void RecordRetired(string repository, string? bundle, int conflicts, DateTimeOffset now)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            INSERT OR REPLACE INTO retired_repositories(repository, bundle, retired_at) VALUES($repository, $bundle, $now);
+            INSERT OR REPLACE INTO retired_repositories(repository, bundle, conflicts, retired_at)
+            VALUES($repository, $bundle, $conflicts, $now);
             """;
         command.Parameters.AddWithValue("$repository", repository);
         command.Parameters.AddWithValue("$bundle", bundle is null ? DBNull.Value : bundle);
+        command.Parameters.AddWithValue("$conflicts", conflicts);
         command.Parameters.AddWithValue("$now", now.ToUnixTimeSeconds());
         command.ExecuteNonQuery();
     }
@@ -368,17 +370,18 @@ internal sealed class InstallationState : IDisposable
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Repositorios retirados ya revisados y la ruta de su bundle, o <c>null</c> si no tenían nada sin publicar.</summary>
-    internal IReadOnlyDictionary<string, string?> Retired()
+    /// <summary>Repositorios retirados ya revisados, por identificador.</summary>
+    internal IReadOnlyDictionary<string, RetiredSignal> Retired()
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT repository, bundle FROM retired_repositories;";
+        command.CommandText = "SELECT repository, bundle, conflicts FROM retired_repositories;";
         using var reader = command.ExecuteReader();
-        var retired = new Dictionary<string, string?>(StringComparer.Ordinal);
+        var retired = new Dictionary<string, RetiredSignal>(StringComparer.Ordinal);
         while (reader.Read())
         {
-            retired.Add(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1));
+            retired.Add(reader.GetString(0),
+                new(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetInt32(2)));
         }
         return retired;
     }

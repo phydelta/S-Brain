@@ -531,20 +531,20 @@ public sealed class WebShellTests : BunitContext
             Disk = new(1, 2),
             Backup = new(Ahora.AddDays(-5), true),
             InvalidRepositoriesConfiguration = true,
-            Retired = [new("r4", "/data/bundles/r4.bundle"), new("r5", null)],
+            Retired = [new("r4", "/data/bundles/r4.bundle"), new("r5", null, Conflicts: 2), new("r6", null, Unsaved: true)],
             Certificate = new(Ahora.AddDays(3), "clave ajena")
         };
         var avisos = Avisos(señales);
         CollectionAssert.AreEquivalent(new[]
         {
             NoticeKind.InsecureTransport, NoticeKind.RepositoryUnavailable, NoticeKind.CredentialFailed,
-            NoticeKind.UnpublishedChanges, NoticeKind.RetiredUnpublished, NoticeKind.RetiredUnsaved, NoticeKind.LowDiskSpace, NoticeKind.BackupStale,
+            NoticeKind.UnpublishedChanges, NoticeKind.RetiredUnpublished, NoticeKind.RetiredConflicts, NoticeKind.RetiredUnsaved, NoticeKind.LowDiskSpace, NoticeKind.BackupStale,
             NoticeKind.InvalidRepositoriesConfiguration, NoticeKind.InvalidCertificate, NoticeKind.CertificateExpiring
         }, avisos.Select(a => a.Kind).ToArray());
         foreach (var aviso in avisos)
         {
             // Un repositorio retirado ya no tiene estado propio al que enlazar.
-            var esDeRepositorio = aviso.Repository is not null and not ("r4" or "r5");
+            var esDeRepositorio = aviso.Repository is not null and not ("r4" or "r5" or "r6");
             Assert.AreEqual(esDeRepositorio ? ShellRoutes.Repository(aviso.Repository!) : ShellRoutes.Status, aviso.Href, aviso.Kind.ToString());
         }
     }

@@ -141,7 +141,9 @@ No restaure `/run/secrets` dentro de `/data` ni de `/backups`.
 ## Cambios en repos.yaml
 
 El servicio aplica los cambios de `repos.yaml` en menos de un minuto, sin
-reiniciar. Los repositorios que no cambian no se interrumpen. Si monta el fichero
+reiniciar. Los vaults de los demás repositorios se siguen sirviendo, pero la
+búsqueda en todos los vaults a la vez no está disponible hasta que termina de
+clonarse el nuevo. Si monta el fichero
 suelto, escriba el contenido nuevo en el mismo fichero, como con las
 [credenciales git](#credenciales-git).
 
@@ -157,8 +159,9 @@ suelto, escriba el contenido nuevo en el mismo fichero, como con las
 
 Si al retirarlo quedan commits sin publicar, el servicio los guarda en un bundle
 y la web muestra un aviso con su ruta. El aviso desaparece al volver a añadir el
-repositorio o al mover el bundle a otro sitio. El bundle no contiene los ficheros
-de Git LFS: los que no se hayan publicado solo están en el clon.
+repositorio o al mover el bundle a otro sitio. Si quedan conflictos sin resolver,
+la web también avisa: para resolverlos, vuelva a añadir el repositorio. El bundle no contiene los ficheros
+de Git LFS ni los conflictos: los que no se hayan publicado solo están en `/data`.
 
 ## Bundles
 

@@ -138,3 +138,4 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0119](0119-ph4blazor-como-libreria-de-componentes.md) | La web se construye con Ph4Blazor, consumido solo desde nuget.org con licencia MIT y tema Bootstrap | Aceptada | 2026-12-05 | #39 |
 | [0120](0120-csp-propia-del-documento-de-render-de-mermaid.md) | El documento aislado de render de Mermaid tiene su propia política de seguridad de contenidos | Sustituida por ADR-0121 | 2026-12-06 | #42 |
 | [0121](0121-render-de-mermaid-con-el-componente-de-ph4blazor.md) | La web dibuja Mermaid con el componente de Ph4Blazor y filtra la configuración de cada bloque | Aceptada | 2026-12-06 | #42 |
+| [0122](0122-aplicar-repos-yaml-en-caliente.md) | Los cambios de `repos.yaml` se aplican releyendo el fichero, y un repositorio retirado conserva su clon | Propuesta | 2026-12-27 | #75 |

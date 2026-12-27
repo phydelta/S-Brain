@@ -38,8 +38,18 @@ internal sealed class InstallationNotices(IInstallationSignalSource source, Time
         }
         foreach (var retired in signals.Retired)
         {
-            notices.Add(new(retired.Bundle is null ? NoticeKind.RetiredUnsaved : NoticeKind.RetiredUnpublished,
-                ShellRoutes.Status, retired.Id, retired.Bundle));
+            if (retired.Unsaved)
+            {
+                notices.Add(new(NoticeKind.RetiredUnsaved, ShellRoutes.Status, retired.Id));
+            }
+            if (retired.Bundle is not null)
+            {
+                notices.Add(new(NoticeKind.RetiredUnpublished, ShellRoutes.Status, retired.Id, retired.Bundle));
+            }
+            if (retired.Conflicts > 0)
+            {
+                notices.Add(new(NoticeKind.RetiredConflicts, ShellRoutes.Status, retired.Id, retired.Conflicts.ToString()));
+            }
         }
         if (signals.Disk is { } disk && disk.FreeBytes < disk.ReserveBytes)
         {

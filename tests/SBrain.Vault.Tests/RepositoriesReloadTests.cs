@@ -79,12 +79,14 @@ public sealed class RepositoriesReloadTests
         var estable = _host.Repositories.Single(repositorio => repositorio.Id == "repo-b");
 
         // Una configuración no válida no sustituye a la anterior.
-        Configurar(A + B.Replace("github", "otro"));
+        Configurar(B.Replace("github", "otro"));
         await AvanzarAsync(4);
         CollectionAssert.AreEqual(new[] { "alfa", "beta" }, Vaults());
+        Configurar(A + B);
+        await AvanzarAsync(1);
 
         // Un commit que no se puede publicar.
-        Directory.Move(Remoto("repo-a"), Remoto("repo-a") + ".caido");
+        await MoverAsync(Remoto("repo-a"), Remoto("repo-a") + ".caido");
         var escritor = _host.Repositories[0].Writer!;
         var escrita = await _host.WriteAsync("repo-a", Escritura(escritor.Revision, "Pendiente"), CancellationToken.None);
         Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, escrita.Outcome, string.Join("; ", escrita.Errors ?? []));
@@ -112,7 +114,7 @@ public sealed class RepositoriesReloadTests
         Assert.HasCount(1, Directory.GetFiles(Path.Combine(Datos, "bundles")));
 
         // Al volver, por otro protocolo, recupera el clon y publica lo pendiente.
-        Directory.Move(Remoto("repo-a") + ".caido", Remoto("repo-a"));
+        await MoverAsync(Remoto("repo-a") + ".caido", Remoto("repo-a"));
         Configurar(PorSsh + B);
         await EsperarAsync(() => Vaults() is ["alfa", "beta"] && Publicado() == escrita.Revision, "commit pendiente publicado");
         await EsperarAsync(() => _host.Retired().Count == 0, "aviso retirado");
@@ -142,7 +144,7 @@ public sealed class RepositoriesReloadTests
     {
         await AbrirAsync(A + B);
         await EsperarAsync(() => Vaults() is ["alfa", "beta"], "los dos servidos");
-        Directory.Delete(Path.Combine(Remoto("repo-a"), "refs"), recursive: true);
+        await MoverAsync(Remoto("repo-a"), Remoto("repo-a") + ".caido");
         var escrita = await _host.WriteAsync("repo-a", Escritura(_host.Repositories[0].Writer!.Revision, "Pendiente"), CancellationToken.None);
         await CerrarAsync();
 
@@ -154,6 +156,96 @@ public sealed class RepositoriesReloadTests
         File.Move(_host.Retired()[0].Bundle!, Path.Combine(_raiz, "recuperado.bundle"));
         await AvanzarAsync(2);
         Assert.IsEmpty(_host.Retired());
+    }
+
+    [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    public async Task Dep028_SeAplicaTrasDosLecturasIgualesYEnMenosDeUnMinuto()
+    {
+        await AbrirAsync(A);
+        await EsperarAsync(() => Vaults() is ["alfa"], "alfa servido");
+        Configurar(A + B);
+        await AvanzarAsync(1);
+        Assert.HasCount(1, _host.Repositories, "Una sola lectura puede ser de un fichero a medio escribir.");
+        await AvanzarAsync(3);
+        Assert.HasCount(2, _host.Repositories);
+    }
+
+    [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    public async Task Repo012_AvisaDeLosConflictosAbiertosDelRetirado()
+    {
+        await AbrirAsync(A + B);
+        await EsperarAsync(() => Vaults() is ["alfa", "beta"], "los dos servidos");
+        var inicial = _host.Repositories[0].Writer!.Revision;
+        await _host.WriteAsync("repo-a", Escritura(inicial, "Primera"), CancellationToken.None);
+        await EsperarAsync(() => Publicado() != inicial, "primera escritura publicada");
+        // Un agente que partía de la versión anterior: su cambio solo queda en el conflicto.
+        var superada = Escritura(inicial, "Segunda");
+        var choque = await _host.Repositories[0].Writer!.WriteAsync(
+            superada with { Commit = superada.Commit with { Actor = VaultSyncActor.Agent, Token = "agente" } }, (_, _, _) => []);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, choque.Outcome, string.Join("; ", choque.Errors ?? []));
+
+        Configurar(B);
+        await EsperarAsync(() => _host.Retired().Count == 1, "aviso de los conflictos");
+        Assert.AreEqual(new RetiredSignal("repo-a", null, Conflicts: 1), _host.Retired()[0]);
+
+        Configurar(A + B);
+        await EsperarAsync(() => _host.Retired().Count == 0 && _host.Repositories[0].Writer?.ListConflicts().Count == 1, "conflicto recuperado");
+    }
+
+    [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    public async Task Repo013_UnClonadoInterrumpidoNoDejaRestosYUnClonDanadoNoSeTomaPorRetirado()
+    {
+        // El hook falla con los ficheros ya escritos, como un clonado que se corta a medias.
+        var hooks = Directory.CreateDirectory(Path.Combine(_raiz, "hooks")).FullName;
+        var hook = Path.Combine(hooks, "post-checkout");
+        File.WriteAllText(hook, "#!/bin/sh\nexit 1\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hook, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        var config = Path.Combine(_raiz, "gitconfig");
+        var original = File.ReadAllText(config);
+        File.WriteAllText(config, original + $"[core]\n    hooksPath = \"{hooks.Replace('\\', '/')}\"\n");
+        await AbrirAsync(A);
+        await EsperarAsync(() => _host.Repositories[0].Failure is not null, "clonado fallido");
+        Assert.IsFalse(Directory.Exists(Path.Combine(Datos, "repos", "repo-a")));
+        File.WriteAllText(config, original);
+        await EsperarAsync(() => Vaults() is ["alfa"], "alfa servido");
+        await CerrarAsync();
+
+        File.WriteAllText(Path.Combine(Datos, "repos", "repo-a", ".git", "HEAD"), "dañado");
+        await AbrirAsync(A);
+        await EsperarAsync(() => _host.Repositories[0].Failure is not null, "repo-a no disponible");
+        await AvanzarAsync(2);
+        Assert.IsEmpty(_host.Retired());
+    }
+
+    [TestMethod]
+    [DataRow("https://github.com/owner/notas.git", "git@github.com:owner/notas.git", true)]
+    [DataRow("https://github.com/owner/notas.git", "ssh://git@github.com/Owner/notas", true)]
+    [DataRow("https://github.com/owner/notas.git", "https://github.com/owner/otras.git", false)]
+    [DataRow("https://github.com/owner/notas.git", "https://example.invalid/owner/notas.git", false)]
+    public void Repo011_CambiarElProtocoloNoCambiaDeRepositorio(string anterior, string nuevo, bool mismo) =>
+        Assert.AreEqual(mismo, RepositoryRuntime.Matches((anterior, "main"), new("notas", nuevo, "main")));
+
+    /// <summary>En Windows no se puede mover mientras un proceso Git lo tenga abierto.</summary>
+    private static async Task MoverAsync(string origen, string destino)
+    {
+        for (var intento = 1; ; intento++)
+        {
+            try
+            {
+                Directory.Move(origen, destino);
+                return;
+            }
+            catch (IOException) when (intento < 50)
+            {
+                await Task.Delay(200);
+            }
+        }
     }
 
     private string[] Vaults() => _host.ReadVaults().Select(vault => vault.Vault.Name).ToArray();

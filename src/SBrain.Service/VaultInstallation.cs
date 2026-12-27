@@ -263,6 +263,7 @@ internal sealed class VaultInstallation : BackgroundService
     private bool PreserveRetired()
     {
         var unsaved = new List<string>();
+        var settled = true;
         try
         {
             var retired = _state.Retired();
@@ -270,9 +271,9 @@ internal sealed class VaultInstallation : BackgroundService
                 StringComparer.Ordinal);
             foreach (var clone in VaultSynchronization.Registered(_state.Database))
             {
+                var current = configured.GetValueOrDefault(clone.Id);
                 try
                 {
-                    var current = configured.GetValueOrDefault(clone.Id);
                     if (!Directory.Exists(clone.Path))
                     {
                         continue;
@@ -286,10 +287,10 @@ internal sealed class VaultInstallation : BackgroundService
                     }
                     else if (!retired.ContainsKey(clone.Id))
                     {
-                        var bundle = new VaultSynchronization(clone.Path, _state.Database,
-                                _options.Synchronization(new(clone.Id, "", clone.Branch)) with { Access = null }, timeProvider: _clock)
-                            .BundlePendingAsync().GetAwaiter().GetResult();
-                        _state.RecordRetired(clone.Id, bundle, _clock.GetUtcNow());
+                        var repository = new VaultSynchronization(clone.Path, _state.Database,
+                            _options.Synchronization(new(clone.Id, "", clone.Branch)) with { Access = null }, timeProvider: _clock);
+                        var bundle = repository.BundlePendingAsync().GetAwaiter().GetResult();
+                        _state.RecordRetired(clone.Id, bundle, repository.ListConflicts().Count, _clock.GetUtcNow());
                         if (bundle is not null)
                         {
                             _logger.LogWarning("{Repository} se ha retirado con commits sin publicar; se conservan en {Bundle}.",
@@ -300,6 +301,12 @@ internal sealed class VaultInstallation : BackgroundService
                 catch (Exception error) when (RepositoryRuntime.IsOperational(error) ||
                     error is InvalidOperationException or ArgumentException)
                 {
+                    settled = false;
+                    if (current is not null)
+                    {
+                        // Sigue configurado: de lo que impide leer su clon ya informa su propio estado.
+                        continue;
+                    }
                     unsaved.Add(clone.Id);
                     _logger.LogWarning("No se pudo revisar el clon retirado de {Repository} ({ErrorType}); se reintentará.",
                         clone.Id, error.GetType().Name);
@@ -313,14 +320,15 @@ internal sealed class VaultInstallation : BackgroundService
             return false;
         }
         _unsaved = [.. unsaved];
-        return unsaved.Count == 0;
+        return settled;
     }
 
-    /// <summary>Repositorios retirados con commits sin publicar: su bundle, o <c>null</c> si aún no se ha podido guardar.
-    /// El aviso acaba al volver a añadir el repositorio o cuando el propietario quita el bundle.</summary>
-    internal IReadOnlyList<RetiredSignal> Retired() => _unsaved.Select(id => new RetiredSignal(id, null))
-        .Concat(_state.Retired().Where(item => item.Value is { } bundle && File.Exists(bundle))
-            .OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => new RetiredSignal(item.Key, item.Value)))
+    /// <summary>Repositorios retirados de los que hay que avisar. El aviso acaba al volver a añadir el repositorio o, si
+    /// solo tenía commits sin publicar, cuando el propietario se lleva el bundle.</summary>
+    internal IReadOnlyList<RetiredSignal> Retired() => _unsaved.Select(id => new RetiredSignal(id, null, Unsaved: true))
+        .Concat(_state.Retired().Values.OrderBy(item => item.Id, StringComparer.Ordinal)
+            .Select(item => File.Exists(item.Bundle) ? item : item with { Bundle = null })
+            .Where(item => item.Bundle is not null || item.Conflicts > 0))
         .ToArray();
 
     private async Task RepairAsync(CancellationToken stoppingToken)

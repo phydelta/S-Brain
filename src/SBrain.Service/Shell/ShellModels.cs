@@ -38,6 +38,7 @@ public enum NoticeKind
     CredentialFailed,
     UnpublishedChanges,
     RetiredUnpublished,
+    RetiredConflicts,
     RetiredUnsaved,
     LowDiskSpace,
     BackupFailed,
@@ -71,9 +72,11 @@ public sealed record InstallationNotice(NoticeKind Kind, string Href, string? Re
 public sealed record RepositorySignal(string Id, bool Available = true, string? Error = null,
     bool CredentialFailed = false, int? UnpublishedCommits = null, bool UnpublishedWarning = false);
 
-/// <summary>Repositorio retirado con commits sin publicar (REPO-012).</summary>
-/// <param name="Bundle">Fichero que los conserva, o <c>null</c> si aún no se ha podido guardar.</param>
-public sealed record RetiredSignal(string Id, string? Bundle);
+/// <summary>Repositorio retirado (REPO-012).</summary>
+/// <param name="Bundle">Fichero que conserva sus commits sin publicar, o <c>null</c> si no hay de qué avisar.</param>
+/// <param name="Conflicts">Conflictos que tenía abiertos: sus cambios no están en la rama ni en el bundle.</param>
+/// <param name="Unsaved">Aún no se ha podido revisar.</param>
+public sealed record RetiredSignal(string Id, string? Bundle, int Conflicts = 0, bool Unsaved = false);
 
 /// <summary>Espacio libre del volumen de datos y reserva configurada (NFR-026).</summary>
 public sealed record DiskSignal(long FreeBytes, long ReserveBytes);
