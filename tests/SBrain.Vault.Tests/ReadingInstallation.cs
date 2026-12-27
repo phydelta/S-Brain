@@ -85,7 +85,8 @@ internal sealed class RunningInstallation : IAsyncDisposable
         var data = Directory.CreateDirectory(Path.Combine(directory.FullName, "data")).FullName;
         ReadingInstallation.Seed(world.Repo, data);
         var options = new InstallationOptions(data,
-            [new RepositoryOptions(ReadingInstallation.RepositoryId, ReadingInstallation.RemoteUrl, "main")]);
+            [new RepositoryOptions(ReadingInstallation.RepositoryId, ReadingInstallation.RemoteUrl, "main")], SecretsDirectory: directory.FullName);
+        File.WriteAllText(Path.Combine(directory.FullName, "git-default.token"), "pruebas:sin-uso");
         var state = new InstallationState(data);
         var installation = new VaultInstallation(options, state, TimeProvider.System,
             NullLogger<VaultInstallation>.Instance, mermaid);

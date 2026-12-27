@@ -46,8 +46,9 @@ internal sealed class RepositoryRuntime(
             {
                 var delay = TimeSpan.FromSeconds(delaySeconds);
                 var rejected = GitCredentials.IsRejection(error.Message);
-                _failure = new(rejected ? GitCredentials.Rejected(options.Credential)
-                    : "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
+                _failure = new(rejected ? GitCredentials.Rejected(options.Credential, error.Message)
+                    : GitCredentials.Problem(options, installation.SecretsDirectory) ??
+                    GitCredentials.HostKeyProblem(error.Message) ?? "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
                 logger.LogWarning("No se pudo iniciar o mantener la sincronización de {Repository} ({ErrorType}).",
                     Id, error.GetType().Name);
                 await Task.Delay(delay, clock, stopping);

@@ -14,9 +14,11 @@ public sealed record VaultSyncCommit(
     string? Rule = null, string? Migration = null, VaultSyncActor Actor = VaultSyncActor.Owner,
     string? Token = null, string? Proposal = null, IReadOnlyList<string>? AdditionalVaults = null);
 
+/// <param name="Access">Credencial del remoto; sin ella, Git usa la configuración de la máquina.</param>
 public sealed record VaultSyncOptions(
     string Id, string Branch, int IntervalSeconds = 60, int RetryMaxSeconds = 900,
-    string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", string Remote = "origin");
+    string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", string Remote = "origin",
+    VaultRemoteAccess? Access = null);
 
 /// <summary>Ruta relativa al repositorio; un contenido nulo representa la eliminación.</summary>
 public sealed record VaultSyncEdit(string Path, byte[]? Content);

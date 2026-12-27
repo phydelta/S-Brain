@@ -19,6 +19,12 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
     private static readonly Regex Identifier = new(@"\A[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant);
     private static readonly Regex ScpRemote = new(@"\A[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[^\s]+\z", RegexOptions.CultureInvariant);
 
+    /// <summary>Claves de los servidores SSH (SEC-006), junto a <c>repos.yaml</c>.</summary>
+    internal string KnownHostsFile =>
+        Path.Combine(Path.GetDirectoryName(RepositoriesFile) is { Length: > 0 } config ? config : "/config", "known_hosts");
+
+    internal static bool IsScpRemote(string remote) => ScpRemote.IsMatch(remote);
+
     internal long RawFileBytes => RawFileMib * 1024L * 1024L;
     internal long SourceInlineBytes => SourceInlineMib * 1024L * 1024L;
 
@@ -27,7 +33,8 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         Math.Max(StorageReserveGib * 1024L * 1024L * 1024L, (long)(volumeBytes / 100m * StorageReservePercent));
 
     internal VaultSyncOptions Synchronization(RepositoryOptions repo) =>
-        new(repo.Id, repo.Branch, SyncIntervalSeconds, SyncRetryMaxSeconds, OwnerName, OwnerEmail);
+        new(repo.Id, repo.Branch, SyncIntervalSeconds, SyncRetryMaxSeconds, OwnerName, OwnerEmail,
+            Access: GitCredentials.Access(repo, this));
 
     internal static InstallationOptions Load(string repositoriesFile, string settingsFile, string dataDirectory,
         string secretsDirectory = "/run/secrets")

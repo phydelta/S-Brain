@@ -88,7 +88,9 @@ internal sealed class VaultSyncGit
             throw new IOException("Git no devolvió una revisión remota válida.");
         }
 
-        var hooks = Directory.CreateTempSubdirectory("sbrain-push-");
+        // Dentro del clon y no en el directorio temporal: en el contenedor es un tmpfs sin permiso de ejecución, y Git
+        // omitiría el hook sin fallar, con el push hecho y los objetos LFS sin subir.
+        var hooks = Directory.CreateDirectory(Path.Combine(GitDirectory, $"s-brain-push-{Guid.NewGuid():N}"));
         var hook = Path.Combine(hooks.FullName, "pre-push");
         try
         {
