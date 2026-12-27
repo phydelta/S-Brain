@@ -70,4 +70,5 @@
   <data name="Resolved_Discarded" xml:space="preserve"><value>Resolved on {0} by discarding the incoming operation.</value></data>
   <data name="Resolved_Choice" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Back" xml:space="preserve"><value>Back to conflicts</value></data>
+  <data name="Resolve_Incomplete" xml:space="preserve"><value>The links in {0} could not be rewritten. Any that existed are now broken; lint reports them.</value></data>
 </root>

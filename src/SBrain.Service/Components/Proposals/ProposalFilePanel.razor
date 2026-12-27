@@ -7,9 +7,13 @@
 <Card Class="mb-4" data-sb="proposal-file" data-path="@File.Path">
     <CardHeader>
         <code>@File.Path</code>
-        @if (Compared && File.Current is null)
+        @if (Compared && File.Current is null && File.Proposed is not null)
         {
             <Badge Color="Color.Success" Variant="BadgeVariant.Soft" Class="ms-2">@Text["File_New"]</Badge>
+        }
+        @if (Deleted)
+        {
+            <Badge Color="Color.Danger" Variant="BadgeVariant.Soft" Class="ms-2" data-sb="file-deleted">@Text["File_Deleted"]</Badge>
         }
         @if (File.Changed)
         {
@@ -17,19 +21,19 @@
         }
     </CardHeader>
     <CardBody>
-        @if (Raw)
+        @if (Raw && File.Proposed is not null)
         {
             <p><a href="@ShellRoutes.ProposalFile(Proposal.Id, Index)" download data-sb="proposal-download">@string.Format(Text["Download"].Value, SourceRows.Size(File.Proposed?.LongLength ?? 0))</a></p>
         }
-        @if (ProposalTexts.IsImage(File.Path))
+        @if (ProposalTexts.IsImage(File.Path) && File.Proposed is not null)
         {
             <img src="@ShellRoutes.ProposalFile(Proposal.Id, Index)" alt="@string.Format(Text["Image_Alt"].Value, File.Path)" class="img-fluid" />
         }
-        else if (_proposed is not null)
+        else if (_proposed is not null || Deleted && ProposalTexts.Text(File.Current) is not null)
         {
             @if (Compared)
             {
-                <DiffView OldText="@(ProposalTexts.Text(File.Current) ?? "")" NewText="@_proposed" ShowModeSwitch="true"
+                <DiffView OldText="@(ProposalTexts.Text(File.Current) ?? "")" NewText="@(_proposed ?? "")" ShowModeSwitch="true"
                           OldVersion="@(new DiffVersion { Title = Text["Version_Current"].Value })"
                           NewVersion="@(new DiffVersion { Title = Text["Version_Proposed"].Value })" />
             }
@@ -64,6 +68,8 @@
 
     /// <summary>Si se ha podido leer el contenido actual; si no, solo se enseña lo propuesto.</summary>
     [Parameter] public bool Compared { get; set; }
+
+    private bool Deleted => Compared && File.Current is not null && File.Proposed is null;
 
     private bool Raw => File.Path.StartsWith("raw/", StringComparison.Ordinal);
 

@@ -3,6 +3,8 @@
 @inject ServiceContent Content
 @inject IStringLocalizer<ShellTexts> Shell
 @inject IStringLocalizer<SourcesTexts> Text
+@inject IStringLocalizer<OperationsTexts> OperationText
+@inject OperationLauncher Operations
 
 @* Fuentes de cada vault (UI-029, ING-018, ING-019): tabla que se ordena y se filtra, con los datos de ING-018, y el
    filtro «solo pendientes», que enseña además las páginas que ya citan cada fuente pendiente (de cualquier vault). *@
@@ -110,21 +112,48 @@
             </DataTable>
         }
     </section>
+    @if (!_pendingOnly && vault.Images.Count > 0)
+    {
+        <section class="mb-5" data-sb="images-vault" data-vault="@vault.Name" aria-labelledby="imagenes-@vault.Name">
+        <h2 class="h5" id="imagenes-@vault.Name">@OperationText["Images_Title"] (@vault.Title)</h2>
+        <DataTable TItem="string" Items="vault.Images" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+                   AriaLabel="@OperationText["Images_Title"].Value" ItemKey="image => image" data-sb="images">
+            <TemplateColumn TItem="string" Title="@OperationText["Images_Path"].Value" SearchValue="image => image">
+                <code>@context</code>
+            </TemplateColumn>
+            <TemplateColumn TItem="string" Title="@OperationText["Images_Action"].Value">
+                <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Danger" OnClick="@(() => RetireAsync(vault.Name, context))"
+                        data-sb="retire-image" aria-label="@($"{OperationText["Action_Retire"].Value} {context}")">@OperationText["Action_Retire"]</Button>
+            </TemplateColumn>
+        </DataTable>
+        </section>
+    }
 }
 
 @code {
-    private sealed record VaultRows(string Name, string Title, IReadOnlyList<SourceRow> Rows);
+    private sealed record VaultRows(string Name, string Title, IReadOnlyList<SourceRow> Rows, IReadOnlyList<string> Images);
 
     private IReadOnlyList<VaultRows> _vaults = [];
     private bool _pendingOnly;
 
     private string StatusLabel(SourceRow row) => row.Pending ? Text["Sources_Pending"].Value : Text["Sources_Summarized"].Value;
 
-    protected override void OnInitialized()
+    private async Task RetireAsync(string vault, string path)
+    {
+        if (await Operations.RetireAsync(vault, path))
+        {
+            Load();
+        }
+    }
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
     {
         var snapshot = Content.Read();
         _vaults = snapshot.Vaults.Select(revision => revision.Vault).Where(vault => snapshot.Find(vault.Name) is not null)
-            .Select(vault => new VaultRows(vault.Name, vault.Config.Title ?? vault.Name, SourceRows.Of(Content, snapshot, vault.Name)))
+            .Select(vault => new VaultRows(vault.Name, vault.Config.Title ?? vault.Name, SourceRows.Of(Content, snapshot, vault.Name),
+                snapshot.Images(snapshot.Find(vault.Name)!).Select(image => "raw/assets/" + image).ToArray()))
             .ToArray();
     }
 }

@@ -32,7 +32,7 @@ public static class VaultCommitMessage
             _ => throw new ArgumentException("La operación de commit o su actor no están admitidos.", nameof(commit))
         };
 
-        var scope = Need(commit.Vault);
+        var scope = Need(commit.Scope ?? commit.Vault);
         if (!SourcePaths.IsPortableSegment(scope) || scope.Any(character => character is '(' or ')' or ':' || char.IsWhiteSpace(character)))
         {
             throw new ArgumentException("Ámbito de commit no válido.", nameof(commit));
@@ -49,7 +49,7 @@ public static class VaultCommitMessage
                 : "") + "…";
         }
 
-        var vaults = (commit.Operation == VaultSyncOperation.Migrate ? [] : new[] { scope })
+        var vaults = (commit.Operation == VaultSyncOperation.Migrate ? [] : new[] { Need(commit.Vault) })
             .Concat(commit.AdditionalVaults ?? []).Distinct(StringComparer.Ordinal);
         var author = Tags(("Actor", ActorName(commit.Actor)));
         if (commit.Actor == VaultSyncActor.Agent)
@@ -64,7 +64,8 @@ public static class VaultCommitMessage
         var approval = commit.Proposal is null ? "" : Tags(("Proposal", commit.Proposal), ("Approved-By", "owner"));
         return headline + "\n\n" + (string.IsNullOrWhiteSpace(body) ? "" : Need(body, multiline: true) + "\n\n") +
             Tags(("Operation", operation)) + string.Concat(vaults.Select(vault => Tags(("Vault", vault)))) +
-            specific + author + approval;
+            specific + author + approval +
+            (commit.Conflict is null ? "" : Tags(("Conflict", commit.Conflict), ("Resolved-By", "owner")));
     }
 
     internal static GitAuthor Author(VaultSyncCommit commit, VaultSyncOptions options) => commit.Actor switch
@@ -116,6 +117,10 @@ public static class VaultCommitMessage
 
     internal static string? Trailer(IReadOnlyList<KeyValuePair<string, string>> trailers, string name) =>
         trailers.LastOrDefault(item => item.Key.Equals($"S-Brain-{name}", StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>Vault principal de la operación: su primer <c>S-Brain-Vault</c>. Los demás son de páginas reescritas.</summary>
+    internal static string? Vault(IReadOnlyList<KeyValuePair<string, string>> trailers) =>
+        trailers.FirstOrDefault(item => item.Key.Equals("S-Brain-Vault", StringComparison.OrdinalIgnoreCase)).Value;
 
     private static string Tags(params (string Key, string? Value)[] tags) =>
         string.Concat(tags.Select(tag => string.Create(CultureInfo.InvariantCulture, $"S-Brain-{tag.Key}: {Need(tag.Value)}\n")));

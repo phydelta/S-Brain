@@ -61,6 +61,7 @@ public sealed class WebSourcesTests : BunitContext
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
+        Services.AddScoped<OperationLauncher>();
         Services.AddSingleton(s_running.Content);
         Services.AddSingleton(s_running.Installation);
         Services.AddSingleton(s_running.Options);
@@ -238,6 +239,7 @@ public sealed class WebSourcesTests : BunitContext
             Services.AddLocalization(o => o.ResourcesPath = "Resources");
             Services.AddPh4Blazor();
             Services.AddScoped<NewPageLauncher>();
+            Services.AddScoped<OperationLauncher>();
             Services.AddSingleton(new ServiceContent(instalacion, opciones));
             Services.AddSingleton<IShellData>(new Datos());
             Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
@@ -414,5 +416,17 @@ public sealed class WebSourcesTests : BunitContext
 
         Assert.AreEqual("pendiente-vecino", vista.Find("h1").TextContent.Trim());
         StringAssert.Contains(vista.Find("[data-sb=source-meta]").TextContent, "raw/notas/pendiente-vecino.md");
+    }
+
+    [TestMethod]
+    [Description("UI-048: la lista de fuentes ofrece retirar cada imagen, y la vista de una fuente, retirarla")]
+    public void Ui048_LasImagenesYLasFuentesOfrecenRetirar()
+    {
+        Preparar();
+        var lista = Render<SourcesPage>();
+        var imagenes = lista.Find("[data-sb=images-vault][data-vault=personal]");
+        StringAssert.Contains(imagenes.TextContent, "raw/assets/plano.svg");
+        Assert.IsNotEmpty(imagenes.QuerySelectorAll("[data-sb=retire-image]"));
+        Assert.IsNotNull(Render<SourceView>(p => p.Add(c => c.VaultName, "personal").Add(c => c.CiteKey, "manual")).Find("[data-sb=retire]"));
     }
 }

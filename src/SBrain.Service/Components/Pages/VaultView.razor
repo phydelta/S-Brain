@@ -4,6 +4,8 @@
 @inject IShellData ShellData
 @inject IStringLocalizer<ShellTexts> ShellText
 @inject IStringLocalizer<ReadingTexts> Text
+@inject IStringLocalizer<OperationsTexts> OperationText
+@inject OperationLauncher Operations
 
 @* Lectura de una página (UI-015 a UI-020). Las piezas del cuerpo vienen en el orden del documento: HTML ya saneado
    (PageRenderer) y diagramas Mermaid en el sitio de su bloque. *@
@@ -12,6 +14,8 @@
         @if (_reading is not null)
         {
             <Button Href="@ShellRoutes.Editor(_vaultName, _reading.Page.Slug)">@ShellText["View_Page_Edit"]</Button>
+            <Button Variant="ButtonVariant.Outline" OnClick="@(() => Operations.RenameAsync(_vaultName, _reading.Page.Slug))" data-sb="rename">@OperationText["Action_Rename"]</Button>
+            <Button Variant="ButtonVariant.Outline" Color="Color.Danger" OnClick="@(() => Operations.DeleteAsync(_vaultName, _reading.Page.Slug))" data-sb="delete">@OperationText["Action_Delete"]</Button>
         }
     </Actions>
 </ViewHeader>

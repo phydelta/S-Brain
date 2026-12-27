@@ -31,6 +31,7 @@ internal static partial class ServiceApi
         services.AddSingleton<ApiCursor>();
         services.AddSingleton<ApiResponses>();
         services.AddSingleton<ServiceTransfers>();
+        services.AddSingleton<ServiceConfirmations>();
         services.AddSingleton<ServiceContent>();
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.AddOpenApi(options =>
@@ -254,15 +255,18 @@ internal static partial class ServiceApi
 
         MapContent(routes, contractVersion);
         MapProposals(routes);
+        MapOperations(routes);
     }
 
     /// <summary>Envía un conjunto atómico por el escritor único del repositorio del vault (MCP-020, MCP-021). Con
     /// <c>request_id</c>, el servicio guarda el resultado en SQLite junto a la activación del commit y lo repite sin
     /// volver a escribir (MCP-018). Que la política exija propuesta no es un error (MCP-022).</summary>
     /// <param name="complete">Añade a la respuesta el dato propio de la herramienta.</param>
+    /// <param name="expected">Referencias entrantes que se confirmaron, en un borrado o una retirada.</param>
     private static async Task<IResult> SubmitAsync(string tool, VaultOperationRequest operation,
         IReadOnlyList<ChangeRequest>? requested, string? requestId, HttpContext context, VaultInstallation installation,
-        CancellationToken cancellationToken, Func<string?, OperationResponse, OperationResponse>? complete = null)
+        CancellationToken cancellationToken, Func<string?, OperationResponse, OperationResponse>? complete = null,
+        IReadOnlyList<VaultIncomingReference>? expected = null)
     {
         var (vault, @base) = (operation.Vault, operation.Base);
         var candidates = installation.Repositories.SelectMany(repository => repository.ReadRevision()?.Vaults
@@ -299,14 +303,22 @@ internal static partial class ServiceApi
             return ApiErrors.Result("vault-unavailable", "El repositorio del vault todavía no está disponible.");
         }
         var result = await installation.SubmitAsync(repository.Id, operation with { Changes = changes },
-            requestId is null ? null : new(RequestKey(tool, token, requestId)), cancellationToken);
+            requestId is null ? null : new(RequestKey(tool, token, requestId)), cancellationToken, expected);
         var payload = result.Payload;
         complete ??= (_, response) => response;
         switch (result.Outcome)
         {
             case VaultSyncWriteOutcome.Confirmed:
-                return Results.Ok(complete(payload, new OperationResponse("committed", result.Revision, result.Revision,
-                    await PublishedAsync(writer, result.Revision, cancellationToken), null, null, null)));
+                var committed = complete(payload, new OperationResponse("committed", result.Revision, result.Revision,
+                    await PublishedAsync(writer, result.Revision, cancellationToken), null, null, null));
+                // Lo que no se pudo reescribir en otro repositorio no se da por hecho.
+                return Results.Ok(result.Incomplete is not { } incomplete ? committed : committed with
+                {
+                    Rewritten = committed.Rewritten?.Where(item => !incomplete.Contains(item.Split(':')[0]) || !item.Contains(':')).ToArray(),
+                    Incomplete = incomplete
+                });
+            case VaultSyncWriteOutcome.Stale when expected is not null:
+                return InvalidConfirmation();
             case VaultSyncWriteOutcome.Proposed:
                 return Results.Ok(complete(payload, OperationResponse.Proposed(result.ProposalId!)));
             case VaultSyncWriteOutcome.Conflict:
@@ -422,7 +434,7 @@ internal static partial class ServiceApi
         string? Summary = null, string? RequestId = null, bool Propose = false);
     private sealed record ArchiveRequest(string Vault, string Base, string Question, IReadOnlyList<ChangeRequest> Changes,
         string? RequestId = null, bool Propose = false);
-    private sealed record OperationResponse(string Outcome, string? Commit, string? Version, bool? Published,
+    private sealed record OperationResponse(string? Outcome, string? Commit, string? Version, bool? Published,
         string? Conflict, IReadOnlyList<string>? ConflictFiles, string? Answer)
     {
         /// <summary>Guardada como propuesta: todavía no hay commit (MCP-021).</summary>
@@ -437,6 +449,18 @@ internal static partial class ServiceApi
         public string? CiteKey { get; init; }
         public long? Size { get; init; }
         public string? Sha256 { get; init; }
+
+        /// <summary>Páginas cuyos enlaces reescribió <c>rename_page</c>.</summary>
+        public IReadOnlyList<string>? Rewritten { get; init; }
+
+        /// <summary>Vaults de otros repositorios (o el repositorio, si no se conocen) donde no se pudo reescribir.</summary>
+        public IReadOnlyList<string>? Incomplete { get; init; }
+
+        /// <summary>Primer paso de <c>delete_page</c> o <c>retire_source</c> (MCP-032): sin <c>outcome</c>, porque no se ha
+        /// hecho nada.</summary>
+        public OperationImpact? Impact { get; init; }
+        public string? ConfirmationToken { get; init; }
+        public DateTimeOffset? ExpiresAt { get; init; }
     }
 }
 

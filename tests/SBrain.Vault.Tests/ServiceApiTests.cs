@@ -53,7 +53,7 @@ public sealed class ServiceApiTests
                 CollectionAssert.AreEquivalent(new[] { "system_version", "api_version", "contract_version", "ready" },
                     status.EnumerateObject().Select(property => property.Name).ToArray());
                 Assert.AreEqual("1.0", status.GetProperty("api_version").GetString());
-                Assert.AreEqual("0.2", status.GetProperty("contract_version").GetString());
+                Assert.AreEqual("0.3", status.GetProperty("contract_version").GetString());
                 using var unauthenticated = await client.GetAsync("/api/v1/openapi.json");
                 Assert.AreEqual(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
                 Assert.AreEqual("Bearer", unauthenticated.Headers.WwwAuthenticate.Single().Scheme);

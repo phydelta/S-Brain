@@ -70,4 +70,5 @@
   <data name="Resolved_Discarded" xml:space="preserve"><value>Resuelto el {0} descartando la operación entrante.</value></data>
   <data name="Resolved_Choice" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Back" xml:space="preserve"><value>Volver a los conflictos</value></data>
+  <data name="Resolve_Incomplete" xml:space="preserve"><value>No se han podido reescribir los enlaces de: {0}. Los que hubiera han quedado rotos; el lint los señala.</value></data>
 </root>

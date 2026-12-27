@@ -115,6 +115,7 @@ public sealed class WebShellTests : BunitContext
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
+        Services.AddScoped<OperationLauncher>();
         Services.AddSingleton<IShellData>(new DatosSimulados(vaults ?? Vaults, contadores ?? new(0, 0)));
         Services.AddSingleton<IShellSearch>(new BusquedaSimulada());
         Services.AddSingleton<IInstallationNotices>(avisos ?? new AvisosSimulados());

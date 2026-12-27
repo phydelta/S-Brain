@@ -189,6 +189,7 @@ else
         {
             case VaultSyncWriteOutcome.Confirmed:
                 Toasts.Show(string.Format(Text["Resolve_Ok"].Value, Short(result.Revision)), new ToastOptions { Color = Color.Success });
+                _problem = result.Incomplete is { } incomplete ? string.Format(Text["Resolve_Incomplete"].Value, string.Join(", ", incomplete)) : null;
                 _opened = await Desk.OpenAsync(opened.Repository, opened.Conflict.Id, CancellationToken.None);
                 break;
             case VaultSyncWriteOutcome.Discarded:

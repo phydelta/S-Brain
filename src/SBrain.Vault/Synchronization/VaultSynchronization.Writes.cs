@@ -207,7 +207,7 @@ public sealed partial class VaultSynchronization
         Activate(head, commit, State(), receipt: idempotency is null ? null
             : Receipt(idempotency, VaultSyncWriteOutcome.Confirmed, commit, null));
         Wake();
-        return new(VaultSyncWriteOutcome.Confirmed, commit, Payload: idempotency?.Payload);
+        return new(VaultSyncWriteOutcome.Confirmed, commit, Payload: idempotency?.Payload, Operation: write.Commit);
     }
 
     private VaultSyncWriteResult Resolve(string id, string openedAt, IReadOnlyList<VaultSyncChoice> choices,
@@ -248,6 +248,17 @@ public sealed partial class VaultSynchronization
             return new(VaultSyncWriteOutcome.Stale, head, id,
                 conflict.Files.Select(file => file with { Current = Version(current, file.Path) }).ToArray(),
                 Choices: choices);
+        }
+
+        var rename = conflict.Operation ?? (conflict.Message.StartsWith("rename(", StringComparison.Ordinal)
+            ? ReadOperation(conflict.Message, conflict.Vault) : null);
+        if (rename is { Operation: VaultSyncOperation.Rename } && Late(conflict, rename, current) is { Count: > 0 } late)
+        {
+            var files = conflict.Files.Select(file => late.Contains(file.Path)
+                ? file with { Current = Version(current, file.Path), Collides = true } : file).ToArray();
+            _store.Save(conflict with { Files = files });
+            return new(VaultSyncWriteOutcome.Stale, head, id,
+                files.Select(file => file with { Current = Version(current, file.Path) }).ToArray(), Choices: choices);
         }
 
         var now = _time.GetLocalNow();
@@ -302,7 +313,25 @@ public sealed partial class VaultSynchronization
         Activate(head, commit, State(), conflicts: [conflict with { Resolution = new(now, commit, choices) }],
             decision: Decided(conflict, VaultProposalState.Approved, now, commit));
         Wake();
-        return new(VaultSyncWriteOutcome.Confirmed, commit, id);
+        return new(VaultSyncWriteOutcome.Confirmed, commit, id, Operation: operation with { Conflict = id });
+    }
+
+    /// <summary>Ficheros de un renombrado que no chocaban y han cambiado desde que se guardó el conflicto. Su versión
+    /// entrante es la página de entonces con los enlaces reescritos: tomarla sin preguntar perdería esos cambios. Si es la
+    /// página renombrada, también hay que decidir la nueva, que lleva su texto.</summary>
+    private HashSet<string> Late(VaultSyncConflict conflict, VaultSyncCommit operation, IReadOnlyDictionary<string, SyncBlob> current)
+    {
+        static (string?, string?) State(VaultSyncVersion? version) => (version?.Mode, version?.ObjectId);
+        var late = conflict.Files.Where(file => !file.Collides && Version(current, file.Path) is var now &&
+            State(now) != State(file.Current) && State(now) != State(file.Incoming)).Select(file => file.Path)
+            .ToHashSet(StringComparer.Ordinal);
+        if (conflict.Files.Any(file => file.Incoming is null && late.Contains(file.Path)))
+        {
+            late.UnionWith(conflict.Files.Where(file => file.Incoming is not null && file.Base is null &&
+                Path.GetFileNameWithoutExtension(file.Path) == operation.Page).Select(file => file.Path));
+        }
+
+        return late;
     }
 
     /// <summary>Resolver el conflicto de una propuesta la decide (SYNC-033). Uno de sincronización no: ya estaba aprobada.</summary>
@@ -526,11 +555,12 @@ public sealed partial class VaultSynchronization
         var actor = VaultCommitMessage.Attribution(tags);
         var paragraphs = message.TrimEnd('\r', '\n').Split("\n\n", StringSplitOptions.None);
         var lead = paragraphs[0];
+        var scope = lead[(lead.IndexOf('(') + 1)..lead.IndexOf("): ", StringComparison.Ordinal)];
         var body = paragraphs.Length > 2 ? string.Join("\n\n", paragraphs.Skip(1).SkipLast(1)) : null;
         return new(type, vault, lead[(lead.IndexOf("): ", StringComparison.Ordinal) + 3)..], body,
             Tag("Page") ?? Tag("Reviewed"), Tag("Source"), Tag("From"), Tag("Path"), Tag("Rule"), Tag("Migration"),
             actor.Actor, actor.Token, Tag("Proposal"), tags.Where(tag => tag.Key == "S-Brain-Vault" && tag.Value != vault)
-                .Select(tag => tag.Value).ToArray());
+                .Select(tag => tag.Value).ToArray(), type == VaultSyncOperation.Rename && scope != vault ? scope : null);
     }
 
     private string? Translate(string revision, string local)

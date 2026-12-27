@@ -169,6 +169,29 @@ sobre la versión actual; si alguno de sus ficheros ha cambiado, pasa a
 repositorio de una propuesta no está disponible o se ha retirado, solo se puede
 consultar y rechazar.
 
+## Renombrar, borrar y retirar
+
+El propietario lo hace en la web: **Renombrar o mover** y **Borrar** en la vista
+de una página, y **Retirar** en la de una fuente o, para las imágenes, en
+**Fuentes**. Los agentes usan `rename_page`, `delete_page` y `retire_source`.
+Sin política propia en `vault.yaml`, los renombrados de los agentes se confirman
+y los borrados y retiradas quedan como propuesta.
+
+- **Renombrar** reescribe los enlaces y los `based_on` de todos los vaults, con
+  un commit por repositorio. Los commits no son atómicos entre repositorios: si
+  uno falla, el renombrado se mantiene, la respuesta avisa de los vaults que
+  faltan y el lint señala sus enlaces rotos. Mover una página de carpeta no
+  cambia ningún enlace.
+- **Borrar** y **retirar** no tocan las páginas que hacen referencia: sus enlaces
+  y citas quedan rotos. La web los muestra antes y pide escribir el nombre. A los
+  agentes, la primera llamada solo les devuelve ese impacto y un token de un solo
+  uso, válido 10 minutos y descartado al reiniciar el servicio; el agente debe
+  enseñárselo al propietario antes de enviarlo.
+- Mientras algún repositorio configurado no se pueda leer, ninguna de las tres
+  operaciones se admite, porque no se conocen todas las referencias.
+- Lo retirado de `raw/` sigue en el historial de git y en LFS. Su nombre no se
+  puede volver a usar: registre la versión corregida con otro.
+
 ## Copias y restauración
 
 La copia diaria de SQLite se genera a la hora `backup.time`, por defecto a las

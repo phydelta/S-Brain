@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Rename_Title" xml:space="preserve"><value>Rename or move the page</value></data>
+  <data name="Rename_Slug" xml:space="preserve"><value>Slug</value></data>
+  <data name="Rename_Folder" xml:space="preserve"><value>Folder</value></data>
+  <data name="Rename_Folder_Help" xml:space="preserve"><value>Inside wiki/. Moving the page does not change its links.</value></data>
+  <data name="Rename_Slug_Invalid" xml:space="preserve"><value>The slug only allows lowercase letters, digits and hyphens, up to 80 characters.</value></data>
+  <data name="Rename_Slug_Exists" xml:space="preserve"><value>There is already a page “{0}” in the vault.</value></data>
+  <data name="Rename_Folder_Invalid" xml:space="preserve"><value>The folder is not valid.</value></data>
+  <data name="Rename_NoRewrite" xml:space="preserve"><value>No reference is rewritten unless the slug changes.</value></data>
+  <data name="Rename_NoReferences" xml:space="preserve"><value>No other page references it: nothing is rewritten.</value></data>
+  <data name="Rename_Rewrites" xml:space="preserve"><value>Incoming references that will be rewritten:</value></data>
+  <data name="Rename_Count" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Rename_Accept" xml:space="preserve"><value>Rename or move</value></data>
+  <data name="Delete_Title" xml:space="preserve"><value>Delete the page</value></data>
+  <data name="Delete_Text" xml:space="preserve"><value>It will be deleted from the vault, although the history keeps it:</value></data>
+  <data name="Delete_Accept" xml:space="preserve"><value>Delete</value></data>
+  <data name="Retire_Title" xml:space="preserve"><value>Retire from raw/</value></data>
+  <data name="Retire_Text" xml:space="preserve"><value>It will be removed from the vault, although the history keeps it. Its name cannot be reused:</value></data>
+  <data name="Retire_Accept" xml:space="preserve"><value>Retire</value></data>
+  <data name="Confirm_Type" xml:space="preserve"><value>To confirm, type {0}</value></data>
+  <data name="Confirm_Source" xml:space="preserve"><value>To confirm, type {0} or {1}</value></data>
+  <data name="References_None" xml:space="preserve"><value>No other page references it.</value></data>
+  <data name="References_Broken" xml:space="preserve"><value>Pages whose references will break:</value></data>
+  <data name="References_Rewritten" xml:space="preserve"><value>Pages whose references will be rewritten:</value></data>
+  <data name="Done_rename_page" xml:space="preserve"><value>Page renamed or moved.</value></data>
+  <data name="Done_delete_page" xml:space="preserve"><value>Page deleted.</value></data>
+  <data name="Done_retire_source" xml:space="preserve"><value>File retired.</value></data>
+  <data name="Done_Rename" xml:space="preserve"><value>The page already has its new name.</value></data>
+  <data name="Incomplete" xml:space="preserve"><value>The links in {0} could not be rewritten. Any that existed are now broken; lint reports them.</value></data>
+  <data name="Stale" xml:space="preserve"><value>The content or its references changed in the meantime and nothing was done. Review the updated data and confirm again.</value></data>
+  <data name="Missing" xml:space="preserve"><value>It no longer exists in the vault, or the vault is not available.</value></data>
+  <data name="Invalid" xml:space="preserve"><value>The change cannot be made:</value></data>
+  <data name="Failed" xml:space="preserve"><value>The operation could not be completed: {0}</value></data>
+  <data name="Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Action_Rename" xml:space="preserve"><value>Rename or move</value></data>
+  <data name="Action_Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Action_Retire" xml:space="preserve"><value>Retire</value></data>
+  <data name="Images_Title" xml:space="preserve"><value>Images in raw/assets/</value></data>
+  <data name="Images_Path" xml:space="preserve"><value>Path</value></data>
+  <data name="Images_Action" xml:space="preserve"><value>Action</value></data>
+  <data name="Unreadable" xml:space="preserve"><value>Not all incoming references are known because some repositories cannot be read: {0}. Try again when they are available.</value></data>
+</root>
