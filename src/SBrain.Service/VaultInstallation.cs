@@ -30,21 +30,23 @@ internal sealed class VaultInstallation : BackgroundService
     private void NotifyChange() => _lint.RevisionsChanged();
 
     internal async Task<IReadOnlyList<RepositoryStatus>> StatusAsync(CancellationToken cancellationToken) =>
-        await Task.WhenAll(_repositories.Select(async repository =>
-        {
-            var writer = repository.Writer;
-            var sync = writer is null ? null : await writer.GetStatusAsync(cancellationToken);
-            var derived = repository.ReadRevision();
-            var lint = _lint.Status;
-            var indexes = derived?.Vaults.ToDictionary(vault => vault.Vault.Name,
-                vault => vault.Index.GetStatus(derived.Commit), StringComparer.Ordinal);
-            var failure = repository.Failure;
-            var phase = failure is not null ? "unavailable" : sync?.Phase.ToString().ToLowerInvariant() ?? "initializing";
-            return new RepositoryStatus(repository.Id, phase, derived?.Commit, failure?.Error ?? derived?.Error, sync,
-                failure?.NextAttempt ?? sync?.NextAttempt,
-                sync?.OldestUnpublished is { } oldest ? _clock.GetUtcNow() - oldest : null,
-                indexes, lint.Snapshot?.Commits.GetValueOrDefault(repository.Id), lint.Snapshot?.ComputedAt, lint.Error);
-        }));
+        await Task.WhenAll(_repositories.Select(repository => StatusAsync(repository, cancellationToken)));
+
+    internal async Task<RepositoryStatus> StatusAsync(RepositoryRuntime repository, CancellationToken cancellationToken)
+    {
+        var writer = repository.Writer;
+        var sync = writer is null ? null : await writer.GetStatusAsync(cancellationToken);
+        var derived = repository.ReadRevision();
+        var lint = _lint.Status;
+        var indexes = derived?.Vaults.ToDictionary(vault => vault.Vault.Name,
+            vault => vault.Index.GetStatus(derived.Commit), StringComparer.Ordinal);
+        var failure = repository.Failure;
+        var phase = failure is not null ? "unavailable" : sync?.Phase.ToString().ToLowerInvariant() ?? "initializing";
+        return new RepositoryStatus(repository.Id, phase, derived?.Commit, failure?.Error ?? derived?.Error, sync,
+            failure?.NextAttempt ?? sync?.NextAttempt,
+            sync?.OldestUnpublished is { } oldest ? _clock.GetUtcNow() - oldest : null,
+            indexes, lint.Snapshot?.Commits.GetValueOrDefault(repository.Id), lint.Snapshot?.ComputedAt, lint.Error);
+    }
 
     internal Task<VaultSyncStatus> SynchronizeAsync(string repositoryId, CancellationToken cancellationToken) =>
         GetWriter(repositoryId).SyncNowAsync(cancellationToken);

@@ -483,9 +483,9 @@ public sealed class WebShellTests : BunitContext
     }
 
     [TestMethod]
-    public void Nfr032_CopiaNuncaHechaOSinResultadoNoAvisa()
+    public void Nfr032_CopiaNuncaHechaAvisaYSinSenalNo()
     {
-        Assert.IsEmpty(Avisos(new InstallationSignals { Backup = new(null, null) }));
+        Assert.AreEqual(ShellRoutes.Status, Unico(new InstallationSignals { Backup = new(null, null) }, NoticeKind.BackupMissing).Href);
         Assert.IsEmpty(Avisos(new InstallationSignals { Backup = null }));
     }
 
@@ -498,13 +498,14 @@ public sealed class WebShellTests : BunitContext
     }
 
     [TestMethod]
-    public void Dep031_CertificadoAvisaEnElMargenDe14DiasYNoAntes()
+    public void Dep031_CertificadoAvisaConMenosDe30DiasYNoAntes()
     {
-        Assert.IsEmpty(Avisos(new InstallationSignals { Certificate = new(Ahora + InstallationNotices.CertificateWarning + TimeSpan.FromSeconds(1)) }));
-        var enElLimite = Unico(new InstallationSignals { Certificate = new(Ahora + InstallationNotices.CertificateWarning) }, NoticeKind.CertificateExpiring);
-        Assert.AreEqual(ShellRoutes.Status, enElLimite.Href);
-        Assert.AreEqual("14", enElLimite.Detail);
-        Assert.AreEqual(TimeSpan.FromDays(14), InstallationNotices.CertificateWarning);
+        Assert.IsEmpty(Avisos(new InstallationSignals { Certificate = new(Ahora + InstallationNotices.CertificateWarning) }),
+            "Exactamente 30 días no es «menos de 30 días».");
+        var dentro = Unico(new InstallationSignals { Certificate = new(Ahora + InstallationNotices.CertificateWarning - TimeSpan.FromSeconds(1)) }, NoticeKind.CertificateExpiring);
+        Assert.AreEqual(ShellRoutes.Status, dentro.Href);
+        Assert.AreEqual("30", dentro.Detail);
+        Assert.AreEqual(TimeSpan.FromDays(30), InstallationNotices.CertificateWarning);
     }
 
     [TestMethod]

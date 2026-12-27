@@ -12,7 +12,9 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
     int SyncIntervalSeconds = 60, int SyncRetryMaxSeconds = 900, int LintFullIntervalHours = 24,
     string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", int ResponseChars = 40_000,
     int RawFileMib = 100, int SourceInlineMib = 5, bool AllowHttp = false, int HttpsPort = 8443,
-    int HttpPort = 8080, string BackupDirectory = "/backups", string BackupTime = "03:00", int BackupKeep = 14)
+    int HttpPort = 8080, string BackupDirectory = "/backups", string BackupTime = "03:00", int BackupKeep = 14,
+    int StorageReserveGib = 2, int StorageReservePercent = 5, string SecretsDirectory = "/run/secrets",
+    string? RepositoriesFile = null)
 {
     private static readonly Regex Identifier = new(@"\A[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant);
     private static readonly Regex ScpRemote = new(@"\A[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[^\s]+\z", RegexOptions.CultureInvariant);
@@ -20,12 +22,70 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
     internal long RawFileBytes => RawFileMib * 1024L * 1024L;
     internal long SourceInlineBytes => SourceInlineMib * 1024L * 1024L;
 
+    /// <summary>Reserva de disco (NFR-026): el mayor de los GiB fijos y el porcentaje del volumen.</summary>
+    internal long StorageReserveBytes(long volumeBytes) =>
+        Math.Max(StorageReserveGib * 1024L * 1024L * 1024L, (long)(volumeBytes / 100m * StorageReservePercent));
+
     internal VaultSyncOptions Synchronization(RepositoryOptions repo) =>
         new(repo.Id, repo.Branch, SyncIntervalSeconds, SyncRetryMaxSeconds, OwnerName, OwnerEmail);
 
-    internal static InstallationOptions Load(string repositoriesFile, string settingsFile, string dataDirectory)
+    internal static InstallationOptions Load(string repositoriesFile, string settingsFile, string dataDirectory,
+        string secretsDirectory = "/run/secrets")
     {
         var errors = new List<string>();
+        var repositories = ReadRepositories(repositoriesFile, errors);
+        var settings = File.Exists(settingsFile) ? Read(settingsFile) : new YamlMappingNode();
+        CheckKeys(settings, "settings.yaml", errors, "server", "network", "session", "limits", "lint",
+            "storage", "backup", "log", "telemetry", "sync", "git", "time_zone");
+        var server = Section(settings, "server", errors, "https_port", "allow_http", "http_port");
+        var network = Section(settings, "network", errors, "allowed", "trusted_proxies");
+        var backup = Section(settings, "backup", errors, "time", "keep");
+        var storage = Section(settings, "storage", errors, "reserve_gib", "reserve_percent");
+        var sync = Section(settings, "sync", errors, "interval_seconds", "retry_max_seconds");
+        var lint = Section(settings, "lint", errors, "full_interval_hours");
+        var git = Section(settings, "git", errors, "owner_name", "owner_email");
+        var limits = Section(settings, "limits", errors, "mcp_response_chars", "raw_file_mib",
+            "source_inline_mib");
+        var interval = Integer(sync, "interval_seconds", "sync", 60, 15, 3600, errors);
+        var retry = Integer(sync, "retry_max_seconds", "sync", 900, 1, (int)(uint.MaxValue / 1000), errors);
+        var full = Integer(lint, "full_interval_hours", "lint", 24, 1, 8760, errors);
+        var owner = Text(git, "owner_name", "git", errors, optional: true) ?? "Propietario";
+        var email = Text(git, "owner_email", "git", errors, optional: true) ?? "owner@s-brain.invalid";
+        var responseChars = Integer(limits, "mcp_response_chars", "limits", 40_000, 1, int.MaxValue, errors);
+        var rawFile = Integer(limits, "raw_file_mib", "limits", 100, 1, 1_000_000, errors);
+        var inline = Integer(limits, "source_inline_mib", "limits", 5, 1, 1_000_000, errors);
+        var httpsPort = Integer(server, "https_port", "server", 8443, 1, 65535, errors);
+        var httpPort = Integer(server, "http_port", "server", 8080, 1, 65535, errors);
+        var allowHttp = Boolean(server, "allow_http", "server", false, errors);
+        var backupKeep = Integer(backup, "keep", "backup", 14, 1, 3650, errors);
+        var reserveGib = Integer(storage, "reserve_gib", "storage", 2, 0, 1_000_000, errors);
+        var reservePercent = Integer(storage, "reserve_percent", "storage", 5, 0, 99, errors);
+        var backupTime = Text(backup, "time", "backup", errors, optional: true) ?? "03:00";
+        if (!Regex.IsMatch(backupTime, @"\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z"))
+        {
+            errors.Add("backup.time: se requiere una hora HH:mm.");
+        }
+        if (errors.Count != 0)
+        {
+            throw new InvalidDataException(string.Join(Environment.NewLine, errors));
+        }
+        return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email,
+            responseChars, rawFile, inline, allowHttp, httpsPort, httpPort, "/backups", backupTime, backupKeep,
+            reserveGib, reservePercent, secretsDirectory, repositoriesFile);
+    }
+
+    /// <summary>Lee y valida solo <c>repos.yaml</c> (REPO-003).</summary>
+    /// <exception cref="InvalidDataException">El fichero no es válido; el mensaje lleva cada error con su campo.</exception>
+    internal static IReadOnlyList<RepositoryOptions> LoadRepositories(string repositoriesFile)
+    {
+        var errors = new List<string>();
+        var repositories = ReadRepositories(repositoriesFile, errors);
+        return errors.Count == 0 ? repositories
+            : throw new InvalidDataException(string.Join(Environment.NewLine, errors));
+    }
+
+    private static List<RepositoryOptions> ReadRepositories(string repositoriesFile, List<string> errors)
+    {
         var root = Read(repositoriesFile);
         CheckKeys(root, "repos.yaml", errors, "version", "repos");
         if (Get(root, "version") is not YamlScalarNode { Style: ScalarStyle.Plain, Value: "1" })
@@ -80,40 +140,7 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
             }
         }
 
-        var settings = File.Exists(settingsFile) ? Read(settingsFile) : new YamlMappingNode();
-        CheckKeys(settings, "settings.yaml", errors, "server", "network", "session", "limits", "lint",
-            "storage", "backup", "log", "telemetry", "sync", "git", "time_zone");
-        var server = Section(settings, "server", errors, "https_port", "allow_http", "http_port");
-        var network = Section(settings, "network", errors, "allowed", "trusted_proxies");
-        var backup = Section(settings, "backup", errors, "time", "keep");
-        var sync = Section(settings, "sync", errors, "interval_seconds", "retry_max_seconds");
-        var lint = Section(settings, "lint", errors, "full_interval_hours");
-        var git = Section(settings, "git", errors, "owner_name", "owner_email");
-        var limits = Section(settings, "limits", errors, "mcp_response_chars", "raw_file_mib",
-            "source_inline_mib");
-        var interval = Integer(sync, "interval_seconds", "sync", 60, 15, 3600, errors);
-        var retry = Integer(sync, "retry_max_seconds", "sync", 900, 1, (int)(uint.MaxValue / 1000), errors);
-        var full = Integer(lint, "full_interval_hours", "lint", 24, 1, 8760, errors);
-        var owner = Text(git, "owner_name", "git", errors, optional: true) ?? "Propietario";
-        var email = Text(git, "owner_email", "git", errors, optional: true) ?? "owner@s-brain.invalid";
-        var responseChars = Integer(limits, "mcp_response_chars", "limits", 40_000, 1, int.MaxValue, errors);
-        var rawFile = Integer(limits, "raw_file_mib", "limits", 100, 1, 1_000_000, errors);
-        var inline = Integer(limits, "source_inline_mib", "limits", 5, 1, 1_000_000, errors);
-        var httpsPort = Integer(server, "https_port", "server", 8443, 1, 65535, errors);
-        var httpPort = Integer(server, "http_port", "server", 8080, 1, 65535, errors);
-        var allowHttp = Boolean(server, "allow_http", "server", false, errors);
-        var backupKeep = Integer(backup, "keep", "backup", 14, 1, 3650, errors);
-        var backupTime = Text(backup, "time", "backup", errors, optional: true) ?? "03:00";
-        if (!Regex.IsMatch(backupTime, @"\A(?:[01][0-9]|2[0-3]):[0-5][0-9]\z"))
-        {
-            errors.Add("backup.time: se requiere una hora HH:mm.");
-        }
-        if (errors.Count != 0)
-        {
-            throw new InvalidDataException(string.Join(Environment.NewLine, errors));
-        }
-        return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email,
-            responseChars, rawFile, inline, allowHttp, httpsPort, httpPort, "/backups", backupTime, backupKeep);
+        return repositories;
     }
 
     private static bool ValidRemote(string remote)

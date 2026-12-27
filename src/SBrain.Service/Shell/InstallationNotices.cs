@@ -8,7 +8,7 @@ internal sealed class InstallationNotices(IInstallationSignalSource source, Time
     internal static readonly TimeSpan BackupMaxAge = TimeSpan.FromHours(48);
 
     /// <summary>Margen con el que se avisa de que el certificado caduca pronto (DEP-031).</summary>
-    internal static readonly TimeSpan CertificateWarning = TimeSpan.FromDays(14);
+    internal static readonly TimeSpan CertificateWarning = TimeSpan.FromDays(30);
 
     public async Task<IReadOnlyList<InstallationNotice>> ReadAsync(CancellationToken cancellationToken) =>
         From(await source.ReadAsync(cancellationToken), clock.GetUtcNow());
@@ -46,14 +46,19 @@ internal sealed class InstallationNotices(IInstallationSignalSource source, Time
             {
                 notices.Add(new(NoticeKind.BackupFailed, ShellRoutes.Status));
             }
-            else if (backup.LastRun is { } ran && now - ran > BackupMaxAge)
+            else if (backup.LastRun is not { } ran)
+            {
+                notices.Add(new(NoticeKind.BackupMissing, ShellRoutes.Status));
+            }
+            else if (now - ran > BackupMaxAge)
             {
                 notices.Add(new(NoticeKind.BackupStale, ShellRoutes.Status));
             }
         }
         if (signals.InvalidRepositoriesConfiguration)
         {
-            notices.Add(new(NoticeKind.InvalidRepositoriesConfiguration, ShellRoutes.Status));
+            notices.Add(new(NoticeKind.InvalidRepositoriesConfiguration, ShellRoutes.Status,
+                Detail: signals.RepositoriesConfigurationError));
         }
         if (signals.Certificate is { } certificate)
         {
@@ -61,37 +66,12 @@ internal sealed class InstallationNotices(IInstallationSignalSource source, Time
             {
                 notices.Add(new(NoticeKind.CertificateExpired, ShellRoutes.Status));
             }
-            else if (certificate.NotAfter - now <= CertificateWarning)
+            else if (certificate.NotAfter - now < CertificateWarning)
             {
                 notices.Add(new(NoticeKind.CertificateExpiring, ShellRoutes.Status,
                     Detail: Math.Max(1, (int)Math.Ceiling((certificate.NotAfter - now).TotalDays)).ToString()));
             }
         }
         return notices;
-    }
-}
-
-/// <summary>Señales reales del servicio. Las que todavía no se miden (espacio libre, <c>repos.yaml</c> inválido
-/// con la configuración anterior en uso, certificado TLS y fallo de credencial distinguido) quedan sin valor: no
-/// generan aviso hasta que su requisito las produzca.</summary>
-internal sealed class ServiceSignalSource(VaultInstallation installation, InstallationOptions options,
-    InstallationState state) : IInstallationSignalSource
-{
-    public async Task<InstallationSignals> ReadAsync(CancellationToken cancellationToken)
-    {
-        var statuses = await installation.StatusAsync(cancellationToken);
-        var backup = state.LastBackup();
-        return new InstallationSignals
-        {
-            InsecureTransport = options.AllowHttp,
-            Repositories = [.. statuses.Select(status => new RepositorySignal(status.Repository,
-                Available: status.Phase != "unavailable",
-                Error: status.Error,
-                UnpublishedCommits: status.Sync?.Unpublished.Count,
-                UnpublishedWarning: status.Sync is { } sync && (sync.WarnUnpublished || sync.Phase == SBrain.Vault.VaultSyncPhase.Stopped)))],
-            Backup = backup.RanAt is { } ran
-                ? new(DateTimeOffset.FromUnixTimeSeconds(ran), backup.Success)
-                : null
-        };
     }
 }

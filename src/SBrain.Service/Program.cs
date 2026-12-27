@@ -5,13 +5,15 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 var paths = builder.Configuration.GetSection("SBrain");
 var configDirectory = paths["ConfigDirectory"] ?? "/config";
 var options = InstallationOptions.Load(Path.Combine(configDirectory, "repos.yaml"),
-    Path.Combine(configDirectory, "settings.yaml"), paths["DataDirectory"] ?? "/data");
+    Path.Combine(configDirectory, "settings.yaml"), paths["DataDirectory"] ?? "/data",
+    paths["SecretsDirectory"] ?? "/run/secrets");
 if (args is ["password", "set"])
 {
     var state = new InstallationState(options.DataDirectory);
@@ -25,46 +27,34 @@ if (args is ["password", "set"])
     state.Dispose();
     return;
 }
-if (paths["Docker"] == "1")
+var certificate = options.AllowHttp ? ServiceCertificate.None : ServiceCertificate.Load(options.SecretsDirectory);
+builder.WebHost.ConfigureKestrel(kestrel =>
 {
-    builder.WebHost.ConfigureKestrel(kestrel =>
+    void Listen(int port, Action<ListenOptions> configure)
     {
-        if (options.AllowHttp)
+        if (paths["Docker"] == "1")
         {
-            kestrel.ListenAnyIP(options.HttpPort);
+            kestrel.ListenAnyIP(port, configure);
         }
         else
         {
-            var certificate = "/run/secrets/tls.crt";
-            var key = "/run/secrets/tls.key";
-            if (!File.Exists(certificate) || !File.Exists(key))
-            {
-                throw new InvalidOperationException("HTTPS requiere /run/secrets/tls.crt y /run/secrets/tls.key.");
-            }
-            kestrel.ListenAnyIP(options.HttpsPort, listen => listen.UseHttps(certificate, key));
+            kestrel.ListenLocalhost(port, configure);
         }
-    });
-}
-else
-{
-    builder.WebHost.ConfigureKestrel(kestrel =>
+    }
+
+    if (options.AllowHttp)
     {
-        if (options.AllowHttp)
+        Listen(options.HttpPort, _ => { });
+    }
+    else
+    {
+        Listen(options.HttpsPort, listen => listen.UseHttps(https =>
         {
-            kestrel.ListenLocalhost(options.HttpPort);
-        }
-        else
-        {
-            var certificate = "/run/secrets/tls.crt";
-            var key = "/run/secrets/tls.key";
-            if (!File.Exists(certificate) || !File.Exists(key))
-            {
-                throw new InvalidOperationException("HTTPS requiere /run/secrets/tls.crt y /run/secrets/tls.key.");
-            }
-            kestrel.ListenLocalhost(options.HttpsPort, listen => listen.UseHttps(certificate, key));
-        }
-    });
-}
+            https.ServerCertificate = certificate.Certificate;
+            https.ServerCertificateChain = certificate.Chain;
+        }));
+    }
+});
 builder.Services.Configure<HostOptions>(host => host.ShutdownTimeout = TimeSpan.FromSeconds(30));
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(_ => new InstallationState(options.DataDirectory));
@@ -90,6 +80,8 @@ builder.Services.AddPh4Blazor()
 // Datos del marco común de la web (UI-002, UI-003), tras interfaces para poder simularlos en las pruebas.
 builder.Services.AddSingleton<IShellData, ShellData>();
 builder.Services.AddSingleton<IShellSearch, ShellSearch>();
+builder.Services.AddSingleton(certificate);
+builder.Services.AddSingleton<IVolumeSpace, VolumeSpace>();
 builder.Services.AddSingleton<IInstallationSignalSource, ServiceSignalSource>();
 builder.Services.AddSingleton<IInstallationNotices, InstallationNotices>();
 builder.Services.AddCascadingAuthenticationState();
