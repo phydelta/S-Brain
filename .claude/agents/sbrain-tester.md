@@ -44,7 +44,7 @@ No cargues skills de desarrollo (`dotnet-blazor`, `dotnet-aspnetcore`, `dotnet-m
 2. **Pruebas contra la especificación:** cada criterio de aceptación y cada requisito citado (`UI-0NN`, `DIAG-0NN`…) tiene al menos una prueba que lo nombra o lo referencia. Prueba comportamiento, no implementación: casos normales, límite y de error.
 3. **Control positivo:** una comprobación que no encuentra problemas solo es un resultado si se ha visto capaz de encontrar uno. Para la validación del vault: un caso válido que se acepta y uno inválido que se rechaza.
 4. **Sin red ni datos privados:** fixtures locales (`tests/SBrain.Vault.Tests/Fixtures`, vaults temporales); nunca contenido de los vaults del propietario.
-5. **Ejecuta siempre lo que escribes**, filtrando por el área al iterar, y la suite completa antes de informar de que la issue cumple.
+5. **Ejecuta siempre lo que escribes**, filtrando por las clases del área tocada. La suite completa la ejecuta **PR validation**: en local, solo si el encargo la pide (`CLAUDE.md`, «Órdenes»). Indica en el informe qué clases has ejecutado.
 6. Castellano en nombres descriptivos, mensajes y comentarios, siguiendo el estilo de las pruebas existentes.
 
 ## Informe final (lo único que ve la sesión principal)

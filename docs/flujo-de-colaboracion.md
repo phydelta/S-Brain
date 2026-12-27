@@ -52,7 +52,7 @@ Los milestones agrupan incrementos funcionales, no fechas. Se consultan en la [l
 
 No se configuran bots, workflows externos ni automatizaciones que cambien labels, asignaciones o estados. Las transiciones son deliberadas para mantener una trazabilidad visible y adecuada a un solo desarrollador.
 
-Sí se permite un workflow interno de GitHub Actions que valide mediante build y pruebas las pull requests dirigidas a `main`, sin crear servicios ni cambiar labels, asignaciones o estados de las issues. Para ejecutar localmente la suite completa:
+Sí se permite un workflow interno de GitHub Actions que valide mediante build y pruebas las pull requests dirigidas a `main` y el resultado de cada fusión en `main`, sin crear servicios ni cambiar labels, asignaciones o estados de las issues. Para ejecutar localmente la suite completa:
 
 ```powershell
 dotnet test SBrain.sln --nologo

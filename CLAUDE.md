@@ -69,7 +69,9 @@ docker compose up --build                             # demo en http://localhost
 ```
 
 - La primera compilación de `SBrain.Service` ejecuta `npm ci` en el motor Mermaid: necesita Node.js 24.
-- Al iterar, se filtra por el área tocada; la suite completa se ejecuta una vez antes de dar la issue por terminada y antes de abrir la PR, no en cada vuelta.
+- En local se ejecutan solo las clases de prueba de las áreas tocadas, al iterar y antes de abrir la PR. La suite completa la ejecuta **PR validation**, y la issue no se da por terminada hasta que está en verde.
+- `WebConflictsTests` es la clase más lenta (unos 10 minutos en Windows): en local se ejecuta solo si el cambio toca la sincronización, la escritura de páginas o la vista de conflictos.
+- La suite completa en local se reserva para cuando la pide el propietario o para cambios transversales que puedan comportarse distinto en Windows (procesos git, rutas, ficheros), que el CI, en Linux, no detectaría.
 
 ## Git y PR
 
