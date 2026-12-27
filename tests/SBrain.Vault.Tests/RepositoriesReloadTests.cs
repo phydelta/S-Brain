@@ -234,6 +234,50 @@ public sealed class RepositoriesReloadTests
     }
 
     [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    public async Task Dep043_RestaurarUnaCopiaAntiguaEnUnVolumenVacioDejaElServicioListo()
+    {
+        await AbrirAsync(A + B);
+        await EsperarAsync(() => Vaults() is ["alfa", "beta"], "los dos servidos");
+        var token = _estado.IssueAgent("agente", null, _reloj.GetUtcNow());
+        var inicial = _host.Repositories[0].Writer!.Revision;
+        await _host.WriteAsync("repo-a", Escritura(inicial, "Primera"), CancellationToken.None);
+        await EsperarAsync(() => Publicado() != inicial, "primera escritura publicada");
+        var superada = Escritura(inicial, "Segunda");
+        var choque = await _host.Repositories[0].Writer!.WriteAsync(
+            superada with { Commit = superada.Commit with { Actor = VaultSyncActor.Agent, Token = "agente" } }, (_, _, _) => []);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, choque.Outcome, string.Join("; ", choque.Errors ?? []));
+
+        // La copia se hace con repo-a retirado y con su aviso; después, el remoto sigue avanzando.
+        Configurar(B);
+        await EsperarAsync(() => _host.Retired().Count == 1, "aviso de los conflictos");
+        var copia = _estado.CreateBackup(Path.Combine(_raiz, "copias"), _reloj.GetUtcNow(), 1);
+        Configurar(A + B);
+        await EsperarAsync(() => Vaults() is ["alfa", "beta"], "alfa recuperado");
+        var antes = Publicado();
+        await _host.WriteAsync("repo-a", Escritura(antes, "Posterior a la copia"), CancellationToken.None);
+        await EsperarAsync(() => Publicado() != antes, "segunda escritura publicada");
+        await CerrarAsync();
+        await MoverAsync(Datos, Path.Combine(_raiz, "perdido"));
+        Directory.CreateDirectory(Datos);
+        File.Copy(copia, Path.Combine(Datos, "state.db"));
+
+        await AbrirAsync(A + B);
+        await EsperarAsync(() => Vaults() is ["alfa", "beta"], "los dos servidos tras restaurar");
+        await EsperarAsync(() => _host.Retired().Count == 0, "aviso retirado");
+
+        var escritor = _host.Repositories[0].Writer!;
+        Assert.AreEqual(Publicado(), escritor.Revision);
+        Assert.AreEqual(choque.ConflictId, Assert.ContainsSingle(escritor.ListConflicts()));
+        Assert.AreEqual("agente", _estado.AuthenticateAgent(token, _reloj.GetUtcNow()));
+        var estado = await _host.SynchronizeAsync("repo-a", CancellationToken.None);
+        Assert.AreEqual(VaultSyncPhase.Ok, estado.Phase, estado.LastError);
+        var escrita = await _host.WriteAsync("repo-a", Escritura(escritor.Revision, "Tras restaurar"), CancellationToken.None);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, escrita.Outcome, string.Join("; ", escrita.Errors ?? []));
+        await EsperarAsync(() => Publicado() == escrita.Revision, "escritura publicada tras restaurar");
+    }
+
+    [TestMethod]
     [DataRow("https://github.com/owner/notas.git", "git@github.com:owner/notas.git", true)]
     [DataRow("https://github.com/owner/notas.git", "ssh://git@github.com/Owner/notas", true)]
     [DataRow("https://github.com/owner/notas.git", "https://github.com/owner/otras.git", false)]

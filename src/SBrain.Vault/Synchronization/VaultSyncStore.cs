@@ -149,6 +149,48 @@ internal sealed class VaultSyncStore
         transaction.Commit();
     }
 
+    /// <summary>Deja el estado de un clon perdido listo para el que lo sustituye.</summary>
+    internal void Restore(SyncState state, IReadOnlyList<VaultSyncConflict> reopened, IReadOnlyList<string> lostReceipts)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using (var command = Command(connection, "UPDATE vault_sync_state SET state=$state WHERE repository=$repo",
+            ("$state", JsonSerializer.Serialize(state))))
+        {
+            command.Transaction = transaction;
+            command.ExecuteNonQuery();
+        }
+
+        foreach (var conflict in reopened)
+        {
+            PutConflict(connection, transaction, conflict);
+        }
+
+        foreach (var key in lostReceipts)
+        {
+            using var command = Command(connection,
+                "DELETE FROM vault_sync_receipt WHERE repository=$repo AND key=$key", ("$key", key));
+            command.Transaction = transaction;
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    internal IReadOnlyList<VaultSyncReceipt> Receipts()
+    {
+        using var connection = Open();
+        using var command = Command(connection, "SELECT value FROM vault_sync_receipt WHERE repository=$repo");
+        using var reader = command.ExecuteReader();
+        var receipts = new List<VaultSyncReceipt>();
+        while (reader.Read())
+        {
+            receipts.Add(Deserialize<VaultSyncReceipt>(reader.GetString(0))!);
+        }
+
+        return receipts;
+    }
+
     internal VaultSyncReceipt? Receipt(string key, DateTimeOffset notBefore)
     {
         using var connection = Open();

@@ -17,6 +17,8 @@ if [ ! -d /data/repos/demo/.git ]; then
     git lfs install --local >/dev/null
     git config user.name "S-Brain Demo"
     git config user.email "demo@s-brain.invalid"
+    # Clon recién creado: si /data tiene una copia restaurada del estado, el servicio la ajusta a él.
+    git config s-brain.new true
     git add .
     git commit -q -m "demo: vault inicial"
   )
