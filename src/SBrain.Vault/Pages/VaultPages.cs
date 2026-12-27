@@ -62,6 +62,7 @@ public sealed partial class VaultPages
             }
         }
 
+        scan.ReadAll?.Invoke(scan);
         foreach (var path in scan.FilesByPath.Keys.Order(StringComparer.Ordinal))
         {
             var read = ReadPage(scan, path);
@@ -298,7 +299,11 @@ public sealed partial class VaultPages
     private static WikiScan ScanRevision(DiscoveredVault vault, string revision)
     {
         var git = new SourceGit(vault.RepositoryPath);
-        var result = new WikiScan { ReadBytes = id => git.Bytes(["cat-file", "blob", id]) };
+        var result = new WikiScan
+        {
+            ReadBytes = id => git.Bytes(["cat-file", "blob", id]),
+            ReadAll = scan => ReadAll(scan, git)
+        };
         foreach (var entry in git.Text("ls-tree", "-rz", revision, "--", $"{vault.Name}/wiki")
                      .Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -422,7 +427,24 @@ public sealed partial class VaultPages
         return result;
     }
 
-    private static PageRead ReadPage(WikiScan scan, string path)
+    private static void ReadAll(WikiScan scan, SourceGit git)
+    {
+        var pending = scan.FilesByPath.Where(file => !scan.Reads.ContainsKey(file.Key))
+            .Select(file => (file.Key, file.Value)).ToArray();
+        try
+        {
+            git.ReadBlobs(pending, (path, bytes) => ReadPage(scan, path, () => bytes));
+        }
+        catch (IOException)
+        {
+            // Lo que falte se lee página a página, para que cada error se atribuya a la suya.
+        }
+    }
+
+    private static PageRead ReadPage(WikiScan scan, string path) =>
+        ReadPage(scan, path, () => scan.ReadBytes(scan.FilesByPath[path]));
+
+    private static PageRead ReadPage(WikiScan scan, string path, Func<byte[]> readBytes)
     {
         if (scan.Reads.TryGetValue(path, out var read))
         {
@@ -431,7 +453,7 @@ public sealed partial class VaultPages
 
         try
         {
-            var markdown = PageDocument.Utf8.GetString(scan.ReadBytes(scan.FilesByPath[path]));
+            var markdown = PageDocument.Utf8.GetString(readBytes());
             read = new PageRead(markdown, null);
         }
         catch (DecoderFallbackException)
@@ -502,6 +524,9 @@ public sealed partial class VaultPages
     private sealed class WikiScan
     {
         internal Func<string, byte[]> ReadBytes { get; init; } = File.ReadAllBytes;
+
+        /// <summary>Adelanta en un lote la lectura de todas las páginas, si el origen lo permite.</summary>
+        internal Action<WikiScan>? ReadAll { get; init; }
         internal Dictionary<string, List<string>> PathsBySlug { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, string> FilesByPath { get; } = new(StringComparer.Ordinal);
         internal Dictionary<string, PageRead> Reads { get; } = new(StringComparer.Ordinal);

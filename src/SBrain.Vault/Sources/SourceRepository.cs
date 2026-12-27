@@ -165,11 +165,16 @@ public sealed partial class SourceRepository
         var rawPrefixes = new VaultDiscoverer().DiscoverRepository(_root).Vaults
             .Select(vault => $"{vault.Name}/raw/").ToArray();
 
-        return Tree(revision).Where(entry => entry.IsFile && entry.Size is > 0 and < SourcePointer.MaxLength &&
-                !rawPrefixes.Any(prefix => entry.Path.StartsWith(prefix, StringComparison.Ordinal)) &&
-                Pointer(entry) is not null)
-            .Select(entry => new SourceDiagnostic("lfs-unexpected", entry.Path, "No se admite Git LFS fuera de raw/."))
-            .ToArray();
+        var unexpected = new List<SourceDiagnostic>();
+        ReadSmall(Tree(revision).Where(entry => !rawPrefixes.Any(prefix => entry.Path.StartsWith(prefix, StringComparison.Ordinal))),
+            (path, bytes) =>
+            {
+                if (SourcePointer.Parse(bytes) is not null)
+                {
+                    unexpected.Add(new("lfs-unexpected", path, "No se admite Git LFS fuera de raw/."));
+                }
+            });
+        return unexpected;
     }
 
     private SourceCatalog ReadCatalog(string vault, string revision)
@@ -182,7 +187,10 @@ public sealed partial class SourceRepository
             diagnostics.Add(new("lfs-attributes-missing", AttributesPath, "Faltan las reglas de Git LFS para raw/."));
         }
 
-        foreach (var entry in Tree(revision, $"{vault}/raw"))
+        var entries = Tree(revision, $"{vault}/raw").ToArray();
+        var small = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        ReadSmall(entries, (path, bytes) => small.TryAdd(path, bytes));
+        foreach (var entry in entries)
         {
             var path = entry.Path[(vault.Length + 1)..];
             if (!entry.IsFile || !path.StartsWith("raw/", StringComparison.Ordinal))
@@ -193,7 +201,7 @@ public sealed partial class SourceRepository
 
             var extension = SourcePaths.Extension(path);
             var expectedLfs = !SourcePaths.IsText(extension);
-            var identity = Identify(entry, IsEmptyLfs(entry, revision));
+            var identity = Identify(entry, IsEmptyLfs(entry, revision), small.GetValueOrDefault(entry.Path));
             if (identity.UsesLfs != expectedLfs)
             {
                 diagnostics.Add(expectedLfs
@@ -315,11 +323,12 @@ public sealed partial class SourceRepository
     private static FileStream TemporaryStream() => new(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
         FileShare.None, 81920, FileOptions.DeleteOnClose);
 
-    private SourcePointer? Pointer(TreeEntry entry) => entry.Size is > 0 and < SourcePointer.MaxLength
-        ? SourcePointer.Parse(_git.Bytes(["cat-file", "blob", entry.Oid]))
-        : null;
+    // Lee en un lote los ficheros que caben en un puntero de Git LFS: los punteros y las fuentes de texto pequeñas.
+    private void ReadSmall(IEnumerable<TreeEntry> entries, Action<string, byte[]> add) =>
+        _git.ReadBlobs(entries.Where(entry => entry.IsFile && entry.Size is > 0 and < SourcePointer.MaxLength)
+            .Select(entry => (entry.Path, entry.Oid)).ToArray(), add);
 
-    private ContentIdentity Identify(TreeEntry entry, bool emptyLfs = false)
+    private ContentIdentity Identify(TreeEntry entry, bool emptyLfs = false, byte[]? content = null)
     {
         if (entry.Size == 0)
         {
@@ -328,7 +337,7 @@ public sealed partial class SourceRepository
 
         if (entry.Size < SourcePointer.MaxLength)
         {
-            var bytes = _git.Bytes(["cat-file", "blob", entry.Oid]);
+            var bytes = content ?? _git.Bytes(["cat-file", "blob", entry.Oid]);
             return SourcePointer.Parse(bytes) is { } pointer
                 ? new ContentIdentity(pointer.Hash, pointer.Size, true)
                 : new ContentIdentity(Convert.ToHexStringLower(SHA256.HashData(bytes)), entry.Size, false);

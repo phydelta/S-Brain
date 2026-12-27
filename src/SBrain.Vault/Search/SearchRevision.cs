@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace SBrain.Vault;
@@ -72,45 +71,19 @@ internal sealed class SearchRevision(DiscoveredVault vault)
                 return (Path: RelativePath(entry[(tab + 1)..]), Mode: metadata[0], Oid: metadata[2]);
             })
             .Where(entry => entry.Mode is "100644" or "100755" && IsWikiMarkdown(entry.Path) &&
-                (paths is null || paths.Contains(entry.Path))).ToArray();
-        if (entries.Length == 0)
+                (paths is null || paths.Contains(entry.Path)))
+            .Select(entry => (entry.Path, entry.Oid)).ToArray();
+        _git.ReadBlobs(entries, (path, bytes) =>
         {
-            return;
-        }
-
-        _git.Run(["cat-file", "--batch"], Encoding.ASCII.GetBytes(string.Concat(entries.Select(entry => entry.Oid + "\n"))),
-            output: stream =>
+            try
             {
-                using var reader = new BinaryReader(stream, Encoding.ASCII, leaveOpen: true);
-                foreach (var entry in entries)
-                {
-                    var header = new StringBuilder();
-                    byte next;
-                    while ((next = reader.ReadByte()) != '\n' && header.Length < 128)
-                    {
-                        header.Append((char)next);
-                    }
-                    var metadata = header.ToString().Split(' ');
-                    if (metadata.Length != 3 || metadata[0] != entry.Oid || metadata[1] != "blob" ||
-                        !int.TryParse(metadata[2], NumberStyles.None, CultureInfo.InvariantCulture, out var size))
-                    {
-                        throw new IOException($"Git no devolvió el blob de '{entry.Path}'.");
-                    }
-                    var bytes = reader.ReadBytes(size);
-                    if (bytes.Length != size || reader.ReadByte() != '\n')
-                    {
-                        throw new IOException($"Git devolvió un blob incompleto para '{entry.Path}'.");
-                    }
-                    try
-                    {
-                        add(entry.Path, PageDocument.Utf8.GetString(bytes));
-                    }
-                    catch (DecoderFallbackException error)
-                    {
-                        throw new IOException($"'{entry.Path}' no se puede indexar porque no está en UTF-8 válido.", error);
-                    }
-                }
-            });
+                add(path, PageDocument.Utf8.GetString(bytes));
+            }
+            catch (DecoderFallbackException error)
+            {
+                throw new IOException($"'{path}' no se puede indexar porque no está en UTF-8 válido.", error);
+            }
+        });
     }
 
     internal static bool IsCommit(string? value) => value is { Length: 40 or 64 } &&

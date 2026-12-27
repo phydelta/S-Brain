@@ -25,6 +25,74 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
         return hash ?? throw new InvalidOperationException("Git no devolvió el objeto solicitado.");
     }
 
+    /// <summary>Lee varios blobs con un único proceso y los entrega de uno en uno, en el orden pedido.</summary>
+    /// <param name="blobs">Ruta, que identifica el blob en <paramref name="add"/> y en los errores, y nombre del objeto en Git:
+    /// su identificador o <c>:ruta</c> para el índice.</param>
+    /// <param name="add">Recibe la ruta y el contenido de cada blob.</param>
+    /// <param name="cancellationToken">Cancela la lectura y termina el proceso.</param>
+    internal void ReadBlobs(IReadOnlyCollection<(string Path, string Object)> blobs, Action<string, byte[]> add,
+        CancellationToken cancellationToken = default)
+    {
+        if (blobs.Count == 0)
+        {
+            return;
+        }
+
+        if (blobs.FirstOrDefault(blob => blob.Object.Contains('\n', StringComparison.Ordinal)) is { Path: not null } invalid)
+        {
+            throw new IOException($"'{invalid.Path}' no se puede leer por lotes porque contiene un salto de línea.");
+        }
+
+        var complete = false;
+        Run(["cat-file", "--batch"], Encoding.UTF8.GetBytes(string.Concat(blobs.Select(blob => blob.Object + "\n"))),
+            output: stream =>
+            {
+                using var reader = new BinaryReader(new BufferedStream(stream), Encoding.ASCII, leaveOpen: true);
+                try
+                {
+                    foreach (var blob in blobs)
+                    {
+                        add(blob.Path, ReadBlob(reader, blob.Path, blob.Object));
+                    }
+
+                    complete = true;
+                }
+                catch (EndOfStreamException)
+                {
+                    // Git terminó antes de tiempo: Run informa de la cancelación o de su código de salida.
+                }
+            }, cancellationToken: cancellationToken);
+        if (!complete)
+        {
+            throw new IOException("Git no devolvió todos los objetos solicitados.");
+        }
+    }
+
+    private static byte[] ReadBlob(BinaryReader reader, string path, string name)
+    {
+        var header = new StringBuilder();
+        byte next;
+        while ((next = reader.ReadByte()) != '\n' && header.Length < 128)
+        {
+            header.Append((char)next);
+        }
+
+        var metadata = header.ToString().Split(' ');
+        if (metadata.Length != 3 || (name[0] != ':' && metadata[0] != name) || metadata[1] != "blob" ||
+            !int.TryParse(metadata[2], NumberStyles.None, CultureInfo.InvariantCulture, out var size))
+        {
+            throw new IOException($"Git no devolvió el blob de '{path}'.");
+        }
+
+        var bytes = reader.ReadBytes(size);
+        if (bytes.Length != size)
+        {
+            throw new EndOfStreamException();
+        }
+
+        return reader.ReadByte() == '\n' ? bytes : throw new IOException($"Git devolvió un blob incompleto para '{path}'.");
+    }
+
     internal void Run(string[] arguments, byte[]? input = null, Action<Stream>? output = null,
         DateTimeOffset? committerDate = null, GitAuthor? author = null, bool systemCommitter = false,
         CancellationToken cancellationToken = default)
