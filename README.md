@@ -61,7 +61,7 @@ dotnet test SBrain.sln --nologo
 
 Las pruebas usan fixtures locales y no acceden a la red. La representación de Mermaid necesita Node.js; la compilación instala sus dependencias en `src/SBrain.Vault/Diagrams/Engine` con `npm ci` la primera vez.
 
-Las pull requests dirigidas a `main` ejecutan el workflow **PR validation**, que restaura la solución y ejecuta todas las pruebas existentes sin filtros. El resultado se consulta en la pestaña **Actions** de la PR o en la sección **Checks** de la página de la pull request.
+Las pull requests dirigidas a `main` ejecutan el workflow **PR validation**, que restaura la solución y ejecuta todas las pruebas existentes sin filtros. El resultado se consulta en la pestaña **Actions** de la PR o en la sección **Checks** de la página de la pull request. El mismo workflow se repite sobre `main` después de cada fusión.
 
 Este repositorio es público. No publiques secretos, credenciales, tokens, rutas privadas ni contenido sensible de un vault.
 
