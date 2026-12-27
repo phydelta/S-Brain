@@ -30,10 +30,7 @@ internal sealed class RepositoryRuntime(
             {
                 if (_writer is null)
                 {
-                    var sync = installation.Synchronization(options);
-                    var writer = Directory.Exists(_root)
-                        ? new VaultSynchronization(_root, database, sync, Prepare, clock, options.Remote)
-                        : VaultSynchronization.Clone(options.Remote, _root, database, sync, Prepare, clock, stopping);
+                    var writer = Open(stopping);
                     EnsurePrepared(writer.Revision, retry: false);
                     _writer = writer;
                     revisionChanged();
@@ -46,7 +43,7 @@ internal sealed class RepositoryRuntime(
             {
                 var delay = TimeSpan.FromSeconds(delaySeconds);
                 var rejected = GitCredentials.IsRejection(error.Message);
-                _failure = new(rejected ? GitCredentials.Rejected(options.Credential, error.Message)
+                _failure = new(error is UnusableCloneException ? error.Message : rejected ? GitCredentials.Rejected(options.Credential, error.Message)
                     : GitCredentials.Problem(options, installation.SecretsDirectory) ??
                     GitCredentials.HostKeyProblem(error.Message) ?? "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
                 logger.LogWarning("No se pudo iniciar o mantener la sincronización de {Repository} ({ErrorType}).",
@@ -56,6 +53,38 @@ internal sealed class RepositoryRuntime(
             }
         }
     }
+
+    private VaultSynchronization Open(CancellationToken stopping)
+    {
+        try
+        {
+            var sync = installation.Synchronization(options);
+            if (!Directory.Exists(_root))
+            {
+                return VaultSynchronization.Clone(options.Remote, _root, database, sync, Prepare, clock, stopping);
+            }
+            var target = VaultSynchronization.ReadTarget(_root);
+            if (!Matches(target, options))
+            {
+                throw new UnusableCloneException(
+                    $"El identificador «{Id}» ya tiene un clon de otro remoto u otra rama. Use otro id o recupere los valores anteriores.");
+            }
+            if (target.Remote != options.Remote)
+            {
+                VaultSynchronization.SetRemote(_root, options.Remote);
+            }
+            return new VaultSynchronization(_root, database, sync, Prepare, clock, options.Remote);
+        }
+        // Lo que impide usar este repositorio no debe parar los demás (REPO-013).
+        catch (Exception error) when (error is InvalidOperationException or ArgumentException)
+        {
+            throw new UnusableCloneException(error.Message, error);
+        }
+    }
+
+    /// <summary>Si un clon es del repositorio y la rama configurados.</summary>
+    internal static bool Matches((string Remote, string Branch) clone, RepositoryOptions configured) =>
+        clone.Branch == configured.Branch && InstallationOptions.SameRemote(clone.Remote, configured.Remote);
 
     private void Prepare(VaultSyncRevisionChange change)
     {
@@ -188,6 +217,9 @@ internal sealed class RepositoryRuntime(
     internal static bool IsOperational(Exception error) =>
         error is IOException or UnauthorizedAccessException or SqliteException;
 }
+
+/// <summary>El clon no sirve para la configuración actual; el mensaje es para el propietario.</summary>
+internal sealed class UnusableCloneException(string message, Exception? inner = null) : IOException(message, inner);
 
 internal sealed record WorkerFailure(string Error, DateTimeOffset NextAttempt, bool CredentialRejected = false);
 

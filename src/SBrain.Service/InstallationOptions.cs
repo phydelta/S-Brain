@@ -166,6 +166,10 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
                 uri.Scheme == "https" && uri.UserInfo.Length == 0);
     }
 
+    /// <summary>Si dos direcciones son del mismo repositorio remoto, aunque cambie el protocolo.</summary>
+    internal static bool SameRemote(string left, string right) =>
+        string.Equals(RemoteIdentity(left), RemoteIdentity(right), StringComparison.OrdinalIgnoreCase);
+
     private static string RemoteIdentity(string remote)
     {
         var identity = ScpRemote.IsMatch(remote)

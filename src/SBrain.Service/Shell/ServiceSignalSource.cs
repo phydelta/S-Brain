@@ -16,6 +16,7 @@ internal sealed class ServiceSignalSource(VaultInstallation installation, Instal
             InsecureTransport = options.AllowHttp,
             Repositories = await Task.WhenAll(installation.Repositories.Select(repository =>
                 ReadRepositoryAsync(repository, cancellationToken))),
+            Retired = Read("repositorios retirados", installation.Retired) ?? [],
             Disk = Read("espacio libre", ReadDisk),
             Backup = Read("copia del estado", ReadBackup),
             InvalidRepositoriesConfiguration = configurationError is not null,

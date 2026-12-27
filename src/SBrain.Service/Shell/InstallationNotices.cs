@@ -36,6 +36,11 @@ internal sealed class InstallationNotices(IInstallationSignalSource source, Time
                 notices.Add(new(NoticeKind.UnpublishedChanges, href, repository.Id, repository.UnpublishedCommits?.ToString()));
             }
         }
+        foreach (var retired in signals.Retired)
+        {
+            notices.Add(new(retired.Bundle is null ? NoticeKind.RetiredUnsaved : NoticeKind.RetiredUnpublished,
+                ShellRoutes.Status, retired.Id, retired.Bundle));
+        }
         if (signals.Disk is { } disk && disk.FreeBytes < disk.ReserveBytes)
         {
             notices.Add(new(NoticeKind.LowDiskSpace, ShellRoutes.Status));

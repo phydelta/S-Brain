@@ -15,17 +15,14 @@ internal sealed class RepositoryDesk(VaultInstallation installation)
     public const int MaxVaultName = 64;
     public const int MaxTitle = 200;
 
-    public async Task<IReadOnlyList<RepositoryView>> StatusAsync(CancellationToken cancellationToken)
-    {
-        var statuses = await installation.StatusAsync(cancellationToken);
-        return installation.Repositories.Select(repository =>
+    public async Task<IReadOnlyList<RepositoryView>> StatusAsync(CancellationToken cancellationToken) =>
+        await Task.WhenAll(installation.Repositories.Select(async repository =>
         {
-            var status = statuses.First(item => item.Repository == repository.Id);
+            var status = await installation.StatusAsync(repository, cancellationToken);
             var vaults = repository.ReadRevision()?.Vaults.Select(vault => vault.Vault.Name).Order(StringComparer.Ordinal)
                 .ToArray() ?? [];
             return new RepositoryView(repository.Id, repository.Options.Remote, repository.Options.Branch, vaults, status);
-        }).ToArray();
-    }
+        }));
 
     /// <summary>Sincroniza un repositorio en el momento, aunque esté esperando un reintento (SYNC-011).</summary>
     public async Task<SyncOutcome> SynchronizeAsync(string repositoryId, CancellationToken cancellationToken)

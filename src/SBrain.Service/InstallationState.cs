@@ -53,6 +53,9 @@ internal sealed class InstallationState : IDisposable
                     path TEXT,
                     outcome TEXT NOT NULL CHECK(outcome IN ('ok','failed'))
                 );
+                CREATE TABLE IF NOT EXISTS retired_repositories (
+                    repository TEXT PRIMARY KEY, bundle TEXT, retired_at INTEGER NOT NULL
+                );
                 """;
             command.ExecuteNonQuery();
         }
@@ -339,6 +342,45 @@ internal sealed class InstallationState : IDisposable
         return reader.Read()
             ? new(reader.GetInt64(0), reader.IsDBNull(1) ? null : reader.GetString(1), reader.GetString(2) == "ok")
             : new(null, null, null);
+    }
+
+    /// <summary>Anota que un repositorio retirado ya se ha revisado (REPO-012), con el bundle de sus commits sin
+    /// publicar si los tenía.</summary>
+    internal void RecordRetired(string repository, string? bundle, DateTimeOffset now)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT OR REPLACE INTO retired_repositories(repository, bundle, retired_at) VALUES($repository, $bundle, $now);
+            """;
+        command.Parameters.AddWithValue("$repository", repository);
+        command.Parameters.AddWithValue("$bundle", bundle is null ? DBNull.Value : bundle);
+        command.Parameters.AddWithValue("$now", now.ToUnixTimeSeconds());
+        command.ExecuteNonQuery();
+    }
+
+    internal void ForgetRetired(string repository)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM retired_repositories WHERE repository = $repository;";
+        command.Parameters.AddWithValue("$repository", repository);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Repositorios retirados ya revisados y la ruta de su bundle, o <c>null</c> si no tenían nada sin publicar.</summary>
+    internal IReadOnlyDictionary<string, string?> Retired()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT repository, bundle FROM retired_repositories;";
+        using var reader = command.ExecuteReader();
+        var retired = new Dictionary<string, string?>(StringComparer.Ordinal);
+        while (reader.Read())
+        {
+            retired.Add(reader.GetString(0), reader.IsDBNull(1) ? null : reader.GetString(1));
+        }
+        return retired;
     }
 
     private SqliteConnection Open()

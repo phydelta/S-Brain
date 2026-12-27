@@ -4,7 +4,16 @@ namespace SBrain.Service;
 
 internal sealed class VaultInstallation : BackgroundService
 {
-    private readonly RepositoryRuntime[] _repositories;
+    /// <summary>Un cambio se aplica tras leerlo igual dos veces seguidas: como mucho, 30 segundos (DEP-028).</summary>
+    internal static readonly TimeSpan ReloadInterval = TimeSpan.FromSeconds(15);
+
+    private readonly InstallationOptions _options;
+    private readonly InstallationState _state;
+    private readonly ILogger _logger;
+    private readonly Dictionary<string, Worker> _workers = new(StringComparer.Ordinal);
+    private readonly TaskCompletionSource _failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private volatile RepositoryRuntime[] _repositories;
+    private volatile string[] _unsaved = [];
     private readonly TimeProvider _clock;
     private readonly TimeSpan _retry;
     private readonly InstallationLint _lint;
@@ -14,14 +23,16 @@ internal sealed class VaultInstallation : BackgroundService
     public VaultInstallation(InstallationOptions options, InstallationState state, TimeProvider clock,
         ILogger<VaultInstallation> logger, IMermaidValidator? mermaid = null)
     {
+        (_options, _state, _logger) = (options, state, logger);
         _clock = clock;
         _mermaid = mermaid;
         _retry = TimeSpan.FromSeconds(options.SyncIntervalSeconds);
-        _repositories = options.Repositories.Select(repository =>
-            new RepositoryRuntime(repository, options, state.Database, clock, logger,
-                NotifyChange)).ToArray();
-        _lint = new(_repositories, state, options, clock, mermaid, logger);
+        _repositories = options.Repositories.Select(Create).ToArray();
+        _lint = new(() => _repositories, state, options, clock, mermaid, logger);
     }
+
+    private RepositoryRuntime Create(RepositoryOptions repository) =>
+        new(repository, _options, _state.Database, _clock, _logger, NotifyChange);
 
     internal bool Ready => _ready;
     internal IReadOnlyList<RepositoryRuntime> Repositories => _repositories;
@@ -127,12 +138,19 @@ internal sealed class VaultInstallation : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var work = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        var workers = _repositories.Select(repo => Task.Run(() => repo.RunAsync(work.Token), work.Token))
-            .Append(RepairAsync(work.Token)).Append(Task.Run(() => _lint.RunAsync(work.Token), work.Token)).ToArray();
+        foreach (var repository in _repositories)
+        {
+            Start(repository, work.Token);
+        }
+        List<Task> tasks = [RepairAsync(work.Token), Task.Run(() => _lint.RunAsync(work.Token), work.Token)];
+        if (_options.RepositoriesFile is { } file)
+        {
+            tasks.Add(Task.Run(() => ReloadAsync(file, work.Token), work.Token));
+        }
         _ready = true;
         try
         {
-            await await Task.WhenAny(workers);
+            await await Task.WhenAny(tasks.Append(_failed.Task));
         }
         finally
         {
@@ -140,13 +158,170 @@ internal sealed class VaultInstallation : BackgroundService
             await work.CancelAsync();
             try
             {
-                await Task.WhenAll(workers);
+                // La recarga cambia los trabajadores: se espera antes de leerlos.
+                try
+                {
+                    await Task.WhenAll(tasks);
+                }
+                finally
+                {
+                    await Task.WhenAll(_workers.Values.Select(worker => worker.Task));
+                }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
             }
         }
     }
+
+    private sealed record Worker(CancellationTokenSource Stop, Task Task);
+
+    private void Start(RepositoryRuntime repository, CancellationToken stopping)
+    {
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        var task = Task.Run(() => repository.RunAsync(stop.Token), stop.Token);
+        _workers[repository.Id] = new(stop, task);
+        // Un fallo que no es operativo para la instalación, como antes de poder cambiar los repositorios.
+        _ = task.ContinueWith(failed => _failed.TrySetException(failed.Exception!.InnerExceptions), CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+    }
+
+    private async Task ReloadAsync(string file, CancellationToken stopping)
+    {
+        // También al arrancar: el repositorio pudo retirarse con el servicio parado.
+        var settled = PreserveRetired();
+        IReadOnlyList<RepositoryOptions>? candidate = null;
+        using var timer = new PeriodicTimer(ReloadInterval, _clock);
+        while (await timer.WaitForNextTickAsync(stopping))
+        {
+            var read = ReadRepositories(file);
+            if (read is null || read.SequenceEqual(_repositories.Select(repository => repository.Options)))
+            {
+                candidate = null;
+            }
+            // Un fichero a medio escribir puede ser válido y faltarle repositorios: se espera a verlo igual otra vez.
+            else if (candidate is null || !read.SequenceEqual(candidate))
+            {
+                candidate = read;
+            }
+            else
+            {
+                await ApplyAsync(read, stopping);
+                (candidate, settled) = (null, false);
+            }
+            if (!settled)
+            {
+                settled = PreserveRetired();
+            }
+        }
+    }
+
+    /// <summary>La configuración nueva, o <c>null</c> si no es válida: sigue la anterior y la web muestra los errores
+    /// (<see cref="ServiceSignalSource"/>).</summary>
+    private static IReadOnlyList<RepositoryOptions>? ReadRepositories(string file)
+    {
+        try
+        {
+            return InstallationOptions.LoadRepositories(file);
+        }
+        catch (Exception error) when (error is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private async Task ApplyAsync(IReadOnlyList<RepositoryOptions> configuration, CancellationToken stopping)
+    {
+        var previous = _repositories;
+        var next = configuration.Select(options =>
+            previous.FirstOrDefault(repository => repository.Options == options) ?? Create(options)).ToArray();
+        _repositories = next;
+        await Task.WhenAll(previous.Except(next).Select(StopAsync));
+        foreach (var repository in next.Except(previous))
+        {
+            Start(repository, stopping);
+        }
+        _lint.RevisionsChanged();
+        _logger.LogInformation("Aplicada la configuración de repositorios: {Repositories}.",
+            string.Join(", ", next.Select(repository => repository.Id)));
+    }
+
+    private async Task StopAsync(RepositoryRuntime repository)
+    {
+        if (_workers.Remove(repository.Id, out var worker))
+        {
+            await worker.Stop.CancelAsync();
+            await worker.Task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            worker.Stop.Dispose();
+        }
+        repository.Writer?.Close();
+    }
+
+    /// <summary>Guarda en un bundle los commits sin publicar de los clones que ya no usa la configuración, y avisa de
+    /// ellos (REPO-012, SYNC-022). El clon no se borra: volver a añadir el repositorio lo recupera.</summary>
+    /// <returns>Falso si algún clon no se pudo revisar y hay que reintentarlo.</returns>
+    private bool PreserveRetired()
+    {
+        var unsaved = new List<string>();
+        try
+        {
+            var retired = _state.Retired();
+            var configured = _repositories.ToDictionary(repository => repository.Id, repository => repository.Options,
+                StringComparer.Ordinal);
+            foreach (var clone in VaultSynchronization.Registered(_state.Database))
+            {
+                try
+                {
+                    var current = configured.GetValueOrDefault(clone.Id);
+                    if (!Directory.Exists(clone.Path))
+                    {
+                        continue;
+                    }
+                    if (current is not null && RepositoryRuntime.Matches(VaultSynchronization.ReadTarget(clone.Path), current))
+                    {
+                        if (retired.ContainsKey(clone.Id))
+                        {
+                            _state.ForgetRetired(clone.Id);
+                        }
+                    }
+                    else if (!retired.ContainsKey(clone.Id))
+                    {
+                        var bundle = new VaultSynchronization(clone.Path, _state.Database,
+                                _options.Synchronization(new(clone.Id, "", clone.Branch)) with { Access = null }, timeProvider: _clock)
+                            .BundlePendingAsync().GetAwaiter().GetResult();
+                        _state.RecordRetired(clone.Id, bundle, _clock.GetUtcNow());
+                        if (bundle is not null)
+                        {
+                            _logger.LogWarning("{Repository} se ha retirado con commits sin publicar; se conservan en {Bundle}.",
+                                clone.Id, bundle);
+                        }
+                    }
+                }
+                catch (Exception error) when (RepositoryRuntime.IsOperational(error) ||
+                    error is InvalidOperationException or ArgumentException)
+                {
+                    unsaved.Add(clone.Id);
+                    _logger.LogWarning("No se pudo revisar el clon retirado de {Repository} ({ErrorType}); se reintentará.",
+                        clone.Id, error.GetType().Name);
+                }
+            }
+        }
+        catch (Exception error) when (RepositoryRuntime.IsOperational(error))
+        {
+            _logger.LogWarning("No se pudieron revisar los repositorios retirados ({ErrorType}); se reintentará.",
+                error.GetType().Name);
+            return false;
+        }
+        _unsaved = [.. unsaved];
+        return unsaved.Count == 0;
+    }
+
+    /// <summary>Repositorios retirados con commits sin publicar: su bundle, o <c>null</c> si aún no se ha podido guardar.
+    /// El aviso acaba al volver a añadir el repositorio o cuando el propietario quita el bundle.</summary>
+    internal IReadOnlyList<RetiredSignal> Retired() => _unsaved.Select(id => new RetiredSignal(id, null))
+        .Concat(_state.Retired().Where(item => item.Value is { } bundle && File.Exists(bundle))
+            .OrderBy(item => item.Key, StringComparer.Ordinal).Select(item => new RetiredSignal(item.Key, item.Value)))
+        .ToArray();
 
     private async Task RepairAsync(CancellationToken stoppingToken)
     {

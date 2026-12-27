@@ -84,3 +84,6 @@ public sealed record VaultSyncRevisionChange(string Previous, string Current, IR
 /// <summary>Valida con las reglas de la operación (también al resolverla), contra el árbol Git candidato.</summary>
 public delegate IReadOnlyList<string> VaultSyncValidator(VaultSyncCommit operation, string candidateTree,
     IReadOnlyList<string> paths);
+
+/// <summary>Clon registrado en la base de estado, con la rama con la que se creó.</summary>
+internal sealed record VaultSyncClone(string Id, string Branch, string Path);

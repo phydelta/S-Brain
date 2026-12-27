@@ -4,22 +4,33 @@ using SBrain.Vault;
 namespace SBrain.Service;
 
 internal sealed class InstallationLint(
-    RepositoryRuntime[] repositories, InstallationState state, InstallationOptions options, TimeProvider clock,
+    Func<RepositoryRuntime[]> configured, InstallationState state, InstallationOptions options, TimeProvider clock,
     IMermaidValidator? mermaid, ILogger logger)
 {
     private const string MermaidComponent = "mermaid";
     private const string LintComponent = "lint-service";
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(1);
     private readonly Lock _pendingGate = new();
-    private readonly DeterministicLint _engine = DeterministicLint.ForInstallation(
-        repositories.Select(repository => new LintRepository(repository.Id, repository.Root)),
-        state.Database, mermaid, clock: clock);
     private TaskCompletionSource<LintRunResult>? _pending;
     private volatile LintRunResult? _lastAttempt;
 
     internal void RevisionsChanged() => _wake.Writer.TryWrite(true);
 
-    internal LintRunResult Status => _lastAttempt ?? _engine.ReadStatus();
+    /// <summary>Último resultado. Si incluye un repositorio que ya no está configurado, no se ofrece: hay que
+    /// recalcularlo sin él (REPO-012).</summary>
+    internal LintRunResult Status
+    {
+        get
+        {
+            var status = _lastAttempt ?? Engine([]).ReadStatus();
+            var ids = configured().Select(repository => repository.Id).ToHashSet(StringComparer.Ordinal);
+            return status.Snapshot?.Commits.Keys.All(ids.Contains) == false ? status with { Snapshot = null } : status;
+        }
+    }
+
+    private DeterministicLint Engine(RepositoryRuntime[] repositories) => DeterministicLint.ForInstallation(
+        repositories.Select(repository => new LintRepository(repository.Id, repository.Root)),
+        state.Database, mermaid, clock: clock);
 
     internal Task<LintRunResult> RequestAsync(CancellationToken cancellationToken)
     {
@@ -50,6 +61,7 @@ internal sealed class InstallationLint(
                 {
                 }
 
+                var repositories = configured();
                 TaskCompletionSource<LintRunResult>? requested;
                 lock (_pendingGate)
                 {
@@ -116,13 +128,13 @@ internal sealed class InstallationLint(
                     }
                     if (!mermaidComplete)
                     {
-                        mermaidComplete = InspectMermaid(mermaidPrior, writers);
+                        mermaidComplete = InspectMermaid(mermaidPrior, repositories, writers);
                         if (!mermaidComplete)
                         {
                             logger.LogWarning("La revalidación de Mermaid no se ha completado; se reintentará.");
                         }
                     }
-                    return _engine.Run();
+                    return Engine(repositories).Run();
                 }
             }
         }
@@ -136,7 +148,7 @@ internal sealed class InstallationLint(
         }
     }
 
-    private bool InspectMermaid(string? prior, VaultSynchronization[] writers)
+    private bool InspectMermaid(string? prior, RepositoryRuntime[] repositories, VaultSynchronization[] writers)
     {
         var discovered = repositories.Select((repository, index) =>
             new VaultDiscoverer().DiscoverRevision(repository.Root, writers[index].Revision)).ToArray();
