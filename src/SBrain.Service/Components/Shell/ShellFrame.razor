@@ -100,6 +100,10 @@
         }
         items.Add(new() { Title = Text["Nav_Sources"].Value, Href = ShellRoutes.Sources,
                           Icon = @<Icon Source="FeatherIcons.FileText" /> });
+        items.Add(new() { Title = Text["Nav_Proposals"].Value, Href = ShellRoutes.Proposals,
+                          Icon = @<Icon Source="FeatherIcons.Inbox" />,
+                          Badge = _counters.PendingProposals > 0 ? _counters.PendingProposals.ToString() : null,
+                          BadgeColor = Color.Warning });
         items.Add(new() { Title = Text["Nav_Conflicts"].Value, Href = ShellRoutes.Conflicts,
                           Icon = @<Icon Source="FeatherIcons.AlertTriangle" />,
                           Badge = _counters.OpenConflicts > 0 ? _counters.OpenConflicts.ToString() : null,

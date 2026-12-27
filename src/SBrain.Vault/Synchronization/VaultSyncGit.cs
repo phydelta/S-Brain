@@ -63,19 +63,23 @@ internal sealed class VaultSyncGit
     internal void ClearNew() => Git.Run(["config", "--local", "--unset-all", NewKey]);
 
     /// <summary>Commits de la historia de una revisión y conflictos que resolvieron.</summary>
-    internal (HashSet<string> Commits, HashSet<string> ResolvedConflicts) History(string revision)
+    internal (HashSet<string> Commits, HashSet<string> ResolvedConflicts, HashSet<string> ApprovedProposals) History(string revision)
     {
         var commits = new HashSet<string>(StringComparer.Ordinal);
         var conflicts = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var line in Git.Text("log", "--format=%H %(trailers:key=S-Brain-Conflict,valueonly,separator=%x20)", revision)
+        var proposals = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in Git.Text("log", "--format=%H,%(trailers:key=S-Brain-Conflict,valueonly,separator=%x20)," +
+                         "%(trailers:key=S-Brain-Proposal,valueonly,separator=%x20)", revision)
                      .Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            var parts = line.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            commits.Add(parts[0]);
-            conflicts.UnionWith(parts.Skip(1));
+            // Los identificadores son hexadecimales: una coma dentro de un trailer solo puede ser de un commit ajeno.
+            var fields = line.Split(',');
+            commits.Add(fields[0]);
+            conflicts.UnionWith(fields[1].Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            proposals.UnionWith(fields[2].Split(' ', StringSplitOptions.RemoveEmptyEntries));
         }
 
-        return (commits, conflicts);
+        return (commits, conflicts, proposals);
     }
 
     internal string? TryRevision(string revision)

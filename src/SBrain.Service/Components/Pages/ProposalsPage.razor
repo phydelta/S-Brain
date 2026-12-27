@@ -1,0 +1,88 @@
+@page "/propuestas"
+@attribute [Authorize]
+@inject ProposalDesk Desk
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<ProposalsTexts> Text
+
+@* Propuestas de todos los vaults (UI-051), de la más antigua a la más reciente: por defecto las que esperan una decisión;
+   con el interruptor, también las decididas. Se filtran por vault, operación y estado. *@
+<ViewHeader Title="@Shell["View_Proposals"].Value" Subtitle="@Text["Subtitle"].Value" />
+
+<FormSwitch Value="_includeDecided" ValueChanged="ShowDecidedChanged" ValueExpression="() => _includeDecided"
+            Label="@Text["ShowDecided"].Value" Class="mb-3" data-sb="show-decided" />
+
+@if (_problem is not null)
+{
+    <Alert Color="Color.Danger" role="alert">@_problem</Alert>
+}
+else if (_all is null)
+{
+    <Spinner AriaLabel="@Text["Loading"].Value" data-sb="proposals-loading" />
+}
+else if (_rows.Count == 0)
+{
+    <EmptyState Title="@Text["Empty_Title"].Value" Description="@Text["Empty_Text"].Value" />
+}
+else
+{
+    <DataTable TItem="ProposalRow" Items="_rows" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+               AriaLabel="@Shell["View_Proposals"].Value" ItemKey="row => row.Proposal.Id" data-sb="proposals">
+        <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Summary"].Value"
+                        SortBy="@(DataTableSort<ProposalRow>.By(row => row.Proposal.Summary))"
+                        SearchValue="@(row => row.Proposal.Summary + " " + string.Join(' ', row.Proposal.Paths))">
+            <a href="@ShellRoutes.Proposal(context.Proposal.Id)">@context.Proposal.Summary</a>
+        </TemplateColumn>
+        <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Vault"].Value" Filterable="true"
+                        SortBy="@(DataTableSort<ProposalRow>.By(row => row.Proposal.Vault))" SearchValue="row => row.Proposal.Vault">
+            @context.Proposal.Vault
+        </TemplateColumn>
+        <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Operation"].Value" Filterable="true"
+                        SearchValue="row => ProposalTexts.Operation(Text, row.Proposal.Operation)">
+            @ProposalTexts.Operation(Text, context.Proposal.Operation)
+        </TemplateColumn>
+        <TemplateColumn TItem="ProposalRow" Title="@Text["Col_State"].Value" Filterable="true"
+                        SearchValue="@(row => Text["State_" + row.Proposal.State].Value)">
+            <ProposalStateBadge State="context.Proposal.State" />
+        </TemplateColumn>
+        <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Age"].Value"
+                        SortBy="@(DataTableSort<ProposalRow>.By(row => row.Age))">
+            <span title="@SourceRows.Date(context.Proposal.CreatedAt)">@ProposalTexts.Age(Text, context.Age)</span>
+        </TemplateColumn>
+        <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Changed"].Value">
+            <span data-changed="@context.Changed?.ToString().ToLowerInvariant()">@Text[context.Changed switch
+            {
+                true => "Changed_Yes",
+                false => "Changed_No",
+                _ => "Changed_Unknown"
+            }]</span>
+        </TemplateColumn>
+    </DataTable>
+}
+
+@code {
+    private bool _includeDecided;
+    private IReadOnlyList<ProposalRow>? _all;
+    private IReadOnlyList<ProposalRow> _rows = [];
+    private string? _problem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _all = await Desk.ListAsync(CancellationToken.None);
+            Filter();
+        }
+        catch (Exception error) when (error is IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _problem = string.Format(Text["Failed"].Value, error.Message);
+        }
+    }
+
+    private void ShowDecidedChanged(bool value)
+    {
+        _includeDecided = value;
+        Filter();
+    }
+
+    private void Filter() => _rows = (_all ?? []).Where(row => _includeDecided || row.Proposal.IsOpen).ToArray();
+}

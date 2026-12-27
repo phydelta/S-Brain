@@ -78,7 +78,7 @@
   <data name="Reading_Home_NoLint" xml:space="preserve"><value>El lint todavía no ha producido resultados.</value></data>
   <data name="Reading_Home_NoFindings" xml:space="preserve"><value>Sin hallazgos.</value></data>
   <data name="Reading_Home_Proposals" xml:space="preserve"><value>Propuestas pendientes</value></data>
-  <data name="Reading_Home_ProposalsV1" xml:space="preserve"><value>Las propuestas llegan en la versión 1.</value></data>
+  <data name="Reading_Home_OpenProposals" xml:space="preserve"><value>Ver propuestas</value></data>
   <data name="Reading_Home_Latest" xml:space="preserve"><value>Últimas entradas de la cronología</value></data>
   <data name="Reading_Home_OpenTimeline" xml:space="preserve"><value>Ver la cronología completa</value></data>
   <data name="Reading_Severity_error" xml:space="preserve"><value>Errores</value></data>

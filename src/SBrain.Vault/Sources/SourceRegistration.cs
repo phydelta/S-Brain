@@ -12,7 +12,8 @@ public sealed partial class SourceRepository
 
     internal SourceRegistrationResult Register(DiscoveredVault vault, SourceRegistration request,
         SourcePublicationTarget? publication, VaultSyncOptions? options, TimeProvider? time,
-        Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
+        Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared, bool checkOnly = false,
+        string? proposal = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Content);
@@ -108,11 +109,17 @@ public sealed partial class SourceRepository
 
         var expectedLfs = !SourcePaths.IsText(extension);
         ValidateAttributes(fullPath, expectedLfs);
+        if (checkOnly)
+        {
+            return new(new(vaultName, citeKey, path, extension, size, hash, expectedLfs,
+                (time ?? TimeProvider.System).GetUtcNow(), note), null, null, []);
+        }
+
         staged.Position = 0;
         var extracted = SourceTextExtractor.Extract(extension, staged);
         staged.Position = 0;
         var commit = CommitSource(fullPath, destination, staged, catalog.Revision, size, hash, expectedLfs, vault, path, citeKey, note,
-                    request.AgentToken, options, time, commitPrepared);
+                    request.AgentToken, options, time, commitPrepared, proposal);
         var history = FirstAddition(commit, fullPath);
         var source = new RegisteredSource(vaultName, citeKey, path, extension, size, hash, expectedLfs, history.Date,
             ReadNote(history.Message, vaultName, citeKey));
@@ -152,7 +159,7 @@ public sealed partial class SourceRepository
 
     private string CommitSource(string relativePath, string destination, Stream staged, string revision,
         long size, string hash, bool expectedLfs, DiscoveredVault vault, string path, string citeKey, string? note,
-                string? agentToken, VaultSyncOptions? options, TimeProvider? time, Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared)
+                string? agentToken, VaultSyncOptions? options, TimeProvider? time, Func<string, string, string, GitAuthor, DateTimeOffset, string>? commitPrepared, string? proposal)
     {
         if (Head() != revision)
         {
@@ -196,7 +203,8 @@ public sealed partial class SourceRepository
             }
 
             var operation = new VaultSyncCommit(VaultSyncOperation.RegisterSource, vault.Name, Body: note, Source: citeKey,
-                Actor: agentToken is null ? VaultSyncActor.Owner : VaultSyncActor.Agent, Token: agentToken);
+                Actor: agentToken is null ? VaultSyncActor.Owner : VaultSyncActor.Agent, Token: agentToken,
+                Proposal: proposal);
             var author = VaultCommitMessage.Author(operation, options ?? new("local", "main")) with { Date = date };
             var commit = files.Commit(revision, VaultCommitMessage.Format(operation), changes, relativePath, date, author, commitPrepared);
             committed = true;

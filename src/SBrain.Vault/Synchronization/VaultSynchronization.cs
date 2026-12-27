@@ -571,7 +571,7 @@ public sealed partial class VaultSynchronization
 
     private void Activate(string previous, string current, SyncState state,
         IReadOnlyDictionary<string, string>? remaps = null, IReadOnlyList<VaultSyncConflict>? conflicts = null,
-        bool worktreePrepared = false, VaultSyncReceipt? receipt = null)
+        bool worktreePrepared = false, VaultSyncReceipt? receipt = null, VaultProposalDecision? decision = null)
     {
         if (!worktreePrepared)
         {
@@ -580,7 +580,7 @@ public sealed partial class VaultSynchronization
 
         Prepare(previous, current);
         var transition = new SyncTransition(previous, current, state, remaps ?? new Dictionary<string, string>(),
-            conflicts ?? [], receipt);
+            conflicts ?? [], receipt, decision);
         _store.Plan(transition);
         if (worktreePrepared && previous != current)
         {
@@ -628,7 +628,7 @@ public sealed partial class VaultSynchronization
     /// (ALC-042). Se puede repetir tras una interrupción.</summary>
     private void Restore(SyncState state, string upstream)
     {
-        var (commits, resolved) = _git.History(Revision);
+        var (commits, resolved, approved) = _git.History(Revision);
         if (_store.Transition() is { } change)
         {
             var kept = commits.Contains(change.New);
@@ -644,12 +644,17 @@ public sealed partial class VaultSynchronization
             .Where(conflict => conflict.Resolution?.Commit is { } commit && !resolved.Contains(conflict.Id) &&
                 !withdrawn.Contains(commit) && !withdrawn.Contains(_store.ResolveRemap(commit)))
             .Select(conflict => conflict with { Resolution = null }).ToArray();
-        var lost = _store.Receipts().Where(receipt => receipt.Outcome != VaultSyncWriteOutcome.Conflict &&
+        var lostApprovals = _store.Proposals.List()
+            .Where(proposal => proposal.Repository == _options.Id && proposal.Commit is { } commit &&
+                !approved.Contains(proposal.Id) && !withdrawn.Contains(commit) && !withdrawn.Contains(_store.ResolveRemap(commit)))
+            .Select(proposal => proposal.Id).ToArray();
+        var lost = _store.Receipts().Where(receipt =>
+            receipt.Outcome is not (VaultSyncWriteOutcome.Conflict or VaultSyncWriteOutcome.Proposed) &&
             !commits.Contains(_store.ResolveRemap(receipt.Revision))).Select(receipt => receipt.Key).ToArray();
         // Sin el último publicado en el remoto no hay nada que proteger: el clon nuevo no tiene commits propios (SYNC-020).
         var published = new[] { state.PushInFlight, state.Published }.FirstOrDefault(commit => commit is not null && commits.Contains(commit));
         _store.Restore(new(upstream, published, LastSuccess: state.LastSuccess,
-            LastBundle: File.Exists(state.LastBundle) ? state.LastBundle : null), reopened, lost);
+            LastBundle: File.Exists(state.LastBundle) ? state.LastBundle : null), reopened, lost, lostApprovals);
     }
 
     private async Task<T> InTurn<T>(Func<T> action, CancellationToken cancellationToken, bool closed = false)

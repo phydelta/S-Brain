@@ -2,7 +2,7 @@ using System.Text;
 
 namespace SBrain.Vault;
 
-public enum VaultChangeAction { WritePage, AddAsset }
+public enum VaultChangeAction { WritePage, AddAsset, RegisterSource }
 
 /// <summary>Cambio de un conjunto, con la ruta relativa al vault (MCP-023).</summary>
 public sealed record VaultChange(VaultChangeAction Action, string Path, byte[] Content);
@@ -16,7 +16,70 @@ public static class VaultOperationChanges
 {
     public const int MaxSummary = 200;
     public const int MaxQuestion = 500;
+    public const int MaxReason = 500;
     private const string Placeholder = "invalido";
+
+    /// <param name="Payload">Dato propio de la herramienta que se devuelve al agente y se conserva para el reintento.</param>
+    /// <param name="Path">Página o fichero de reglas, relativo al vault; <c>null</c> en un conjunto.</param>
+    internal sealed record Prepared(VaultChangeSet Set, string Summary, string? Payload = null, string? Path = null);
+
+    /// <summary>Prepara la petición de un agente contra <paramref name="current"/>.</summary>
+    internal static Prepared Prepare(VaultOperationRequest request, string repositoryPath, string current, DateOnly date)
+    {
+        switch (request.Operation)
+        {
+            case VaultWritePolicies.WritePage:
+                var page = WritePage(repositoryPath, request.Vault, current, request.Base, request.Content!, request.Slug,
+                    request.Folder, request.Token, out var path, at: request.Path);
+                var title = PageDocument.Parse("wiki/pagina.md", request.Content!, request.Vault).Frontmatter.Title;
+                return new(page, title ?? page.Write.Commit.Page!,
+                    path is null ? null : $"{System.IO.Path.GetFileNameWithoutExtension(path)}\n{path}", path);
+            case VaultWritePolicies.Ingest:
+                var ingest = Ingest(repositoryPath, request.Vault, current, request.Base, request.Source!, request.Summary,
+                    request.Changes, request.Token, date);
+                return new(ingest, ingest.Write.Commit.Subject!);
+            case VaultWritePolicies.Archive:
+                var answer = Query(repositoryPath, request.Vault, current, request.Base, request.Question!, request.Changes,
+                    request.Token, date);
+                return new(answer, answer.Write.Commit.Subject!, answer.Answer);
+            case VaultWritePolicies.RulesChange:
+                return new(Rules(request), request.Reason ?? request.Path!, Path: request.Path);
+            default:
+                throw new ArgumentException($"La operación '{request.Operation}' no es un conjunto de cambios.", nameof(request));
+        }
+    }
+
+    /// <summary>Cambio de <c>schema/AGENTS.md</c> o de <c>vault.yaml</c> (SCH-016), con el contenido completo.</summary>
+    private static VaultChangeSet Rules(VaultOperationRequest request)
+    {
+        var errors = new List<string>();
+        var path = request.Path;
+        if (path is not (VaultFiles.Rules or VaultFiles.Marker))
+        {
+            errors.Add($"file: solo se pueden proponer cambios de {VaultFiles.Rules} o {VaultFiles.Marker}.");
+            path = VaultFiles.Rules;
+        }
+        var reason = request.Reason?.ReplaceLineEndings("\n").Trim();
+        if (reason is not null && (reason.Length is 0 or > MaxReason ||
+            reason.Any(character => char.IsControl(character) && character is not ('\n' or '\t'))))
+        {
+            errors.Add($"reason: el motivo debe tener de 1 a {MaxReason} caracteres, sin caracteres de control.");
+            reason = null;
+        }
+        byte[] content;
+        try
+        {
+            content = PageDocument.Utf8.GetBytes(request.Content!);
+        }
+        catch (EncoderFallbackException)
+        {
+            errors.Add("content: el contenido debe poder codificarse en UTF-8.");
+            content = Encoding.UTF8.GetBytes(request.Content!);
+        }
+        var commit = new VaultSyncCommit(VaultSyncOperation.EditRules, request.Vault,
+            Body: reason ?? "Cambio propuesto por un agente.", Path: path, Actor: VaultSyncActor.Agent, Token: request.Token);
+        return new(new(request.Base, commit, [new($"{request.Vault}/{path}", content)], []), errors.AsReadOnly());
+    }
 
     /// <param name="current">Commit con el que se distinguen páginas creadas y modificadas para el log.</param>
     public static VaultChangeSet Ingest(string repositoryPath, string vault, string current, string @base,
@@ -87,18 +150,20 @@ public static class VaultOperationChanges
 
     /// <summary>Prepara <c>write_page</c> (§8.2.5): modifica la página con ese slug si existe en
     /// <paramref name="current"/> o la crea en <paramref name="folder"/>. No escribe entrada de log (IDX-017).</summary>
+    /// <param name="at">Ruta ya decidida, al aprobar una propuesta: no se vuelve a calcular.</param>
     public static VaultChangeSet WritePage(string repositoryPath, string vault, string current, string @base,
-        string content, string? slug, string? folder, string token, out string? path, bool owner = false)
+        string content, string? slug, string? folder, string token, out string? path, bool owner = false,
+        string? at = null)
     {
         var errors = new List<string>();
-        path = null;
+        path = at;
         var title = PageDocument.Parse("wiki/pagina.md", content, vault).Frontmatter.Title;
         if (slug is not null && !PageNames.IsValid(slug))
         {
             errors.Add($"slug: '{Single(slug)}' no es un slug válido.");
             slug = null;
         }
-        var existing = slug is null ? [] : new SourceGit(repositoryPath)
+        var existing = slug is null || at is not null ? [] : new SourceGit(repositoryPath)
             .Text("ls-tree", "-r", "-z", "--name-only", current, "--", $"{vault}/wiki")
             .Split('\0', StringSplitOptions.RemoveEmptyEntries)
             .Where(file => file.EndsWith($"/{slug}.md", StringComparison.Ordinal))
@@ -115,7 +180,7 @@ public static class VaultOperationChanges
             }
             path = existing[0];
         }
-        else
+        else if (at is null)
         {
             folder ??= "wiki";
             slug ??= title is null ? null : PageNames.DeriveSlug(title);

@@ -125,6 +125,7 @@ ServiceApi.Add(builder.Services, ServiceVersion.Api);
 builder.Services.AddSingleton<PageEditing>();
 builder.Services.AddSingleton<SourceRegistrar>();
 builder.Services.AddSingleton<ConflictDesk>();
+builder.Services.AddSingleton<ProposalDesk>();
 builder.Services.AddSingleton<RepositoryDesk>();
 builder.Services.AddScoped<NewPageLauncher>();
 var app = builder.Build();
@@ -256,6 +257,7 @@ app.MapPost("/owner/password", async (HttpContext context, InstallationState sta
     .AddAuthenticationSchemes("OwnerCookie"));
 
 SourceDownload.Map(app);
+ProposalDownload.Map(app);
 
 app.MapPost("/owner/backups", (InstallationBackup backup) =>
 {

@@ -47,7 +47,8 @@ public sealed record SourceRegistrationResult(
     IReadOnlyList<SourceDiagnostic> Errors,
     bool Published = false,
     string? PublicationError = null,
-    bool Replayed = false)
+    bool Replayed = false,
+    string? ProposalId = null)
 {
     public bool PendingPublication => Commit is not null && !Published;
 }

@@ -9,12 +9,12 @@ internal sealed record SyncState(string Upstream, string? Published = null, stri
 
 internal sealed record SyncTransition(string Old, string New, SyncState State,
     IReadOnlyDictionary<string, string> Remaps, IReadOnlyList<VaultSyncConflict> Conflicts,
-    VaultSyncReceipt? Receipt = null);
+    VaultSyncReceipt? Receipt = null, VaultProposalDecision? Decision = null);
 
 /// <summary>Resultado durable de una escritura con <c>request_id</c> (MCP-018). Se guarda en la misma transacción
 /// SQLite que cierra el movimiento de la rama o que registra el conflicto.</summary>
 internal sealed record VaultSyncReceipt(string Key, VaultSyncWriteOutcome Outcome, string Revision, string? Conflict,
-    string? Payload, DateTimeOffset Created);
+    string? Payload, DateTimeOffset Created, string? Proposal = null);
 
 internal sealed class VaultSyncStore
 {
@@ -25,6 +25,7 @@ internal sealed class VaultSyncStore
     {
         _id = options.Id;
         _connection = new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString();
+        Proposals = new(databasePath);
         using var connection = Open();
         Execute(connection, """
             CREATE TABLE IF NOT EXISTS vault_sync_state (
@@ -57,6 +58,8 @@ internal sealed class VaultSyncStore
             throw new InvalidOperationException("Ya hay un clon vinculado al estado del repositorio.");
         }
     }
+
+    internal VaultProposalStore Proposals { get; }
 
     /// <summary>Clones con estado en la base, estén o no en la configuración actual.</summary>
     internal static IReadOnlyList<(string Id, string Branch, string Clone)> Registered(string databasePath)
@@ -108,11 +111,22 @@ internal sealed class VaultSyncStore
         return Deserialize<SyncTransition>(Scalar(connection, "SELECT transition FROM vault_sync_state WHERE repository=$repo"));
     }
 
+    /// <summary>Anota el movimiento antes de hacerlo. Si aprueba una propuesta, comprueba en la misma transacción que
+    /// sigue abierta: desde aquí, <see cref="VaultProposalStore.Reject"/> ya no la rechaza.</summary>
     internal void Plan(SyncTransition transition)
     {
         using var connection = Open();
-        Execute(connection, "UPDATE vault_sync_state SET transition=$change WHERE repository=$repo",
+        using var transaction = connection.BeginTransaction();
+        if (transition.Decision is { } decision && !VaultProposalStore.CanDecide(connection, transaction, decision.Id))
+        {
+            throw new InvalidOperationException("La propuesta ya estaba decidida.");
+        }
+
+        using var command = Command(connection, "UPDATE vault_sync_state SET transition=$change WHERE repository=$repo",
             ("$change", JsonSerializer.Serialize(transition)));
+        command.Transaction = transaction;
+        command.ExecuteNonQuery();
+        transaction.Commit();
     }
 
     internal void Finish(SyncTransition change)
@@ -134,6 +148,7 @@ internal sealed class VaultSyncStore
                 ("$old", old), ("$new", next));
             command.Transaction = transaction;
             command.ExecuteNonQuery();
+            VaultProposalStore.Remap(connection, transaction, _id, old, next);
         }
 
         foreach (var conflict in change.Conflicts)
@@ -146,11 +161,17 @@ internal sealed class VaultSyncStore
             PutReceipt(connection, transaction, receipt);
         }
 
+        if (change.Decision is { } decision)
+        {
+            VaultProposalStore.Apply(connection, transaction, decision);
+        }
+
         transaction.Commit();
     }
 
     /// <summary>Deja el estado de un clon perdido listo para el que lo sustituye.</summary>
-    internal void Restore(SyncState state, IReadOnlyList<VaultSyncConflict> reopened, IReadOnlyList<string> lostReceipts)
+    internal void Restore(SyncState state, IReadOnlyList<VaultSyncConflict> reopened, IReadOnlyList<string> lostReceipts,
+        IReadOnlyList<string> lostApprovals)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
@@ -164,6 +185,11 @@ internal sealed class VaultSyncStore
         foreach (var conflict in reopened)
         {
             PutConflict(connection, transaction, conflict);
+        }
+
+        foreach (var proposal in lostApprovals)
+        {
+            VaultProposalStore.Reopen(connection, transaction, proposal);
         }
 
         foreach (var key in lostReceipts)
@@ -259,11 +285,29 @@ internal sealed class VaultSyncStore
         return ids;
     }
 
-    internal void Save(VaultSyncConflict conflict, VaultSyncReceipt? receipt = null)
+    internal void Save(VaultSyncConflict conflict, VaultSyncReceipt? receipt = null, VaultProposalDecision? decision = null)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
         PutConflict(connection, transaction, conflict);
+        if (receipt is not null)
+        {
+            PutReceipt(connection, transaction, receipt);
+        }
+
+        if (decision is not null)
+        {
+            VaultProposalStore.Apply(connection, transaction, decision);
+        }
+
+        transaction.Commit();
+    }
+
+    internal void Save(VaultProposal proposal, VaultOperationRequest request, VaultSyncReceipt? receipt)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        VaultProposalStore.Insert(connection, transaction, proposal, request);
         if (receipt is not null)
         {
             PutReceipt(connection, transaction, receipt);

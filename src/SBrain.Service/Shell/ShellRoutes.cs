@@ -1,7 +1,7 @@
 namespace SBrain.Service;
 
-/// <summary>Rutas del marco común. Concentradas aquí para que, cuando existan las vistas que faltan (estado,
-/// propuestas), se cambie un solo sitio.</summary>
+/// <summary>Rutas del marco común. Concentradas aquí para que, cuando exista la vista que falta (estado), se
+/// cambie un solo sitio.</summary>
 public static class ShellRoutes
 {
     public const string Home = "/";
@@ -17,8 +17,14 @@ public static class ShellRoutes
     /// cercana (estado de los repositorios).</summary>
     public const string Status = Sync;
 
-    /// <summary>Lista de propuestas (UI-051): es de v1 y todavía no existe, así que el contador no enlaza.</summary>
-    public const string? Proposals = null;
+    /// <summary>Lista de propuestas (UI-051).</summary>
+    public const string Proposals = "/propuestas";
+
+    /// <summary>Una propuesta (UI-052), por su identificador.</summary>
+    public static string Proposal(string id) => Proposals + "/" + Uri.EscapeDataString(id);
+
+    /// <summary>Un fichero de una propuesta, por su posición.</summary>
+    public static string ProposalFile(string id, int index) => $"/owner/proposals/{Uri.EscapeDataString(id)}/files/{index}";
 
     public static string Vault(string name) => "/vault/" + Uri.EscapeDataString(name);
 

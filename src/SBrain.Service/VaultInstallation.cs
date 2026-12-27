@@ -23,6 +23,7 @@ internal sealed class VaultInstallation : BackgroundService
     private readonly InstallationLint _lint;
     private readonly IMermaidValidator? _mermaid;
     private readonly IVolumeSpace _volume;
+    private readonly VaultProposalStore _proposals;
     private volatile bool _ready;
 
     public VaultInstallation(InstallationOptions options, InstallationState state, TimeProvider clock,
@@ -32,6 +33,7 @@ internal sealed class VaultInstallation : BackgroundService
         (_options, _state, _logger) = (options, state, logger);
         _clock = clock;
         _mermaid = mermaid;
+        _proposals = new(state.Database);
         _retry = TimeSpan.FromSeconds(options.SyncIntervalSeconds);
         _repositories = options.Repositories.Select(Create).ToArray();
         _lint = new(() => _repositories, state, options, clock, mermaid, logger, StorageProblem);
@@ -59,6 +61,9 @@ internal sealed class VaultInstallation : BackgroundService
     internal bool Ready => _ready;
     internal IReadOnlyList<RepositoryRuntime> Repositories => _repositories;
     internal InstallationLint Lint => _lint;
+
+    /// <summary>Propuestas de toda la instalación, también las de repositorios no disponibles o retirados (PERM-025).</summary>
+    internal VaultProposalStore Proposals => _proposals;
 
     private void NotifyChange() => _lint.RevisionsChanged();
 
@@ -106,21 +111,75 @@ internal sealed class VaultInstallation : BackgroundService
         CancellationToken cancellationToken) =>
         GetWriter(repositoryId).WriteAsync(write, Validator(repositoryId), cancellationToken);
 
-    /// <summary>Acumula los errores previos del conjunto con los del candidato: cualquier error deja la escritura
-    /// como no válida, sin commit ni conflicto (ING-028).</summary>
+    /// <summary>Escritura del propietario: no se le aplica la política (PERM-002). Acumula los errores previos del
+    /// conjunto con los del candidato: cualquier error deja la escritura como no válida (ING-028).</summary>
     internal Task<VaultSyncWriteResult> WriteAsync(string repositoryId, VaultChangeSet set,
-        CancellationToken cancellationToken) => WriteAsync(repositoryId, set, null, cancellationToken);
-
-    /// <param name="request">Clave de <c>request_id</c> (MCP-018): la idempotencia vive en el estado SQLite del
-    /// repositorio, junto al commit que confirma, y no en el adaptador MCP.</param>
-    internal Task<VaultSyncWriteResult> WriteAsync(string repositoryId, VaultChangeSet set, VaultSyncRequest? request,
         CancellationToken cancellationToken)
     {
         var validate = Validator(repositoryId);
         return GetWriter(repositoryId).WriteAsync(set.Write, set.Errors.Count == 0 ? validate
-            : (operation, candidate, paths) => [.. set.Errors, .. validate(operation, candidate, paths)], request,
-            cancellationToken);
+            : (operation, candidate, paths) => [.. set.Errors, .. validate(operation, candidate, paths)], cancellationToken);
     }
+
+    /// <summary>Escritura de un agente: se confirma o queda como propuesta según la política del vault (PERM-008).</summary>
+    /// <param name="request">Clave de <c>request_id</c> (MCP-018): la idempotencia vive en el estado SQLite del
+    /// repositorio, junto al commit o la propuesta, y no en el adaptador MCP.</param>
+    internal Task<VaultSyncWriteResult> SubmitAsync(string repositoryId, VaultOperationRequest operation,
+        VaultSyncRequest? request, CancellationToken cancellationToken) =>
+        GetWriter(repositoryId).SubmitAsync(operation, Validator(repositoryId), request, cancellationToken);
+
+    internal Task<VaultSyncWriteResult> ApproveAsync(VaultProposal proposal, CancellationToken cancellationToken) =>
+        GetWriter(proposal.Repository).ApproveProposalAsync(proposal.Id, Validator(proposal.Repository),
+            _options.RawFileBytes, cancellationToken);
+
+    internal Task<VaultProposalReview> ReviewAsync(VaultProposal proposal, CancellationToken cancellationToken) =>
+        GetWriter(proposal.Repository).ReviewProposalAsync(proposal.Id, Validator(proposal.Repository),
+            _options.RawFileBytes, cancellationToken);
+
+    /// <summary>Rechaza una propuesta (PERM-024). No necesita el repositorio, que puede no estar disponible o haberse
+    /// retirado (PERM-025); si tiene escritor, se hace en su turno para no cruzarse con una aprobación.</summary>
+    /// <returns>Falso si ya estaba decidida.</returns>
+    internal Task<bool> RejectAsync(VaultProposal proposal, string? reason, CancellationToken cancellationToken)
+    {
+        if (StorageProblem() is { } problem)
+        {
+            throw new StorageFullException(problem);
+        }
+        return Writer(proposal.Repository) is { } writer
+            ? writer.RejectProposalAsync(proposal.Id, reason, cancellationToken)
+            : Task.FromResult(_proposals.Reject(proposal.Id, reason, _clock.GetUtcNow()));
+    }
+
+    /// <summary>Propuestas abiertas cuyos ficheros han cambiado desde su versión base (PERM-018), de los repositorios
+    /// disponibles: de los demás no se sabe, y su propuesta no aparece en el resultado (PERM-025).</summary>
+    internal async Task<IReadOnlyDictionary<string, bool>> ChangedAsync(IEnumerable<VaultProposal> proposals,
+        CancellationToken cancellationToken)
+    {
+        var changed = new Dictionary<string, bool>(StringComparer.Ordinal);
+        foreach (var group in proposals.Where(proposal => proposal.IsOpen).GroupBy(proposal => proposal.Repository))
+        {
+            if (Writer(group.Key) is { } writer)
+            {
+                try
+                {
+                    var ids = await writer.ChangedProposalsAsync(group.ToArray(), cancellationToken);
+                    foreach (var proposal in group)
+                    {
+                        changed[proposal.Id] = ids.Contains(proposal.Id);
+                    }
+                }
+                catch (Exception error) when (error is IOException or InvalidOperationException or UnauthorizedAccessException)
+                {
+                    // El fallo de un repositorio no impide ver las propuestas de los demás.
+                }
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>Escritor del repositorio, o <c>null</c> si no está disponible.</summary>
+    internal VaultSynchronization? Writer(string repositoryId) =>
+        _repositories.FirstOrDefault(repository => repository.Id == repositoryId)?.Writer;
 
     internal Task<SourceRegistrationResult> RegisterSourceAsync(string repositoryId, DiscoveredVault vault,
         SourceRegistration registration, VaultSyncRequest? request, long maxBytes, CancellationToken cancellationToken) =>

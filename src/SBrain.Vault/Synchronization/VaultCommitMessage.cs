@@ -89,7 +89,8 @@ public static class VaultCommitMessage
     internal static List<KeyValuePair<string, string>> Trailers(SourceGit git, string message)
     {
         using var output = new MemoryStream();
-        git.Run(["interpret-trailers", "--parse"], PageDocument.Utf8.GetBytes(message), stream => stream.CopyTo(output));
+        // Sin --no-divider, una línea «---» del texto de un agente acabaría el mensaje y ocultaría los trailers.
+        git.Run(["interpret-trailers", "--parse", "--no-divider"], PageDocument.Utf8.GetBytes(message), stream => stream.CopyTo(output));
         return PageDocument.Utf8.GetString(output.ToArray()).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Split(':', 2)).Where(parts => parts.Length == 2)
             .Select(parts => KeyValuePair.Create(parts[0].Trim(), parts[1].Trim())).ToList();

@@ -21,7 +21,7 @@ public sealed partial class VaultInstallationTests
     [
         "list_vaults", "get_instructions", "search", "read_page", "list_index", "get_links", "get_log", "list_sources",
         "read_source_text", "get_source_file", "get_lint_findings", "register_source", "write_page", "submit_ingest",
-        "archive_answer", "run_lint"
+        "archive_answer", "run_lint", "list_proposals", "get_proposal", "propose_rules_change"
     ];
 
     [TestMethod]
@@ -61,19 +61,22 @@ public sealed partial class VaultInstallationTests
             {
                 var cliente = mcp.Cliente;
                 Assert.AreEqual("s-brain", cliente.ServerInfo.Name);
-                Assert.Contains("0.1", cliente.ServerInstructions!);
+                Assert.Contains("0.2", cliente.ServerInstructions!);
                 Assert.Contains("get_instructions", cliente.ServerInstructions!);
                 var herramientas = (await cliente.ListToolsAsync(cancellationToken: montaje.Token))
                     .Select(tool => tool.ProtocolTool).ToArray();
                 CollectionAssert.AreEquivalent(Herramientas, herramientas.Select(tool => tool.Name).ToArray());
                 foreach (var tool in herramientas)
                 {
-                    var escritura = tool.Name is "register_source" or "write_page" or "submit_ingest" or "archive_answer";
+                    var escritura = tool.Name is "register_source" or "write_page" or "submit_ingest" or "archive_answer"
+                        or "propose_rules_change";
                     Assert.AreEqual(!escritura && tool.Name != "run_lint", tool.Annotations!.ReadOnlyHint, tool.Name);
                     Assert.IsFalse(tool.Annotations.DestructiveHint, tool.Name);
                     Assert.AreEqual(!escritura, tool.Annotations.IdempotentHint, tool.Name);
                     Assert.AreEqual(escritura, tool.InputSchema.GetProperty("properties").TryGetProperty("request_id", out _),
                         tool.Name);
+                    Assert.AreEqual(tool.Name is "write_page" or "submit_ingest" or "archive_answer",
+                        tool.InputSchema.GetProperty("properties").TryGetProperty("propose", out _), tool.Name);
                     Assert.AreEqual(JsonValueKind.Object, tool.OutputSchema!.Value.ValueKind, tool.Name);
                 }
                 CollectionAssert.AreEquivalent(new[] { "ingest", "query" },
@@ -85,7 +88,7 @@ public sealed partial class VaultInstallationTests
                 Assert.Contains("¿Qué es un albaricoque?", Texto(query.Messages.Single().Content));
 
                 var vaults = await OkAsync(cliente, "list_vaults", montaje.Token);
-                Assert.AreEqual("0.1", vaults.GetProperty("contract_version").GetString());
+                Assert.AreEqual("0.2", vaults.GetProperty("contract_version").GetString());
                 CollectionAssert.AreEquivalent(new[] { "alfa", "beta" },
                     vaults.GetProperty("vaults").EnumerateArray().Select(item => item.GetProperty("name").GetString()).ToArray());
                 var instrucciones = await OkAsync(cliente, "get_instructions", montaje.Token, ("vault", "alfa"));
@@ -496,7 +499,7 @@ public sealed partial class VaultInstallationTests
                 Name = "sbrain-mcp"
             }, NullLoggerFactory.Instance), cancellationToken: montaje.Token);
             Assert.AreEqual("s-brain", cliente.ServerInfo.Name);
-            Assert.HasCount(16, await cliente.ListToolsAsync(cancellationToken: montaje.Token));
+            Assert.HasCount(Herramientas.Length, await cliente.ListToolsAsync(cancellationToken: montaje.Token));
             var vaults = await OkAsync(cliente, "list_vaults", montaje.Token);
             Assert.HasCount(2, vaults.GetProperty("vaults").EnumerateArray().ToArray());
         }

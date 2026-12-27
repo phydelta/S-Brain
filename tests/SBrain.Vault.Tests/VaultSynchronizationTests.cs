@@ -5,7 +5,7 @@ using SBrain.Vault;
 namespace SBrain.Vault.Tests;
 
 [TestClass]
-public sealed class VaultSynchronizationTests
+public sealed partial class VaultSynchronizationTests
 {
     private const string A = "personal/wiki/tema.md";
     private const string B = "personal/wiki/otra.md";
@@ -1023,7 +1023,7 @@ public sealed class VaultSynchronizationTests
         public void Advance(TimeSpan increment) => _now += increment;
     }
 
-    private sealed class Fixture : IDisposable
+    private sealed partial class Fixture : IDisposable
     {
         private readonly string _root = Directory.CreateTempSubdirectory("sbrain-sync-").FullName;
         private readonly TimeProvider? _clock;

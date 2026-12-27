@@ -1,0 +1,16 @@
+@inject IStringLocalizer<ProposalsTexts> Text
+
+@* Estado de una propuesta (PERM-016). *@
+<Badge Color="@Tone" Variant="BadgeVariant.Soft" data-state="@State.ToString().ToLowerInvariant()">@Text["State_" + State]</Badge>
+
+@code {
+    [Parameter, EditorRequired] public VaultProposalState State { get; set; }
+
+    private Color Tone => State switch
+    {
+        VaultProposalState.Pending => Color.Warning,
+        VaultProposalState.Conflict => Color.Danger,
+        VaultProposalState.Approved => Color.Success,
+        _ => Color.Secondary
+    };
+}
