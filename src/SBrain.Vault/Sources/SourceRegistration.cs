@@ -107,6 +107,12 @@ public sealed partial class SourceRepository
             return new(null, null, null, [new("raw-immutable", path, "No se permite sobrescribir ni sustituir entradas de raw/.")]);
         }
 
+        if (WasRetired(vaultName, citeKey, catalog.Revision))
+        {
+            return new(null, null, null, [new("raw-immutable", path,
+                "Ese nombre fue el de una fuente retirada, y sus citas pasarían a apuntar a la nueva: use otro nombre.", citeKey)]);
+        }
+
         var expectedLfs = !SourcePaths.IsText(extension);
         ValidateAttributes(fullPath, expectedLfs);
         if (checkOnly)
@@ -139,6 +145,13 @@ public sealed partial class SourceRepository
             return new(source, commit, extracted, [], PublicationError: error.Message);
         }
     }
+
+    /// <summary>Si una fuente ya eliminada del vault tenía esa cite-key, con cualquier carpeta o extensión (BIN-015).</summary>
+    private bool WasRetired(string vault, string citeKey, string revision) =>
+        _git.Text("log", "--diff-filter=D", "--no-renames", "--format=", "--name-only", "-z", revision, "--", $"{vault}/raw")
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries).Select(path => path.TrimStart('\n'))
+            .Any(path => path.Length > vault.Length && !SourcePaths.IsAsset(path[(vault.Length + 1)..]) &&
+                Path.GetFileNameWithoutExtension(path) == citeKey);
 
     private (long Size, string Hash) StageContent(Stream content, Stream staged)
     {

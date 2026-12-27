@@ -44,7 +44,7 @@ internal sealed class ProposalDesk(VaultInstallation installation, PageEditing e
             }
         }
         // Decidida o sin repositorio: solo lo propuesto. El contenido actual ya no dice nada de lo que se decidió.
-        var files = review?.Files ?? Proposed(request);
+        var files = review?.Files ?? Proposed(proposal, request);
         return new(proposal, request, files, review);
     }
 
@@ -57,13 +57,17 @@ internal sealed class ProposalDesk(VaultInstallation installation, PageEditing e
     /// <summary>La página propuesta, renderizada como en la lectura (UI-052).</summary>
     public RenderedPage Preview(VaultProposal proposal, VaultProposalFile file, Func<string, string> text)
     {
-        var slash = file.Path.LastIndexOf('/');
-        return editing.Preview(new(proposal.Vault, file.Path[(slash + 1)..^3], Creating: true, file.Path[..slash],
+        var (vault, path) = VaultPaths.Split(proposal.Vault, file.Path);
+        var slash = path.LastIndexOf('/');
+        return editing.Preview(new(vault, path[(slash + 1)..^3], Creating: true, path[..slash],
             ProposalTexts.Text(file.Proposed) ?? "", proposal.Base), new HashSet<string>(), text);
     }
 
-    private static VaultProposalFile[] Proposed(VaultOperationRequest request) => request.Content is { } text
-        ? [new(request.Path!, null, System.Text.Encoding.UTF8.GetBytes(text), false)]
+    private static VaultProposalFile[] Proposed(VaultProposal proposal, VaultOperationRequest request) =>
+        // Renombrar, borrar y retirar no llevan contenido: solo se sabe qué ficheros afectaban.
+        request.Operation is VaultWritePolicies.RenamePage or VaultWritePolicies.DeletePage or VaultWritePolicies.RetireSource
+        ? proposal.Paths.Select(path => new VaultProposalFile(path, null, null, false)).ToArray()
+        : request.Content is { } text ? [new(request.Path!, null, System.Text.Encoding.UTF8.GetBytes(text), false)]
         : request.Changes.Select(change => new VaultProposalFile(change.Path, null, change.Content, false)).ToArray();
 }
 
@@ -83,7 +87,7 @@ internal static class ProposalTexts
 {
     public static string? Text(byte[]? content) => ConflictDesk.Text(new("100644", "", content));
 
-    public static bool IsPage(string path) => path.StartsWith("wiki/", StringComparison.Ordinal);
+    public static bool IsPage(string path) => VaultPaths.Split("", path).Path.StartsWith("wiki/", StringComparison.Ordinal);
 
     public static bool IsImage(string path) => ProposalDownload.Mime(path).StartsWith("image/", StringComparison.Ordinal);
 

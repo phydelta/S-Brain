@@ -92,6 +92,11 @@ else
             break;
     }
 
+    @if (_opened.Review?.References is { } references)
+    {
+        <IncomingReferences References="references" Rewritten="@(proposal.Operation == VaultWritePolicies.RenamePage)" />
+    }
+
     @for (var i = 0; i < _opened.Files.Count; i++)
     {
         var index = i;

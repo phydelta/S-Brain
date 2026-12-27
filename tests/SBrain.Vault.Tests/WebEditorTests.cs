@@ -56,6 +56,7 @@ public sealed class WebEditorTests : BunitContext
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
+        Services.AddScoped<OperationLauncher>();
         Services.AddSingleton(s_running.Content);
         Services.AddSingleton(s_running.Installation);
         Services.AddSingleton(s_editing);

@@ -16,7 +16,8 @@ public static class VaultCandidateValidation
             throw new ArgumentException("Se requiere un identificador completo del árbol candidato.", nameof(candidateTree));
         }
         if (operation.Operation is not (VaultSyncOperation.WritePage or VaultSyncOperation.EditRules or
-            VaultSyncOperation.Ingest or VaultSyncOperation.Query))
+            VaultSyncOperation.Ingest or VaultSyncOperation.Query or VaultSyncOperation.Rename or VaultSyncOperation.Delete or
+            VaultSyncOperation.Retire))
         {
             return ["No hay un validador registrado para esta operación."];
         }
@@ -39,6 +40,14 @@ public static class VaultCandidateValidation
             {
                 candidates.Add(name, vault);
             }
+        }
+        if (operation.Operation is VaultSyncOperation.Rename or VaultSyncOperation.Delete or VaultSyncOperation.Retire)
+        {
+            foreach (var path in paths)
+            {
+                CheckContentOperation(path);
+            }
+            return errors;
         }
         var effective = known.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         foreach (var (name, vault) in candidates)
@@ -104,6 +113,10 @@ public static class VaultCandidateValidation
                 {
                     errors.Add($"{path}: un ingest solo puede añadir ficheros nuevos a raw/assets/.");
                 }
+                else if (git.Text("log", "-1", "--format=%H", before, "--", path).Length > 0)
+                {
+                    errors.Add($"{path}: es la ruta de un fichero retirado, que no se puede sustituir; use otro nombre.");
+                }
             }
             else
             {
@@ -116,6 +129,67 @@ public static class VaultCandidateValidation
                 known.GetValueOrDefault(operation.Vault)?.Commit, effective, commits, SourceExists, mermaid));
         }
         return errors;
+
+        // Una página que solo cambia de sitio o de enlaces no tiene que cumplir más de lo que ya cumplía: un defecto que ya
+        // tenía no impide renombrar otra.
+        void CheckContentOperation(string path)
+        {
+            var slash = path.IndexOf('/');
+            var relative = path[(slash + 1)..];
+            var bytes = files.Read(candidateTree, path);
+            var folder = relative.LastIndexOf('/');
+            var slug = Path.GetFileNameWithoutExtension(relative);
+            var page = relative.StartsWith("wiki/", StringComparison.Ordinal) && relative.EndsWith(".md", StringComparison.Ordinal);
+            if (slash <= 0 || !candidates.TryGetValue(path[..slash], out var vault))
+            {
+                errors.Add($"{path}: la ruta no pertenece a un vault válido.");
+            }
+            else if (operation.Operation == VaultSyncOperation.Retire ? !relative.StartsWith("raw/", StringComparison.Ordinal) : !page)
+            {
+                errors.Add($"{path}: el fichero queda fuera del ámbito de la operación.");
+            }
+            else if (operation.Operation != VaultSyncOperation.Rename)
+            {
+                if (bytes is not null || vault.Name != operation.Vault)
+                {
+                    errors.Add($"{path}: la operación solo puede eliminar ficheros de su vault.");
+                }
+            }
+            else if (bytes is null)
+            {
+                if (vault.Name != (operation.Scope ?? operation.Vault) || slug != operation.From)
+                {
+                    errors.Add($"{path}: un renombrado no puede eliminar otras páginas.");
+                }
+            }
+            else
+            {
+                var moved = vault.Name == (operation.Scope ?? operation.Vault) && slug == operation.Page;
+                if (moved && (!VaultPages.IsWikiFolder(relative[..folder]) || !PageNames.IsValid(slug)))
+                {
+                    errors.Add($"{path}: una página debe estar en wiki/ con la forma wiki/…/<slug>.md.");
+                }
+                if (moved && git.Text("ls-tree", "-r", "-z", "--name-only", candidateTree, "--", $"{vault.Name}/wiki")
+                        .Split('\0').Count(name => name.EndsWith($"/{slug}.md", StringComparison.Ordinal)) > 1)
+                {
+                    errors.Add($"{path}: ya existe una página '{slug}' en el vault.");
+                }
+                var commit = known.GetValueOrDefault(vault.Name)?.Commit;
+                var before = files.Read(commit, path) ?? paths.Where(other => moved && files.Read(candidateTree, other) is null)
+                    .Select(other => files.Read(commit, other)).FirstOrDefault(content => content is not null);
+                try
+                {
+                    var accepted = before is null ? [] : PageDocument.Parse(relative, Encoding.UTF8.GetString(before), vault.Name)
+                        .Diagnostics.Select(error => error.Code).ToHashSet(StringComparer.Ordinal);
+                    errors.AddRange(PageDocument.Parse(relative, PageDocument.Utf8.GetString(bytes), vault.Name).Diagnostics
+                        .Where(error => !accepted.Contains(error.Code)).Select(error => $"{path}: {error.Code}: {error.Message}"));
+                }
+                catch (DecoderFallbackException)
+                {
+                    errors.Add($"{path}: la página no está codificada en UTF-8 válido.");
+                }
+            }
+        }
 
         DiscoveredVault? LoadCandidateVault(string name)
         {

@@ -7,6 +7,9 @@ public static class VaultWritePolicies
     public const string Ingest = "ingest";
     public const string Archive = "archive";
     public const string RegisterSource = "register_source";
+    public const string RenamePage = "rename_page";
+    public const string DeletePage = "delete_page";
+    public const string RetireSource = "retire_source";
 
     /// <summary>Cambio de las reglas del vault: no tiene clave en la política porque siempre es propuesta (PERM-004).</summary>
     public const string RulesChange = "propose_rules_change";
@@ -14,7 +17,7 @@ public static class VaultWritePolicies
     /// <summary>Modo efectivo de una operación, con los valores por defecto de PERM-006.</summary>
     public static VaultWritePolicy ForOperation(VaultConfig config, string operation) =>
         config.Policy?.Operations.TryGetValue(operation, out var mode) == true ? mode
-            : operation is "delete_page" or "retire_source" ? VaultWritePolicy.Propose : VaultWritePolicy.Direct;
+            : operation is DeletePage or RetireSource ? VaultWritePolicy.Propose : VaultWritePolicy.Direct;
 
     /// <summary>Modo efectivo de un tipo de página (PERM-007).</summary>
     public static VaultWritePolicy ForPageType(VaultConfig config, PageType type) =>

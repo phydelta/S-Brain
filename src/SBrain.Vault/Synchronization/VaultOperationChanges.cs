@@ -21,7 +21,15 @@ public static class VaultOperationChanges
 
     /// <param name="Payload">Dato propio de la herramienta que se devuelve al agente y se conserva para el reintento.</param>
     /// <param name="Path">Página o fichero de reglas, relativo al vault; <c>null</c> en un conjunto.</param>
-    internal sealed record Prepared(VaultChangeSet Set, string Summary, string? Payload = null, string? Path = null);
+    internal sealed record Prepared(VaultChangeSet Set, string Summary, string? Payload = null, string? Path = null)
+    {
+        /// <summary>Referencias entrantes de lo que se renombra, borra o retira; <c>null</c> en las demás operaciones.</summary>
+        internal IReadOnlyList<VaultIncomingReference>? References { get; init; }
+
+        /// <summary>Páginas de otros repositorios que reescribe un renombrado, con la ruta como en
+        /// <see cref="VaultProposal.Paths"/>. Se vuelven a calcular al confirmarlo: que cambien no impide aprobarlo.</summary>
+        internal IReadOnlyList<VaultProposalFile> OtherRepositories { get; init; } = [];
+    }
 
     /// <summary>Prepara la petición de un agente contra <paramref name="current"/>.</summary>
     internal static Prepared Prepare(VaultOperationRequest request, string repositoryPath, string current, DateOnly date)

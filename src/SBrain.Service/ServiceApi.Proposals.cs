@@ -50,7 +50,7 @@ internal static partial class ServiceApi
                 var response = View(proposal) with
                 {
                     Source = operation.Source, Question = operation.Question,
-                    Note = operation.Reason ?? operation.Summary ?? operation.Note, Changes = Changes(operation)
+                    Note = operation.Reason ?? operation.Summary ?? operation.Note, Changes = Changes(operation, proposal)
                 };
                 // El contenido más largo se omite, con su tamaño, hasta que la respuesta cabe (MCP-014).
                 while (!responses.Fits(response) && response.Changes!.Any(change => change.Content is not null))
@@ -80,7 +80,10 @@ internal static partial class ServiceApi
         Name(proposal.State), proposal.CreatedAt, proposal.Summary, proposal.Paths, Name(proposal.Reason), proposal.Base,
         proposal.DecidedAt, proposal.RejectionReason, proposal.Commit, proposal.Conflict);
 
-    private static ProposalChange[] Changes(VaultOperationRequest operation) => operation.Content is { } text
+    private static ProposalChange[] Changes(VaultOperationRequest operation, VaultProposal proposal) =>
+        operation.Operation is VaultWritePolicies.RenamePage or VaultWritePolicies.DeletePage or VaultWritePolicies.RetireSource
+        ? proposal.Paths.Select(path => new ProposalChange(operation.Operation, path, 0, null)).ToArray()
+        : operation.Content is { } text
         ? [new(operation.Operation == VaultWritePolicies.RulesChange ? "edit_rules" : "write_page", operation.Path!,
             System.Text.Encoding.UTF8.GetByteCount(text), text)]
         : operation.Changes.Select(change => new ProposalChange(Name(change.Action), change.Path, change.Content.LongLength,

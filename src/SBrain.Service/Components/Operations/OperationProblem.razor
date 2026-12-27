@@ -1,0 +1,15 @@
+@if (Problem is not null)
+{
+    <Alert Color="Color.Warning" data-sb="operation-problem" role="alert">
+        <p class="mb-0">@Problem</p>
+        @if (Errors.Count > 0)
+        {
+            <ul class="mb-0 mt-2">@foreach (var error in Errors) { <li>@error</li> }</ul>
+        }
+    </Alert>
+}
+
+@code {
+    [Parameter] public string? Problem { get; set; }
+    [Parameter] public IReadOnlyList<string> Errors { get; set; } = [];
+}

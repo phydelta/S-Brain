@@ -1,0 +1,126 @@
+@inherits OperationForm
+@inject ServiceContent Content
+
+@* Renombrar o mover una página (UI-043): enseña cuántas referencias entrantes se reescribirán en cada vault antes de
+   confirmar. Se abre con OperationLauncher; al terminar devuelve el slug de la página. *@
+<EditForm Model="this" OnSubmit="AcceptAsync" FormName="renombrar-pagina">
+    <ModalBody>
+        <OperationProblem Problem="@Problem" Errors="Errors" />
+        @if (Incomplete is not null)
+        {
+            <p class="mb-0">@Text["Done_Rename"]</p>
+        }
+        else if (Opened is { } opened)
+        {
+            <p><code>@opened.Impact.Path</code></p>
+            <FormField Label="@Text["Rename_Slug"]" InputId="renombrar-slug">
+                <input id="renombrar-slug" class="form-control" autocomplete="off" maxlength="80" disabled="@Busy" @bind="_slug" @bind:event="oninput" />
+            </FormField>
+            <FormField Label="@Text["Rename_Folder"]" Help="@Text["Rename_Folder_Help"]" InputId="renombrar-carpeta">
+                <input id="renombrar-carpeta" class="form-control" autocomplete="off" list="renombrar-carpetas" disabled="@Busy" @bind="_folder" @bind:event="oninput" />
+                <datalist id="renombrar-carpetas">
+                    @foreach (var folder in _folders)
+                    {
+                        <option value="@folder"></option>
+                    }
+                </datalist>
+            </FormField>
+            <div role="status" aria-live="polite" data-sb="rename-impact">
+                @if (!PageNames.IsValid(NewSlug))
+                {
+                    <p class="text-danger mb-0">@Text["Rename_Slug_Invalid"]</p>
+                }
+                else if (_slugs.Contains(NewSlug) && NewSlug != Slug)
+                {
+                    <p class="text-danger mb-0">@string.Format(Text["Rename_Slug_Exists"].Value, NewSlug)</p>
+                }
+                else if (!VaultPages.IsWikiFolder(NewFolder))
+                {
+                    <p class="text-danger mb-0">@Text["Rename_Folder_Invalid"]</p>
+                }
+                else if (NewSlug == Slug)
+                {
+                    <p class="mb-0">@Text["Rename_NoRewrite"]</p>
+                }
+                else if (opened.Rewrites.Count == 0)
+                {
+                    <p class="mb-0">@Text["Rename_NoReferences"]</p>
+                }
+                else
+                {
+                    <p class="mb-1">@Text["Rename_Rewrites"]</p>
+                    <ul class="mb-0">
+                        @foreach (var (vault, count) in opened.Rewrites.OrderBy(item => item.Key, StringComparer.Ordinal))
+                        {
+                            <li @key="vault">@string.Format(Text["Rename_Count"].Value, vault, count)</li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
+    </ModalBody>
+    <ModalFooter>
+        @if (Incomplete is not null)
+        {
+            <Button Type="ButtonType.Submit" data-sb="operation-continue">@Text["Continue"]</Button>
+        }
+        else
+        {
+            <Button Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="Busy" OnClick="Cancel">@Text["Cancel"]</Button>
+            <Button Type="ButtonType.Submit" Disabled="@(Busy || !CanAccept)" data-sb="operation-accept">@Text["Rename_Accept"]</Button>
+        }
+    </ModalFooter>
+</EditForm>
+
+@code {
+    private string? _path;
+    private string _slug = "";
+    private string _folder = "wiki";
+    private IReadOnlyList<string> _folders = [];
+    private HashSet<string> _slugs = [];
+
+    [Parameter, EditorRequired] public string Vault { get; set; } = "";
+    [Parameter, EditorRequired] public string Slug { get; set; } = "";
+
+    private string NewSlug => _slug.Trim();
+    private string NewFolder => NewPagePlan.NormalizeFolder(_folder);
+
+    private bool CanAccept => Opened is { } opened && PageNames.IsValid(NewSlug) && VaultPages.IsWikiFolder(NewFolder) &&
+        (NewSlug == Slug || !_slugs.Contains(NewSlug)) && $"{NewFolder}/{NewSlug}.md" != opened.Impact.Path;
+
+    protected override void OnInitialized()
+    {
+        Open(VaultWritePolicies.RenamePage, Vault, Slug);
+        _slug = Slug;
+        Refresh();
+    }
+
+    /// <summary>Lo que depende del vault: al abrir y cuando ha cambiado antes de confirmar.</summary>
+    private void Refresh()
+    {
+        _path = Opened?.Impact.Path;
+        _folder = _path is null ? "wiki" : _path[.._path.LastIndexOf('/')];
+        var snapshot = Content.Read();
+        if (snapshot.Find(Vault) is { } target)
+        {
+            _folders = NewPagePlan.Folders(snapshot, target);
+            _slugs = snapshot.Catalog(target).Pages.Select(page => page.Slug).ToHashSet(StringComparer.Ordinal);
+        }
+    }
+
+    private async Task AcceptAsync()
+    {
+        if (Incomplete is not null)
+        {
+            await Close(NewSlug);
+        }
+        else if (CanAccept)
+        {
+            await ExecuteAsync(NewSlug, NewFolder, NewSlug);
+            if (Opened?.Impact.Path != _path)
+            {
+                Refresh();
+            }
+        }
+    }
+}

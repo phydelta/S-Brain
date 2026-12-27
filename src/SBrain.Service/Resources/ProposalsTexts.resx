@@ -77,4 +77,9 @@
   <data name="Approve_Invalid" xml:space="preserve"><value>La propuesta ya no es válida y no se ha aprobado.</value></data>
   <data name="AlreadyDecided" xml:space="preserve"><value>La propuesta ya estaba decidida.</value></data>
   <data name="Failed" xml:space="preserve"><value>No se pudo completar la operación: {0}</value></data>
+  <data name="Operation_rename_page" xml:space="preserve"><value>Renombrar o mover una página</value></data>
+  <data name="Operation_delete_page" xml:space="preserve"><value>Borrar una página</value></data>
+  <data name="Operation_retire_source" xml:space="preserve"><value>Retirar una fuente o una imagen</value></data>
+  <data name="File_Deleted" xml:space="preserve"><value>Se borra</value></data>
+  <data name="Approve_Incomplete" xml:space="preserve"><value>No se han podido reescribir los enlaces de: {0}. Los que hubiera han quedado rotos; el lint los señala.</value></data>
 </root>

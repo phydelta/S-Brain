@@ -99,6 +99,7 @@ public sealed class WebReadingTests : BunitContext
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
+        Services.AddScoped<OperationLauncher>();
         if (instalacion is not null)
         {
             Services.AddSingleton(instalacion.Content);
@@ -880,5 +881,15 @@ public sealed class WebReadingTests : BunitContext
         var tarjeta = Pagina("personal", "huerfana").FindComponent<LocalGraphCard>();
         StringAssert.Contains(tarjeta.Markup, Textos["Reading_Graph_None"].Value);
         Assert.IsEmpty(tarjeta.FindComponents<EChart>());
+    }
+
+    [TestMethod]
+    [Description("UI-043, UI-044: la vista de una página ofrece renombrarla o moverla y borrarla")]
+    public void Ui043_LaVistaDeUnaPaginaOfreceRenombrarYBorrar()
+    {
+        Preparar(s_syntheticRunning);
+        var cut = Pagina("personal", "nota-a");
+        Assert.IsNotNull(cut.Find("[data-sb=rename]"));
+        Assert.IsNotNull(cut.Find("[data-sb=delete]"));
     }
 }

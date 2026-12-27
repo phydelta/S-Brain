@@ -1,0 +1,26 @@
+@inject IStringLocalizer<OperationsTexts> Text
+
+@* Páginas de todos los vaults que referencian lo que se borra, se retira o se renombra (UI-044, UI-048, PERM-019). *@
+<div data-sb="incoming-references" class="mb-3">
+    @if (References.Count == 0)
+    {
+        <p class="mb-0">@Text["References_None"]</p>
+    }
+    else
+    {
+        <p class="mb-1">@Text[Rewritten ? "References_Rewritten" : "References_Broken"]</p>
+        <ul class="mb-0">
+            @foreach (var source in References.Select(item => (item.Vault, item.Slug)).Distinct())
+            {
+                <li @key="source"><a href="@ShellRoutes.VaultPage(source.Vault, source.Slug)" target="_blank">@source.Slug</a> <span class="sb-vault">(@source.Vault)</span></li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<VaultIncomingReference> References { get; set; } = [];
+
+    /// <summary>Si se reescriben (renombrado) en lugar de quedar rotas.</summary>
+    [Parameter] public bool Rewritten { get; set; }
+}

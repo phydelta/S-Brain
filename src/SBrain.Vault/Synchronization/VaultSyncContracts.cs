@@ -8,11 +8,15 @@ public enum VaultSyncOperation
 
 public enum VaultSyncActor { Owner, Agent, System }
 
+/// <param name="Scope">Vault de la operación cuando no es el de los ficheros: solo en los commits que un renombrado deja
+/// en otros repositorios, que llevan la misma primera línea que el principal (SYNC-038).</param>
+/// <param name="Conflict">Conflicto con cuya resolución se confirmó la operación: solo en esos mismos commits.</param>
 public sealed record VaultSyncCommit(
     VaultSyncOperation Operation, string Vault, string? Subject = null, string? Body = null,
     string? Page = null, string? Source = null, string? From = null, string? Path = null,
     string? Rule = null, string? Migration = null, VaultSyncActor Actor = VaultSyncActor.Owner,
-    string? Token = null, string? Proposal = null, IReadOnlyList<string>? AdditionalVaults = null);
+    string? Token = null, string? Proposal = null, IReadOnlyList<string>? AdditionalVaults = null,
+    string? Scope = null, string? Conflict = null);
 
 /// <param name="Access">Credencial del remoto; sin ella, Git usa la configuración de la máquina.</param>
 /// <param name="StorageProblem">Motivo por el que ahora no se puede escribir, o <c>null</c>. Se consulta en cada escritura y
@@ -36,10 +40,13 @@ public sealed record VaultSyncWrite(string Base, VaultSyncCommit Commit, IReadOn
 
 public enum VaultSyncWriteOutcome { Confirmed, Conflict, Stale, Invalid, ConfirmationRequired, Discarded, Unchanged, Proposed }
 
+/// <param name="Operation">Operación confirmada, para completarla en otros repositorios (VAULT-018).</param>
+/// <param name="Incomplete">Vaults de otros repositorios (o el repositorio, si no está disponible) en los que no se pudieron
+/// reescribir los enlaces de un renombrado: los que hubiera han quedado rotos.</param>
 public sealed record VaultSyncWriteResult(VaultSyncWriteOutcome Outcome, string Revision, string? ConflictId = null,
     IReadOnlyList<VaultSyncConflictFile>? Files = null, IReadOnlyList<string>? Errors = null,
     IReadOnlyList<VaultSyncChoice>? Choices = null, bool Replayed = false, string? Payload = null,
-    string? ProposalId = null);
+    string? ProposalId = null, VaultSyncCommit? Operation = null, IReadOnlyList<string>? Incomplete = null);
 
 /// <summary>Reintento idempotente (MCP-018). <paramref name="Key"/> identifica herramienta, token y <c>request_id</c>;
 /// <paramref name="Payload"/> es el dato propio del llamador que se devuelve tal cual al repetir. Solo se guardan los

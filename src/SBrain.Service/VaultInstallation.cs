@@ -124,17 +124,106 @@ internal sealed class VaultInstallation : BackgroundService
     /// <summary>Escritura de un agente: se confirma o queda como propuesta según la política del vault (PERM-008).</summary>
     /// <param name="request">Clave de <c>request_id</c> (MCP-018): la idempotencia vive en el estado SQLite del
     /// repositorio, junto al commit o la propuesta, y no en el adaptador MCP.</param>
-    internal Task<VaultSyncWriteResult> SubmitAsync(string repositoryId, VaultOperationRequest operation,
-        VaultSyncRequest? request, CancellationToken cancellationToken) =>
-        GetWriter(repositoryId).SubmitAsync(operation, Validator(repositoryId), request, cancellationToken);
+    /// <param name="expected">Referencias entrantes que se confirmaron, en un borrado o una retirada (MCP-033).</param>
+    internal async Task<VaultSyncWriteResult> SubmitAsync(string repositoryId, VaultOperationRequest operation,
+        VaultSyncRequest? request, CancellationToken cancellationToken,
+        IReadOnlyList<VaultIncomingReference>? expected = null)
+    {
+        var result = await CompleteAsync(repositoryId, await GetWriter(repositoryId).SubmitAsync(operation, Validator(repositoryId),
+            request, cancellationToken, ReadVaults, expected));
+        if (result is not { Outcome: VaultSyncWriteOutcome.Confirmed, Replayed: true, Payload: { } payload } ||
+            operation.Operation != VaultWritePolicies.RenamePage)
+        {
+            return result;
+        }
+        // Un reintento no repite la reescritura de los demás repositorios, pero tampoco da por hecha la que falló.
+        var pending = VaultContentOperations.CountReferences(ReadVaults(), operation.Vault, operation.Slug!).Keys
+            .Where(vault => payload.Contains(vault + ":", StringComparison.Ordinal)).ToArray();
+        return pending.Length == 0 ? result : result with { Incomplete = pending };
+    }
 
-    internal Task<VaultSyncWriteResult> ApproveAsync(VaultProposal proposal, CancellationToken cancellationToken) =>
-        GetWriter(proposal.Repository).ApproveProposalAsync(proposal.Id, Validator(proposal.Repository),
-            _options.RawFileBytes, cancellationToken);
+    /// <summary>Repositorios cuyas páginas no se pueden leer ahora. Mientras haya alguno no se renombra, borra ni retira: no
+    /// se conocen todas las referencias entrantes (VAULT-019, BIN-014).</summary>
+    internal IReadOnlyList<string> UnreadableRepositories() => _repositories
+        .Where(repository => repository.ReadRevision() is not { Error: null }).Select(repository => repository.Id).ToArray();
+
+    /// <summary>Renombra, borra o retira por orden del propietario.</summary>
+    /// <param name="expected">Referencias que se le enseñaron: si han cambiado, el resultado es <c>Stale</c>.</param>
+    internal async Task<VaultSyncWriteResult> ExecuteAsync(string repositoryId, VaultOperationRequest operation,
+        IReadOnlyList<VaultIncomingReference> expected, CancellationToken cancellationToken) =>
+        await CompleteAsync(repositoryId, await GetWriter(repositoryId).ExecuteAsync(operation, Validator(repositoryId),
+            ReadVaults, expected, cancellationToken));
+
+    /// <summary>Si un <c>request_id</c> ya tiene un resultado que repetir (MCP-018).</summary>
+    internal Task<bool> HasResultAsync(string repositoryId, VaultSyncRequest request, CancellationToken cancellationToken) =>
+        GetWriter(repositoryId).HasResultAsync(request, cancellationToken);
+
+    /// <summary>Tras confirmar un renombrado, reescribe los enlaces de los demás repositorios, con un commit en cada uno
+    /// (VAULT-018). Va uno detrás de otro y fuera del turno del primero, para que dos renombrados no se bloqueen entre sí.
+    /// Lo que falle queda como enlaces rotos y se informa; el renombrado ya está hecho y no se puede deshacer.</summary>
+    private async Task<VaultSyncWriteResult> CompleteAsync(string repositoryId, VaultSyncWriteResult result)
+    {
+        if (result is not { Outcome: VaultSyncWriteOutcome.Confirmed, Replayed: false,
+                Operation: { Operation: VaultSyncOperation.Rename, Scope: null, From: { } from, Page: { } page } rename } || from == page)
+        {
+            return result;
+        }
+        var incomplete = new List<string>();
+        // Al resolver un conflicto, el propietario pudo dejar la página con su nombre anterior.
+        if (ReadVaults().FirstOrDefault(item => item.Vault.Name == rename.Vault) is { } renamed &&
+            VaultContentOperations.Exists(renamed, from))
+        {
+            return result;
+        }
+        foreach (var repository in _repositories.Where(repository => repository.Id != repositoryId))
+        {
+            var vaults = ReadVaults();
+            var pending = vaults.Where(item => item.Vault.RepositoryPath == repository.Root).Select(item => item.Vault.Name).ToArray();
+            string? problem;
+            try
+            {
+                // Si mientras tanto se ha vuelto a renombrar o se ha borrado, no se escriben enlaces a un nombre que ya no existe.
+                if (vaults.FirstOrDefault(item => item.Vault.Name == rename.Vault) is { } target &&
+                    !VaultContentOperations.Exists(target, page))
+                {
+                    throw new InvalidOperationException("La página renombrada ya no existe.");
+                }
+                // Sin el token de la petición: el primer commit ya está hecho aunque el cliente se haya ido.
+                var written = await GetWriter(repository.Id).RewriteReferencesAsync(rename, Validator(repository.Id),
+                    CancellationToken.None);
+                problem = written.Outcome is VaultSyncWriteOutcome.Confirmed or VaultSyncWriteOutcome.Unchanged ? null
+                    : string.Join(' ', written.Errors ?? [written.Outcome.ToString()]);
+            }
+            catch (Exception error) when (RepositoryRuntime.IsOperational(error) ||
+                error is InvalidOperationException or ArgumentException or KeyNotFoundException)
+            {
+                problem = error.GetType().Name;
+            }
+            if (problem is not null)
+            {
+                // De un repositorio sin preparar no se conocen los vaults.
+                incomplete.AddRange(pending.Length > 0 ? pending : [repository.Id]);
+                _logger.LogWarning("No se reescribieron en {Repository} los enlaces de un renombrado: {Problem}", repository.Id, problem);
+            }
+        }
+        return incomplete.Count == 0 ? result : result with { Incomplete = incomplete };
+    }
+
+    internal async Task<VaultSyncWriteResult> ApproveAsync(VaultProposal proposal, CancellationToken cancellationToken)
+    {
+        if (proposal.Operation is VaultWritePolicies.RenamePage or VaultWritePolicies.DeletePage or VaultWritePolicies.RetireSource &&
+            UnreadableRepositories() is { Count: > 0 } unreadable)
+        {
+            throw new InvalidOperationException(
+                $"No se conocen todas las referencias entrantes: faltan los repositorios {string.Join(", ", unreadable)}.");
+        }
+        return await CompleteAsync(proposal.Repository, await GetWriter(proposal.Repository).ApproveProposalAsync(proposal.Id,
+            Validator(proposal.Repository), _options.RawFileBytes, cancellationToken, ReadVaults));
+    }
 
     internal Task<VaultProposalReview> ReviewAsync(VaultProposal proposal, CancellationToken cancellationToken) =>
         GetWriter(proposal.Repository).ReviewProposalAsync(proposal.Id, Validator(proposal.Repository),
-            _options.RawFileBytes, cancellationToken);
+            _options.RawFileBytes, cancellationToken, ReadVaults);
 
     /// <summary>Rechaza una propuesta (PERM-024). No necesita el repositorio, que puede no estar disponible o haberse
     /// retirado (PERM-025); si tiene escritor, se hace en su turno para no cruzarse con una aprobación.</summary>
@@ -185,10 +274,10 @@ internal sealed class VaultInstallation : BackgroundService
         SourceRegistration registration, VaultSyncRequest? request, long maxBytes, CancellationToken cancellationToken) =>
         GetWriter(repositoryId).RegisterSourceAsync(vault, registration, request, maxBytes, cancellationToken);
 
-    internal Task<VaultSyncWriteResult> ResolveAsync(string repositoryId, string conflictId, string openedAt,
+    internal async Task<VaultSyncWriteResult> ResolveAsync(string repositoryId, string conflictId, string openedAt,
         IReadOnlyList<VaultSyncChoice> choices, bool confirmDiscard, CancellationToken cancellationToken) =>
-        GetWriter(repositoryId).ResolveAsync(conflictId, openedAt, choices, Validator(repositoryId),
-            confirmDiscard, cancellationToken);
+        await CompleteAsync(repositoryId, await GetWriter(repositoryId).ResolveAsync(conflictId, openedAt, choices,
+            Validator(repositoryId), confirmDiscard, cancellationToken));
 
     private RepositoryRuntime GetRepository(string id) =>
         _repositories.FirstOrDefault(repository => repository.Id == id) ??

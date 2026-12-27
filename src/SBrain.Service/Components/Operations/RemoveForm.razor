@@ -1,0 +1,47 @@
+@inherits OperationForm
+
+@* Borrar una página (UI-044) o retirar una fuente o una imagen (UI-048): enseña las páginas de todos los vaults que se
+   quedarán con una referencia rota y exige escribir el nombre. Se abre con OperationLauncher. *@
+<EditForm Model="this" OnSubmit="AcceptAsync" FormName="borrar-o-retirar">
+    <ModalBody>
+        <OperationProblem Problem="@Problem" Errors="Errors" />
+        @if (Opened is { } opened)
+        {
+            <p>@Text[Retire ? "Retire_Text" : "Delete_Text"] <code>@opened.Impact.Path</code></p>
+            <IncomingReferences References="opened.Impact.References" />
+            <FormField Label="@string.Format(Text[Retire && opened.Impact.CiteKey is not null ? "Confirm_Source" : "Confirm_Type"].Value, opened.Impact.CiteKey ?? opened.Target, opened.Target)"
+                       InputId="confirmar-nombre">
+                <input id="confirmar-nombre" class="form-control" autocomplete="off" spellcheck="false" disabled="@Busy" @bind="_typed" @bind:event="oninput" />
+            </FormField>
+        }
+    </ModalBody>
+    <ModalFooter>
+        <Button Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="Busy" OnClick="Cancel">@Text["Cancel"]</Button>
+        <Button Type="ButtonType.Submit" Color="Color.Danger" Disabled="@(Busy || !CanAccept)" data-sb="operation-accept">@Text[Retire ? "Retire_Accept" : "Delete_Accept"]</Button>
+    </ModalFooter>
+</EditForm>
+
+@code {
+    private string _typed = "";
+
+    [Parameter, EditorRequired] public string Vault { get; set; } = "";
+    [Parameter, EditorRequired] public string Operation { get; set; } = "";
+
+    /// <summary>Slug de la página o ruta del fichero de <c>raw/</c>.</summary>
+    [Parameter, EditorRequired] public string Target { get; set; } = "";
+
+    private bool Retire => Operation == VaultWritePolicies.RetireSource;
+    private bool CanAccept => Opened?.Confirms(_typed) == true;
+
+    protected override void OnInitialized() => Open(Operation, Vault, Target);
+
+    private async Task AcceptAsync()
+    {
+        if (CanAccept)
+        {
+            await ExecuteAsync(null, null, Target);
+            // Si algo ha cambiado, hay que volver a leerlo y a escribir el nombre.
+            _typed = "";
+        }
+    }
+}

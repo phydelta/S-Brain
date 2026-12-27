@@ -4,10 +4,20 @@
 @inject InstallationOptions Options
 @inject IStringLocalizer<ShellTexts> Shell
 @inject IStringLocalizer<SourcesTexts> Text
+@inject IStringLocalizer<OperationsTexts> OperationText
+@inject OperationLauncher Operations
+@inject NavigationManager Navigation
 
 @* Vista de una fuente (UI-030, ING-014, ING-018): sus datos, su página source o que está pendiente, las páginas que la
    citan, el texto extraído por páginas y la descarga del original (SEC-039). *@
-<ViewHeader Title="@(_row?.Source.CiteKey ?? CiteKey ?? "")" Crumbs="_crumbs" />
+<ViewHeader Title="@(_row?.Source.CiteKey ?? CiteKey ?? "")" Crumbs="_crumbs">
+    <Actions>
+        @if (_row is not null)
+        {
+            <Button Variant="ButtonVariant.Outline" Color="Color.Danger" OnClick="RetireAsync" data-sb="retire">@OperationText["Action_Retire"]</Button>
+        }
+    </Actions>
+</ViewHeader>
 
 @if (_row is not { } row)
 {
@@ -137,6 +147,14 @@ else
     private string _vaultTitle = "";
     private SourceTextResult? _text;
     private string? _textError;
+
+    private async Task RetireAsync()
+    {
+        if (await Operations.RetireAsync(VaultName!, _row!.Source.Path))
+        {
+            Navigation.NavigateTo(ShellRoutes.Sources);
+        }
+    }
 
     protected override void OnParametersSet()
     {

@@ -127,7 +127,9 @@ builder.Services.AddSingleton<SourceRegistrar>();
 builder.Services.AddSingleton<ConflictDesk>();
 builder.Services.AddSingleton<ProposalDesk>();
 builder.Services.AddSingleton<RepositoryDesk>();
+builder.Services.AddSingleton<OperationDesk>();
 builder.Services.AddScoped<NewPageLauncher>();
+builder.Services.AddScoped<OperationLauncher>();
 var app = builder.Build();
 app.Use(async (context, next) =>
 {

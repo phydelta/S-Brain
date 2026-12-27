@@ -506,7 +506,7 @@ public sealed partial class VaultSynchronization
             var incoming = paths.ToDictionary(path => path, originalTree.GetValueOrDefault, StringComparer.Ordinal);
             var collisions = Collisions(parentTree, currentTree, incoming);
             collisions.UnionWith(paths.Where(withdrawn.Contains));
-            var vault = VaultCommitMessage.Trailer(info.Trailers, "Vault") ?? Vaults(paths).FirstOrDefault() ?? _options.Id;
+            var vault = VaultCommitMessage.Vault(info.Trailers) ?? Vaults(paths).FirstOrDefault() ?? _options.Id;
             var logs = AppendedLogs(parentTree, originalTree);
             string? obstruction = null;
             if (collisions.Count == 0)

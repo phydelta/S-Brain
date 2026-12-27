@@ -41,6 +41,7 @@ public partial class ProposalView
         {
             case VaultSyncWriteOutcome.Confirmed:
                 Toasts.Show(string.Format(Text["Approved_Ok"].Value, Short(result.Revision)), new ToastOptions { Color = Color.Success });
+                _problem = result.Incomplete is { } incomplete ? string.Format(Text["Approve_Incomplete"].Value, string.Join(", ", incomplete)) : null;
                 break;
             case VaultSyncWriteOutcome.Conflict:
                 _problem = Text["Approve_Conflict"].Value;

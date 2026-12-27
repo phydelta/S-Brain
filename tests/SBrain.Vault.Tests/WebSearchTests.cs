@@ -79,6 +79,7 @@ public sealed class WebSearchTests : BunitContext
         Services.AddLocalization(o => o.ResourcesPath = "Resources");
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
+        Services.AddScoped<OperationLauncher>();
         Services.AddSingleton(s_running.Content);
         Services.AddSingleton(s_running.Installation);
         Services.AddSingleton<IShellData>(new Datos(new ShellVault("personal", "Personal"), new ShellVault("vecino", "Vecino"),
@@ -245,6 +246,7 @@ public sealed class WebSearchTests : BunitContext
         contexto.Services.AddLocalization(o => o.ResourcesPath = "Resources");
         contexto.Services.AddPh4Blazor();
         contexto.Services.AddScoped<NewPageLauncher>();
+        contexto.Services.AddScoped<OperationLauncher>();
         contexto.Services.AddSingleton(s_running.Content);
         contexto.Services.AddSingleton(s_running.Installation);
         contexto.Services.AddSingleton<IShellData>(new Datos(new ShellVault("personal", "Personal"), new ShellVault("vecino", "Vecino")));
