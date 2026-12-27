@@ -115,7 +115,8 @@ La web muestra en todas las vistas, además del transporte inseguro:
   arrancó y el aviso desaparece al corregir el fichero. Los cambios válidos se
   aplican al reiniciar.
 - **Certificado TLS:** caduca en menos de 30 días o ha caducado, o los ficheros
-  nuevos no son válidos o no se corresponden y se sigue con el anterior.
+  nuevos no son válidos, no están vigentes o no se corresponden y se sigue con
+  el anterior.
 - **Copia del estado:** la última falló, tiene más de 48 horas o no se ha hecho
   ninguna.
 

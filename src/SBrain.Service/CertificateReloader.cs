@@ -10,7 +10,6 @@ internal sealed class CertificateReloader(ServiceCertificate initial, string sec
 
     private volatile ServiceCertificate _current = initial;
     private volatile string? _error;
-    private string? _rejected;
 
     internal ServiceCertificate Current => _current;
 
@@ -32,21 +31,21 @@ internal sealed class CertificateReloader(ServiceCertificate initial, string sec
 
     internal void Refresh()
     {
-        string? hash = null;
         try
         {
             var files = ServiceCertificate.ReadFiles(secretsDirectory);
-            hash = files.Hash;
-            if (hash == _rejected)
+            if (files.Hash != _current.ContentHash)
             {
-                return;
-            }
-            if (hash != _current.ContentHash)
-            {
-                _current = ServiceCertificate.Parse(files);
+                var renewed = ServiceCertificate.Parse(files);
+                var now = clock.GetUtcNow().UtcDateTime;
+                if (now < renewed.Certificate!.NotBefore.ToUniversalTime() || now >= renewed.Certificate.NotAfter.ToUniversalTime())
+                {
+                    throw new InvalidOperationException("El certificado de tls.crt ha caducado o todavía no está vigente.");
+                }
+                _current = renewed;
                 logger.LogInformation("Certificado TLS renovado; caduca el {NotAfter:u}.", _current.NotAfter);
             }
-            (_error, _rejected) = (null, null);
+            _error = null;
         }
         // Un fallo imprevisto no debe parar el servicio ni dejar de atender una renovación posterior.
         catch (Exception error)
@@ -56,7 +55,7 @@ internal sealed class CertificateReloader(ServiceCertificate initial, string sec
             {
                 logger.LogWarning(error, "No se usan los ficheros actuales del certificado TLS; sigue el anterior.");
             }
-            (_error, _rejected) = (message, hash);
+            _error = message;
         }
     }
 }

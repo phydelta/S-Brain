@@ -11,6 +11,8 @@ internal sealed class ServiceCertificate
 {
     internal static readonly ServiceCertificate None = new(null, [], "");
 
+    private const string ServerAuthentication = "1.3.6.1.5.5.7.3.1";
+
     private ServiceCertificate(X509Certificate2? certificate, X509Certificate2Collection chain, string contentHash)
     {
         (Certificate, Chain, ContentHash) = (certificate, chain, contentHash);
@@ -59,7 +61,17 @@ internal sealed class ServiceCertificate
         {
             var chain = new X509Certificate2Collection();
             chain.ImportFromPem(files.Certificate);
+            // La importación omite sin error los bloques incompletos: faltaría parte de la cadena.
+            if (chain.Count != files.Certificate.Split("-----BEGIN CERTIFICATE-----").Length - 1)
+            {
+                throw new InvalidOperationException("tls.crt contiene algún certificado incompleto o dañado.");
+            }
             using var pem = X509Certificate2.CreateFromPem(files.Certificate, files.Key);
+            if (pem.Extensions.OfType<X509EnhancedKeyUsageExtension>().Any(usage =>
+                !usage.EnhancedKeyUsages.Cast<Oid>().Any(oid => oid.Value == ServerAuthentication)))
+            {
+                throw new InvalidOperationException("El certificado de tls.crt no sirve para autenticar un servidor.");
+            }
             // Schannel (Windows) no admite la clave efímera de un PEM: se vuelve a importar como PKCS#12.
             return new(X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null), chain, files.Hash);
         }

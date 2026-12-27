@@ -299,11 +299,15 @@ public sealed class InstallationSignalsTests
 
     // ---------- DEP-031 ----------
 
-    private void EscribirCertificado(DateTimeOffset caduca)
+    private void EscribirCertificado(DateTimeOffset caduca, DateTimeOffset? desde = null, string? uso = null)
     {
         using var clave = RSA.Create(2048);
         var solicitud = new CertificateRequest("CN=localhost", clave, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        using var certificado = solicitud.CreateSelfSigned(caduca.AddYears(-1), caduca);
+        if (uso is not null)
+        {
+            solicitud.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(uso)], critical: false));
+        }
+        using var certificado = solicitud.CreateSelfSigned(desde ?? caduca.AddYears(-1), caduca);
         File.WriteAllText(Ruta("tls.crt"), certificado.ExportCertificatePem());
         File.WriteAllText(Ruta("tls.key"), clave.ExportPkcs8PrivateKeyPem());
     }
@@ -395,6 +399,66 @@ public sealed class InstallationSignalsTests
         File.WriteAllText(Ruta("tls.key"), claveInicial);
         recarga.Refresh();
         Assert.AreEqual(inicial.Certificate!.Thumbprint, recarga.Current.Certificate!.Thumbprint);
+    }
+
+    [TestMethod]
+    public void Dep030_NoSustituyeAlAnteriorUnCertificadoCaducadoFuturoDeOtroUsoODanado()
+    {
+        var hoy = DateTimeOffset.UtcNow;
+        EscribirCertificado(hoy.AddDays(10));
+        var inicial = ServiceCertificate.Load(_directorio.FullName);
+        using var recarga = Recarga(inicial);
+        void Rechaza(string motivo)
+        {
+            recarga.Refresh();
+            Assert.AreSame(inicial, recarga.Current);
+            Assert.Contains(motivo, recarga.Error!);
+        }
+
+        EscribirCertificado(hoy.AddDays(-1));
+        Rechaza("caducado");
+        EscribirCertificado(hoy.AddDays(90), desde: hoy.AddDays(1));
+        Rechaza("todavía no está vigente");
+        EscribirCertificado(hoy.AddDays(90), uso: "1.3.6.1.5.5.7.3.2");
+        Rechaza("autenticar un servidor");
+        Assert.ThrowsExactly<InvalidOperationException>(() => ServiceCertificate.Load(_directorio.FullName));
+        EscribirCertificado(hoy.AddDays(90), uso: "1.3.6.1.5.5.7.3.1");
+        var hoja = File.ReadAllText(Ruta("tls.crt"));
+        File.WriteAllText(Ruta("tls.crt"), hoja + "\n" + hoja[..(hoja.Length / 2)]);
+        Rechaza("incompleto");
+
+        File.WriteAllText(Ruta("tls.crt"), hoja);
+        recarga.Refresh();
+        Assert.IsNull(recarga.Error);
+        Assert.AreNotSame(inicial, recarga.Current);
+    }
+
+    // En Windows, .NET guarda los intermedios en el almacén de certificados del usuario: la prueba lo modificaría.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public void Dep023_LaCadenaIntermediaSePresentaAlCliente()
+    {
+        var (desde, hasta) = (DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(60));
+        static CertificateRequest Solicitud(string nombre, RSA clave, bool autoridad)
+        {
+            var solicitud = new CertificateRequest($"CN={nombre}", clave, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            solicitud.CertificateExtensions.Add(new X509BasicConstraintsExtension(autoridad, false, 0, true));
+            return solicitud;
+        }
+
+        using var claveRaiz = RSA.Create(2048);
+        using var claveIntermedia = RSA.Create(2048);
+        using var claveHoja = RSA.Create(2048);
+        using var raiz = Solicitud("raiz de prueba", claveRaiz, true).CreateSelfSigned(desde, hasta);
+        using var intermedioPublico = Solicitud("intermedio de prueba", claveIntermedia, true).Create(raiz, desde, hasta, [1]);
+        using var intermedio = intermedioPublico.CopyWithPrivateKey(claveIntermedia);
+        using var hoja = Solicitud("localhost", claveHoja, false).Create(intermedio, desde, hasta, [2]);
+        File.WriteAllText(Ruta("tls.crt"), hoja.ExportCertificatePem() + "\n" + intermedio.ExportCertificatePem());
+        File.WriteAllText(Ruta("tls.key"), claveHoja.ExportPkcs8PrivateKeyPem());
+
+        var contexto = ServiceCertificate.Load(_directorio.FullName).Context!;
+        Assert.AreEqual(hoja.Thumbprint, contexto.TargetCertificate.Thumbprint);
+        Assert.Contains(intermedio.Thumbprint, contexto.IntermediateCertificates.Select(certificado => certificado.Thumbprint));
     }
 
     [TestMethod]
