@@ -7,7 +7,7 @@
         @if (Metadata.Errors.Count > 0)
         {
             <Alert Color="Color.Danger" HeadingLevel="3">
-<Heading>@Text["Reading_Meta_Invalid"]</Heading>
+<HeadingContent>@Text["Reading_Meta_Invalid"]</HeadingContent>
 <ChildContent>
                 <ul class="mb-0">
                     @foreach (var error in Metadata.Errors)

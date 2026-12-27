@@ -7,9 +7,9 @@ namespace SBrain.Service.Components.Editing;
 
 public sealed partial class PageEditor
 {
-    /// <summary>Espera del editor antes de enviar el texto (ms). El guardado con el teclado espera un poco más para no
+    /// <summary>Espera del editor antes de enviar el texto. El guardado con el teclado espera un poco más para no
     /// perder lo último que se escribió.</summary>
-    private const int EditorDebounce = 150;
+    private static readonly TimeSpan EditorDebounce = TimeSpan.FromMilliseconds(150);
     private const int PreviewDebounce = 250;
 
     private CodeEditor? _editor;
@@ -223,7 +223,7 @@ public sealed partial class PageEditor
     private async Task SaveFromKeyboardAsync()
     {
         // El editor envía el texto tras una pausa: se espera a que llegue lo último que se escribió.
-        await Task.Delay(EditorDebounce + 150);
+        await Task.Delay(EditorDebounce + TimeSpan.FromMilliseconds(150));
         await SaveAsync();
     }
 

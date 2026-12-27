@@ -6,8 +6,8 @@ using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Phydelta.Ph4Blazor;
 using Phydelta.Ph4Blazor.Integrations.Diagrams;
-using Phydelta.Ph4Blazor.Theming;
 using SBrain.Service.Reading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -551,7 +551,7 @@ public sealed class WebReadingTests : BunitContext
     {
         Preparar(s_syntheticRunning);
         var cut = Pagina("personal", "nota-a");
-        Assert.AreEqual("Nota A", cut.Find("h1.text-bold").TextContent);
+        Assert.AreEqual("Nota A", cut.Find("h1").TextContent);
         Assert.AreEqual("/editar/personal/nota-a", cut.Find("a.btn[href^='/editar']").GetAttribute("href"));
         var lateral = cut.Find("aside");
         Assert.AreEqual(Textos["Reading_Side"].Value, lateral.GetAttribute("aria-label"));

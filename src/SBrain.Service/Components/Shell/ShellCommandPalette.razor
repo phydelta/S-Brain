@@ -28,7 +28,7 @@
     /// <summary>Vault actual: la búsqueda de páginas se limita a él; <c>null</c> busca en todos.</summary>
     [Parameter] public string? CurrentVault { get; set; }
 
-    private Task OpenAsync() => _palette is null ? Task.CompletedTask : _palette.OpenAsync();
+    private Task OpenAsync() => _palette is null ? Task.CompletedTask : _palette.ShowAsync();
 
     private IReadOnlyList<PaletteEntry> Destinations()
     {

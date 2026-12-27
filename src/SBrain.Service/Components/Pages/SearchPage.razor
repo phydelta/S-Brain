@@ -74,7 +74,7 @@
     else if (_result.Error is { } error)
     {
         <Alert Color="Color.Danger" HeadingLevel="2">
-            <Heading>@Text["Search_Error"]</Heading>
+            <HeadingContent>@Text["Search_Error"]</HeadingContent>
             <ChildContent>@error.Message <small class="text-body-secondary">(@error.Code)</small></ChildContent>
         </Alert>
     }
@@ -124,7 +124,7 @@
         @if (_page > 1 || _result.HasMore)
         {
             <Pagination CurrentPage="_page" TotalPages="@(_page + (_result.HasMore ? 1 : 0))" CurrentPageChanged="GoToPage"
-                        Alignment="PaginationAlignment.Center" Class="mt-4" />
+                        Alignment="Alignment.Center" Class="mt-4" />
         }
     }
 </div>

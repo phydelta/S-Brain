@@ -10,7 +10,7 @@ Al arrancar, el servicio debe comparar la última versión validada con `Mermaid
 
 La web no usa `Engine/render.mjs`. Dibuja los diagramas con `MermaidDiagram` del paquete `Phydelta.Ph4Blazor.Integrations.Diagrams`, que sirve su propia copia de Mermaid desde el origen de la web, con `securityLevel: 'strict'` y estilos en hojas adoptadas, sin `iframe` ni política propia (ADR-0121). Esa copia **DEBE** ser de la misma versión que fija `Engine/package.json` (DIAG-008); una prueba lo comprueba. Al actualizar Mermaid aquí hay que actualizar también el paquete, y al revés.
 
-El componente no aplica la configuración de `Engine/config.mjs`. Por eso el servicio filtra cada bloque con `MermaidDefinitionFilter` antes de dibujarlo: quita las directivas `%%{…}%%` y la configuración del frontmatter, y solo conserva `title` (DIAG-016). El validador sigue validando el bloque original con `config.mjs`. Ph4Blazor#137 pide que el componente admita la configuración segura; cuando lo haga, el filtro podrá retirarse.
+El servicio filtra cada bloque con `MermaidDefinitionFilter` antes de dibujarlo: quita las directivas `%%{…}%%` y la configuración del frontmatter, y solo conserva `title` (DIAG-016). El validador sigue validando el bloque original con `config.mjs`. Desde la versión 2.0, el componente admite la configuración segura (Ph4Blazor#137), por lo que el filtro podrá retirarse; mientras no se decida, sigue vigente (ADR-0121).
 
 `Engine/render.mjs` y sus pruebas se conservan como render de referencia del núcleo (#20). No se escribe ninguna imagen en el vault.
 

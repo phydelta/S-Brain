@@ -9,12 +9,11 @@ namespace SBrain.Service.Reading;
 /// Filtra la definición de un bloque Mermaid antes de dárselo al componente de Ph4Blazor (DIAG-016): las directivas y la
 /// configuración escritas dentro de un bloque NO DEBEN poder relajar la seguridad ni el modo de render.
 /// <para>
-/// El componente fija <c>securityLevel: 'strict'</c>, pero no admite configuración propia: no aplica la lista
-/// <c>secure</c> ni <c>htmlLabels: false</c> de <c>Engine/config.mjs</c>. Por eso S-Brain retira del texto lo que Mermaid
-/// leería como configuración: toda directiva <c>%%{ … }%%</c> y todo el frontmatter salvo <c>title</c>.
+/// S-Brain retira del texto lo que Mermaid leería como configuración: toda directiva <c>%%{ … }%%</c> y todo el frontmatter salvo <c>title</c>.
 /// </para>
 /// <para>
-/// Esta clase existe solo por DIAG-016 y se retirará cuando Ph4Blazor admita la configuración segura.
+/// Esta clase existe solo por DIAG-016 y podrá retirarse: desde la versión 2.0, Ph4Blazor admite la configuración segura
+/// (<c>AddMermaidDiagrams</c>, Ph4Blazor#137). Hasta que se decida, el filtro sigue vigente (ADR-0121).
 /// </para>
 /// </summary>
 public static class MermaidDefinitionFilter

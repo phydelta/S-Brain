@@ -8,7 +8,7 @@
 @if (_open is null or { Status: PageOpenStatus.VaultMissing })
 {
     <Alert Color="Color.Warning" HeadingLevel="2">
-        <Heading>@Text["Editor_VaultMissing"]</Heading>
+        <HeadingContent>@Text["Editor_VaultMissing"]</HeadingContent>
         <ChildContent><a href="@ShellRoutes.Home">@Text["Editor_VaultMissing_Home"]</a></ChildContent>
     </Alert>
 }
@@ -28,7 +28,7 @@ else
     @if (_errors.Count > 0)
     {
         <Alert Color="Color.Danger" HeadingLevel="2">
-            <Heading>@Text["Editor_SaveFailed"]</Heading>
+            <HeadingContent>@Text["Editor_SaveFailed"]</HeadingContent>
             <ChildContent><ul class="mb-0">@foreach (var error in _errors) { <li>@error</li> }</ul></ChildContent>
         </Alert>
     }
@@ -44,7 +44,7 @@ else
                 </details>
                 <FormField Label="@Text["Editor_Text"]" Help="@Text["Editor_Text_Help"]">
                     <CodeEditor Value="@_text" ValueChanged="TextChangedAsync" @ref="_editor" Language="CodeEditorLanguage.Markdown"
-                                LineWrapping="true" DebounceMilliseconds="@EditorDebounce" Diagnostics="_margin"
+                                LineWrapping="true" Debounce="@EditorDebounce" Diagnostics="_margin"
                                 ReadOnly="_conflict" AriaLabel="@Text["Editor_Text"]" Class="sb-code-editor" />
                 </FormField>
                 <FormField Label="@Text["Editor_Description"]" Help="@string.Format(Text["Editor_Description_Help"].Value, _description.Length, PageEditing.MaxDescription)">

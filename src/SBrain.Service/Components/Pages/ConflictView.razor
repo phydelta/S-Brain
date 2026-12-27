@@ -15,7 +15,7 @@
 
 @if (!_loaded)
 {
-    <Spinner Label="@Text["Conflict_Loading"].Value" data-sb="conflict-loading" />
+    <Spinner AriaLabel="@Text["Conflict_Loading"].Value" data-sb="conflict-loading" />
 }
 else if (_opened is not { Conflict: var conflict })
 {
