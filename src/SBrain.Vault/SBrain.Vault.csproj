@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SBrain.Service" />
+    <InternalsVisibleTo Include="SBrain.Vault.Tests" />
   </ItemGroup>
 
   <ItemGroup>

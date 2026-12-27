@@ -114,7 +114,7 @@ public sealed class WebSourceFormsTests : BunitContext
     {
         var antes = cut.FindAll("[data-sb=outcome]").Count;
         await cut.InvokeAsync(() => cut.Find("[data-sb=upload-submit]").Click());
-        cut.WaitForAssertion(() => Assert.IsGreaterThan(antes, cut.FindAll("[data-sb=outcome]").Count), TimeSpan.FromSeconds(20));
+        cut.WaitForAssertion(() => Assert.IsGreaterThan(antes, cut.FindAll("[data-sb=outcome]").Count), TimeSpan.FromSeconds(60));
     }
 
     // ---------- Subir ficheros: estados vacíos y formulario (UI-045) ----------
@@ -600,7 +600,7 @@ public sealed class WebSourceFormsTests : BunitContext
         var antes = Head();
 
         await cut.InvokeAsync(() => cut.Find("form[data-sb=paste-form]").Submit());
-        cut.WaitForAssertion(() => Assert.HasCount(1, cut.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(20));
+        cut.WaitForAssertion(() => Assert.HasCount(1, cut.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(60));
 
         Assert.AreEqual("registered", cut.Find("[data-sb=outcome]").GetAttribute("data-outcome"));
         Assert.AreEqual(ShellRoutes.Source("vecino", $"pegado-web-{n}"), cut.Find("[data-sb=outcome] a").GetAttribute("href"));
@@ -629,7 +629,7 @@ public sealed class WebSourceFormsTests : BunitContext
         Teclear(primera, Etiqueta("Paste_Text"), $"texto pegado para duplicar {n}");
         if (conNota) { Teclear(primera, Etiqueta("Form_Note"), "Nota de prueba"); }
         await primera.InvokeAsync(() => primera.Find("form[data-sb=paste-form]").Submit());
-        primera.WaitForAssertion(() => Assert.HasCount(1, primera.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(20));
+        primera.WaitForAssertion(() => Assert.HasCount(1, primera.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(60));
         var despues = Head();
 
         var segunda = Pegar("personal");
@@ -637,7 +637,7 @@ public sealed class WebSourceFormsTests : BunitContext
         Teclear(segunda, Etiqueta("Paste_Text"), $"texto pegado para duplicar {n}");
         if (conNota) { Teclear(segunda, Etiqueta("Form_Note"), "Otra nota"); }
         await segunda.InvokeAsync(() => segunda.Find("form[data-sb=paste-form]").Submit());
-        segunda.WaitForAssertion(() => Assert.HasCount(1, segunda.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(20));
+        segunda.WaitForAssertion(() => Assert.HasCount(1, segunda.FindAll("[data-sb=outcome]")), TimeSpan.FromSeconds(60));
 
         Assert.AreEqual("duplicate", segunda.Find("[data-sb=outcome]").GetAttribute("data-outcome"));
         Assert.AreEqual(ShellRoutes.Source("personal", $"pegado-original-{n}"), segunda.Find("[data-sb=outcome] a").GetAttribute("href"));

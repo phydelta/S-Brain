@@ -1,7 +1,10 @@
+using System.Globalization;
+
 namespace SBrain.Vault;
 
 internal sealed class VaultGitFiles(string root, SourceGit git)
 {
+    private const long WikiBatchBytes = 16 * 1024 * 1024;
     private static readonly string[] ExactBytes = ["-c", "core.autocrlf=false"];
 
     internal string? Head()
@@ -46,19 +49,55 @@ internal sealed class VaultGitFiles(string root, SourceGit git)
         return nonRegular ? null : git.Bytes(["cat-file", "blob", metadata[2]]);
     }
 
-    internal IEnumerable<(string Path, byte[] Content)> Wiki(string revision, string vaultName)
+    // Cada lote se lee con un solo proceso y su tamaño acota el contenido que hay a la vez en memoria.
+    internal IEnumerable<(string Path, byte[] Content)> Wiki(string revision, string vaultName,
+        long batchBytes = WikiBatchBytes)
     {
-        foreach (var entry in git.Text("ls-tree", "-rz", revision, "--", $"{vaultName}/wiki")
+        var batch = new List<(string Path, string Oid)>();
+        var batchSize = 0L;
+        foreach (var entry in git.Text("ls-tree", "-rlz", revision, "--", $"{vaultName}/wiki")
                      .Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
             var tab = entry.IndexOf('\t');
-            var metadata = entry[..tab].Split(' ');
+            var metadata = entry[..tab].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             var path = entry[(tab + 1)..];
-            if (metadata[0] is "100644" or "100755" && path.EndsWith(".md", StringComparison.Ordinal))
+            if (metadata[0] is not ("100644" or "100755") || !path.EndsWith(".md", StringComparison.Ordinal))
             {
-                yield return (path[(vaultName.Length + 1)..], git.Bytes(["cat-file", "blob", metadata[2]]));
+                continue;
             }
+
+            // Git no da el tamaño de un objeto que falta en el repositorio.
+            if (!long.TryParse(metadata[3], NumberStyles.None, CultureInfo.InvariantCulture, out var size))
+            {
+                throw new IOException($"Git no pudo leer el objeto de '{path}'.");
+            }
+
+            if (batch.Count > 0 && batchSize + size > batchBytes)
+            {
+                foreach (var page in ReadBatch(batch))
+                {
+                    yield return page;
+                }
+
+                batch.Clear();
+                batchSize = 0;
+            }
+
+            batch.Add((path[(vaultName.Length + 1)..], metadata[2]));
+            batchSize += size;
         }
+
+        foreach (var page in ReadBatch(batch))
+        {
+            yield return page;
+        }
+    }
+
+    private List<(string Path, byte[] Content)> ReadBatch(List<(string Path, string Oid)> batch)
+    {
+        var pages = new List<(string Path, byte[] Content)>(batch.Count);
+        git.ReadBlobs(batch, (path, content) => pages.Add((path, content)));
+        return pages;
     }
 
     internal DiscoveredVault WithConfig(DiscoveredVault vault, string revision)
@@ -128,14 +167,14 @@ internal sealed class VaultGitFiles(string root, SourceGit git)
             if (paths.Length != 0)
             {
                 git.Run([.. ExactBytes, "add", "--force", "--", .. paths]);
-                foreach (var change in changes)
+                var expected = changes.ToDictionary(change => change.File.Path, change => change.Content, StringComparer.Ordinal);
+                git.ReadBlobs(paths.Select(path => (path, $":{path}")).ToArray(), (path, bytes) =>
                 {
-                    var bytes = git.Bytes(["cat-file", "blob", $":{change.File.Path}"]);
-                    if (!bytes.AsSpan().SequenceEqual(change.Content))
+                    if (!bytes.AsSpan().SequenceEqual(expected[path]))
                     {
-                        throw new IOException($"Git no conservó los bytes previstos de '{change.File.Path}'.");
+                        throw new IOException($"Git no conservó los bytes previstos de '{path}'.");
                     }
-                }
+                });
             }
 
             if (commitPrepared is not null && revision is not null && author is not null && date is not null)

@@ -10,6 +10,13 @@ public sealed partial class VaultPages
         var references = new List<VaultReference>();
         var sourceEvidence = new List<SourcePageEvidence>();
         var diagnostics = new List<ReferenceInspectionDiagnostic>();
+        // El grafo lee todas las páginas: se adelantan por lotes para que los enlaces entre vaults no las pidan una a una.
+        foreach (var name in _vaults.Keys)
+        {
+            var scan = GetScan(name, scans)!;
+            scan.ReadAll?.Invoke(scan);
+        }
+
         foreach (var vault in _vaults.Values.OrderBy(item => item.Name, StringComparer.Ordinal))
         {
             var reader = vault == _vault ? this :
