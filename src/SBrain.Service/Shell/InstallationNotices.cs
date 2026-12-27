@@ -62,6 +62,10 @@ internal sealed class InstallationNotices(IInstallationSignalSource source, Time
         }
         if (signals.Certificate is { } certificate)
         {
+            if (certificate.Error is { } certificateError)
+            {
+                notices.Add(new(NoticeKind.InvalidCertificate, ShellRoutes.Status, Detail: certificateError));
+            }
             if (certificate.NotAfter <= now)
             {
                 notices.Add(new(NoticeKind.CertificateExpired, ShellRoutes.Status));

@@ -42,6 +42,7 @@ public enum NoticeKind
     BackupStale,
     BackupMissing,
     InvalidRepositoriesConfiguration,
+    InvalidCertificate,
     CertificateExpiring,
     CertificateExpired
 }
@@ -75,8 +76,9 @@ public sealed record DiskSignal(long FreeBytes, long ReserveBytes);
 /// ninguna.</summary>
 public sealed record BackupSignal(DateTimeOffset? LastRun, bool? LastSucceeded);
 
-/// <summary>Certificado TLS del servicio (DEP-031): su caducidad.</summary>
-public sealed record CertificateSignal(DateTimeOffset NotAfter);
+/// <summary>Certificado TLS del servicio (DEP-031): la caducidad del que está en uso y, si no se pueden usar los ficheros
+/// actuales, por qué (DEP-030).</summary>
+public sealed record CertificateSignal(DateTimeOffset NotAfter, string? Error = null);
 
 /// <summary>Todas las señales de las que salen los avisos (UI-003). Una señal <c>null</c> es una señal que no
 /// se mide o no se pudo leer: no genera aviso.</summary>

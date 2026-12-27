@@ -1,25 +1,40 @@
+using System.Net.Security;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 
 namespace SBrain.Service;
 
-/// <summary>Certificado TLS que sirve Kestrel (DEP-030), o ninguno si se sirve por HTTP. De él sale el aviso de
-/// caducidad (DEP-031), así que siempre se refiere al certificado en uso y no al fichero.</summary>
+/// <summary>Certificado y clave TLS leídos de <c>tls.crt</c> y <c>tls.key</c> (DEP-023, DEP-030), o ninguno si se sirve
+/// por HTTP.</summary>
 internal sealed class ServiceCertificate
 {
-    internal static readonly ServiceCertificate None = new(null, []);
+    internal static readonly ServiceCertificate None = new(null, [], "");
 
-    private ServiceCertificate(X509Certificate2? certificate, X509Certificate2Collection chain) =>
-        (Certificate, Chain) = (certificate, chain);
+    private ServiceCertificate(X509Certificate2? certificate, X509Certificate2Collection chain, string contentHash)
+    {
+        (Certificate, Chain, ContentHash) = (certificate, chain, contentHash);
+        // Sin conexiones para completar la cadena: solo cuenta la que trae el fichero (SEC-007).
+        Context = certificate is null ? null : SslStreamCertificateContext.Create(certificate, chain, offline: true);
+    }
 
     internal X509Certificate2? Certificate { get; }
 
     /// <summary>Contenido completo de <c>tls.crt</c>, con la cadena intermedia (DEP-023).</summary>
     internal X509Certificate2Collection Chain { get; }
 
+    /// <summary>Lo que presenta Kestrel en cada conexión.</summary>
+    internal SslStreamCertificateContext? Context { get; }
+
+    /// <summary>Resumen de los dos ficheros, para saber si han cambiado.</summary>
+    internal string ContentHash { get; }
+
     internal DateTimeOffset? NotAfter => Certificate is null ? null : new DateTimeOffset(Certificate.NotAfter);
 
-    internal static ServiceCertificate Load(string secretsDirectory)
+    internal static ServiceCertificate Load(string secretsDirectory) => Parse(ReadFiles(secretsDirectory));
+
+    /// <exception cref="InvalidOperationException">Falta alguno de los ficheros o no se puede leer.</exception>
+    internal static CertificateFiles ReadFiles(string secretsDirectory)
     {
         var certificateFile = Path.Combine(secretsDirectory, "tls.crt");
         var keyFile = Path.Combine(secretsDirectory, "tls.key");
@@ -29,16 +44,36 @@ internal sealed class ServiceCertificate
         }
         try
         {
+            return new(File.ReadAllText(certificateFile), File.ReadAllText(keyFile));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            throw new InvalidOperationException($"No se pueden leer {certificateFile} y {keyFile}.", error);
+        }
+    }
+
+    /// <exception cref="InvalidOperationException">No son un certificado y una clave válidos que se correspondan.</exception>
+    internal static ServiceCertificate Parse(CertificateFiles files)
+    {
+        try
+        {
             var chain = new X509Certificate2Collection();
-            chain.ImportFromPemFile(certificateFile);
-            using var pem = X509Certificate2.CreateFromPemFile(certificateFile, keyFile);
+            chain.ImportFromPem(files.Certificate);
+            using var pem = X509Certificate2.CreateFromPem(files.Certificate, files.Key);
             // Schannel (Windows) no admite la clave efímera de un PEM: se vuelve a importar como PKCS#12.
-            return new(X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null), chain);
+            return new(X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null), chain, files.Hash);
         }
         catch (CryptographicException error)
         {
             throw new InvalidOperationException(
-                $"{certificateFile} y {keyFile} no son un certificado y una clave PEM válidos que se correspondan.", error);
+                "tls.crt y tls.key no son un certificado y una clave PEM válidos que se correspondan.", error);
         }
     }
+}
+
+internal sealed class CertificateFiles(string certificate, string key)
+{
+    internal string Certificate { get; } = certificate;
+    internal string Key { get; } = key;
+    internal string Hash { get; } = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(certificate + '\0' + key)));
 }
