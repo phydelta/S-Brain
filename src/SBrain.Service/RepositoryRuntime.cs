@@ -5,7 +5,7 @@ namespace SBrain.Service;
 
 internal sealed class RepositoryRuntime(
     RepositoryOptions options, InstallationOptions installation, string database, TimeProvider clock, ILogger logger,
-    Action revisionChanged)
+    Action revisionChanged, Func<string?> storageProblem)
 {
     private readonly string _root = Path.Combine(installation.DataDirectory, "repos", options.Id);
     private readonly Lock _derivedGate = new();
@@ -41,15 +41,23 @@ internal sealed class RepositoryRuntime(
             }
             catch (Exception error) when (IsOperational(error))
             {
+                if (error is StorageFullException)
+                {
+                    // No es un fallo del remoto: se reintenta pronto, para clonar en cuanto haya espacio (NFR-026).
+                    delaySeconds = Math.Min(installation.SyncIntervalSeconds, installation.SyncRetryMaxSeconds);
+                }
                 var delay = TimeSpan.FromSeconds(delaySeconds);
                 var rejected = GitCredentials.IsRejection(error.Message);
-                _failure = new(error is UnusableCloneException ? error.Message : rejected ? GitCredentials.Rejected(options.Credential, error.Message)
+                _failure = new(error is UnusableCloneException or StorageFullException ? error.Message : rejected ? GitCredentials.Rejected(options.Credential, error.Message)
                     : GitCredentials.Problem(options, installation.SecretsDirectory) ??
                     GitCredentials.HostKeyProblem(error.Message) ?? "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
                 logger.LogWarning("No se pudo iniciar o mantener la sincronización de {Repository} ({ErrorType}).",
                     Id, error.GetType().Name);
                 await Task.Delay(delay, clock, stopping);
-                delaySeconds = (int)Math.Min(2L * delaySeconds, installation.SyncRetryMaxSeconds);
+                if (error is not StorageFullException)
+                {
+                    delaySeconds = (int)Math.Min(2L * delaySeconds, installation.SyncRetryMaxSeconds);
+                }
             }
         }
     }
@@ -58,7 +66,7 @@ internal sealed class RepositoryRuntime(
     {
         try
         {
-            var sync = installation.Synchronization(options);
+            var sync = installation.Synchronization(options) with { StorageProblem = storageProblem };
             if (!Directory.Exists(_root))
             {
                 return VaultSynchronization.Clone(options.Remote, _root, database, sync, Prepare, clock, stopping);

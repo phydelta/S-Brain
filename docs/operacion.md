@@ -110,7 +110,8 @@ La web muestra en todas las vistas, además del transporte inseguro:
 - **Repositorio no disponible:** entre otros motivos, la clave del servidor SSH
   no figura en `known_hosts` o no coincide.
 - **Espacio libre:** por debajo de la reserva, el mayor de `storage.reserve_gib`
-  (2 GiB por defecto) y `storage.reserve_percent` (5 % del volumen).
+  (2 GiB por defecto) y `storage.reserve_percent` (5 % del volumen). Mientras
+  dure, [no se admiten escrituras](#reserva-de-disco).
 - **`repos.yaml` no válido:** el servicio sigue con la última configuración
   válida y el aviso desaparece al corregir el fichero.
 - **Repositorio retirado:** tenía commits sin publicar. Vea
@@ -120,6 +121,27 @@ La web muestra en todas las vistas, además del transporte inseguro:
   el anterior.
 - **Copia del estado:** la última falló, tiene más de 48 horas o no se ha hecho
   ninguna.
+
+### Reserva de disco
+
+Con el volumen de `/data` por debajo de la reserva, el servicio sigue sirviendo
+las lecturas y las búsquedas, pero no escribe en los repositorios ni en la base
+del estado:
+
+- La web, la API y MCP rechazan con `storage-full` (HTTP 507) guardar páginas,
+  registrar fuentes, resolver conflictos, crear vaults, ejecutar
+  el lint, emitir tokens y crear bundles a petición. Repetir una escritura ya
+  confirmada con el mismo `request_id` devuelve su resultado.
+- La sincronización se detiene: no llegan cambios del remoto ni se publican los
+  commits pendientes, que se conservan. Tampoco se clona un repositorio nuevo.
+- Sigue funcionando lo que exige el propio servicio: iniciar sesión, cambiar la
+  contraseña, revocar tokens, la copia del estado, los índices de búsqueda, el
+  bundle de un repositorio que se retira y las subidas temporales de la API, que
+  se borran al usarlas o al cabo de una hora.
+
+Libere espacio o amplíe el volumen. No hace falta reiniciar: las escrituras se
+admiten en cuanto hay espacio, y la sincronización se reanuda en el siguiente
+intento, como mucho `sync.interval_seconds` después (60 segundos por defecto).
 
 ## Copias y restauración
 

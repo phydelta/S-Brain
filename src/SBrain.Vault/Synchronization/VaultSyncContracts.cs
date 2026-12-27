@@ -15,10 +15,15 @@ public sealed record VaultSyncCommit(
     string? Token = null, string? Proposal = null, IReadOnlyList<string>? AdditionalVaults = null);
 
 /// <param name="Access">Credencial del remoto; sin ella, Git usa la configuración de la máquina.</param>
+/// <param name="StorageProblem">Motivo por el que ahora no se puede escribir, o <c>null</c>. Se consulta en cada escritura y
+/// antes de clonar o sincronizar (NFR-026); sin él, se escribe siempre.</param>
 public sealed record VaultSyncOptions(
     string Id, string Branch, int IntervalSeconds = 60, int RetryMaxSeconds = 900,
     string OwnerName = "Propietario", string OwnerEmail = "owner@s-brain.invalid", string Remote = "origin",
-    VaultRemoteAccess? Access = null);
+    VaultRemoteAccess? Access = null, Func<string?>? StorageProblem = null);
+
+/// <summary>No se admiten escrituras porque el volumen de datos está por debajo de la reserva (NFR-026).</summary>
+public sealed class StorageFullException(string message) : IOException(message);
 
 /// <summary>Ruta relativa al repositorio; un contenido nulo representa la eliminación.</summary>
 public sealed record VaultSyncEdit(string Path, byte[]? Content);

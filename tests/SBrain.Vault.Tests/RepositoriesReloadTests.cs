@@ -20,6 +20,13 @@ public sealed class RepositoriesReloadTests
     private readonly VaultInstallationTests.RelojManual _reloj = new();
     private InstallationState _estado = null!;
     private VaultInstallation _host = null!;
+    private readonly Volumen _volumen = new();
+
+    private sealed class Volumen : IVolumeSpace
+    {
+        internal volatile bool Bajo;
+        public (long Free, long Total) Read(string path) => (Bajo ? 0 : 1L << 40, 1L << 40);
+    }
 
     private string Datos => Path.Combine(_raiz, "data");
     private string Fichero => Path.Combine(_raiz, "repos.yaml");
@@ -91,8 +98,11 @@ public sealed class RepositoriesReloadTests
         var escrita = await _host.WriteAsync("repo-a", Escritura(escritor.Revision, "Pendiente"), CancellationToken.None);
         Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, escrita.Outcome, string.Join("; ", escrita.Errors ?? []));
 
+        // El bundle se crea aunque el disco esté bajo la reserva: es lo que evita perder los commits (NFR-026).
+        _volumen.Bajo = true;
         Configurar(B);
         await EsperarAsync(() => _host.Retired() is [{ Bundle: not null }], "bundle de repo-a");
+        _volumen.Bajo = false;
         CollectionAssert.AreEqual(new[] { "beta" }, Vaults());
         Assert.AreSame(estable, _host.Repositories.Single(), "El que no cambia no se reinicia.");
         await Assert.ThrowsExactlyAsync<KeyNotFoundException>(() =>
@@ -263,7 +273,7 @@ public sealed class RepositoriesReloadTests
         Configurar(repositorios);
         var opciones = InstallationOptions.Load(Fichero, Path.Combine(_raiz, "settings.yaml"), Datos, _raiz);
         _estado = new(Datos);
-        _host = new(opciones, _estado, _reloj, NullLogger<VaultInstallation>.Instance);
+        _host = new(opciones, _estado, _reloj, NullLogger<VaultInstallation>.Instance, volume: _volumen);
         await _host.StartAsync(CancellationToken.None);
     }
 

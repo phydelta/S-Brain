@@ -74,6 +74,7 @@ internal static partial class ServiceApi
                     ApiErrors.Result("too-large", "La petición supera el tamaño admitido."),
                 BadHttpRequestException => ApiErrors.Result("invalid-arguments", "El cuerpo de la petición no cumple el esquema."),
                 FileNotFoundException => ApiErrors.Result("not-found", "El contenido solicitado no está disponible."),
+                StorageFullException => ApiErrors.Result("storage-full", error.Message),
                 IOException => ApiErrors.Result("vault-unavailable", "No se pudo leer el contenido del repositorio."),
                 _ => ApiErrors.Result("internal", "No se pudo completar la operación.")
             };
@@ -175,6 +176,10 @@ internal static partial class ServiceApi
                     return MissingVault(candidates.Length);
                 }
                 var state = await installation.Lint.RequestAsync(cancellationToken);
+                if (state.Error == VaultInstallation.StorageFull)
+                {
+                    return ApiErrors.Result("storage-full", state.Error);
+                }
                 if (state.Error is not null || state.Snapshot is null ||
                     !state.Snapshot.Commits.TryGetValue(candidates[0], out var commit))
                 {
@@ -187,7 +192,8 @@ internal static partial class ServiceApi
                         .Select(finding => finding.Details?.GetValueOrDefault("rule")).OfType<string>()
                         .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
                     state.Snapshot.ComputedAt));
-            }), "run_lint", StatusCodes.Status404NotFound, StatusCodes.Status503ServiceUnavailable);
+            }), "run_lint", StatusCodes.Status404NotFound, StatusCodes.Status503ServiceUnavailable,
+            StatusCodes.Status507InsufficientStorage);
 
         Describe<LintFindingsResponse>(routes.MapPost("/ops/get_lint_findings",
             (LintFindingsRequest request, VaultInstallation installation, ApiCursor cursor, ApiResponses responses) =>
@@ -234,7 +240,7 @@ internal static partial class ServiceApi
                 (root, current, changes, token) => Answer(VaultOperationChanges.Ingest(root, request.Vault, current,
                     request.Base, request.Source, request.Summary, changes, token, Today(clock))), WithAnswer)),
             "submit_ingest", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
-            StatusCodes.Status503ServiceUnavailable);
+            StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
 
         Describe<OperationResponse>(routes.MapPost("/ops/archive_answer", (ArchiveRequest request,
                 HttpContext context, VaultInstallation installation, TimeProvider clock, CancellationToken cancellationToken) =>
@@ -243,7 +249,7 @@ internal static partial class ServiceApi
                 (root, current, changes, token) => Answer(VaultOperationChanges.Query(root, request.Vault, current,
                     request.Base, request.Question, changes, token, Today(clock))), WithAnswer)),
             "archive_answer", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
-            StatusCodes.Status503ServiceUnavailable);
+            StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
 
         MapContent(routes, contractVersion);
     }

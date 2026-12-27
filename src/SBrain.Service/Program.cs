@@ -193,7 +193,8 @@ app.MapGet("/owner/agents", (InstallationState state) =>
     Results.Ok(state.ListAgents())).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
     .AddAuthenticationSchemes("OwnerCookie"));
 
-app.MapPost("/owner/agents", async (HttpContext context, InstallationState state, TimeProvider clock) =>
+app.MapPost("/owner/agents", async (HttpContext context, InstallationState state, VaultInstallation installation,
+    TimeProvider clock) =>
 {
     var form = await context.Request.ReadFormAsync();
     var name = form["name"].ToString();
@@ -208,6 +209,10 @@ app.MapPost("/owner/agents", async (HttpContext context, InstallationState state
     if (name.Length is < 1 or > 64 || expiry == -1)
     {
         return Results.BadRequest(new { error = "invalid-arguments" });
+    }
+    if (installation.StorageProblem() is not null)
+    {
+        return StorageFull();
     }
     try
     {
@@ -273,6 +278,10 @@ app.MapPost("/owner/repositories/{id}/bundle", async (string id, VaultInstallati
         var path = await installation.BundlePendingAsync(id, cancellationToken);
         return path is null ? Results.Ok(new { bundle = (string?)null }) : Results.Ok(new { bundle = path });
     }
+    catch (StorageFullException)
+    {
+        return StorageFull();
+    }
     catch (Exception error) when (error is IOException or KeyNotFoundException)
     {
         return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
@@ -293,6 +302,10 @@ app.MapPost("/owner/repositories/{id}/adopt", async (string id, HttpContext cont
         var bundle = await installation.AdoptRemoteAsync(id, true, cancellationToken);
         return Results.Ok(new { bundle });
     }
+    catch (StorageFullException)
+    {
+        return StorageFull();
+    }
     catch (InvalidOperationException)
     {
         return Results.Conflict(new { error = "adoption-requires-stopped-sync" });
@@ -303,3 +316,6 @@ app.MapPost("/owner/repositories/{id}/adopt", async (string id, HttpContext cont
 app.MapRazorComponents<SBrain.Service.Components.App>()
     .AddInteractiveServerRenderMode();
 await app.RunAsync();
+
+static IResult StorageFull() =>
+    Results.Json(new { error = "storage-full" }, statusCode: StatusCodes.Status507InsufficientStorage);

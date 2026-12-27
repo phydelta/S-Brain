@@ -7,6 +7,10 @@ internal sealed class VaultInstallation : BackgroundService
     /// <summary>Un cambio se aplica tras leerlo igual dos veces seguidas: como mucho, 30 segundos (DEP-028).</summary>
     internal static readonly TimeSpan ReloadInterval = TimeSpan.FromSeconds(15);
 
+    /// <summary>Mensaje de <c>storage-full</c> (NFR-026, MCP-016).</summary>
+    internal const string StorageFull = "El espacio libre del volumen de datos está por debajo de la reserva: " +
+        "se puede seguir leyendo, pero no se admiten escrituras hasta que se libere espacio.";
+
     private readonly InstallationOptions _options;
     private readonly InstallationState _state;
     private readonly ILogger _logger;
@@ -18,21 +22,39 @@ internal sealed class VaultInstallation : BackgroundService
     private readonly TimeSpan _retry;
     private readonly InstallationLint _lint;
     private readonly IMermaidValidator? _mermaid;
+    private readonly IVolumeSpace _volume;
     private volatile bool _ready;
 
     public VaultInstallation(InstallationOptions options, InstallationState state, TimeProvider clock,
-        ILogger<VaultInstallation> logger, IMermaidValidator? mermaid = null)
+        ILogger<VaultInstallation> logger, IMermaidValidator? mermaid = null, IVolumeSpace? volume = null)
     {
+        _volume = volume ?? new VolumeSpace();
         (_options, _state, _logger) = (options, state, logger);
         _clock = clock;
         _mermaid = mermaid;
         _retry = TimeSpan.FromSeconds(options.SyncIntervalSeconds);
         _repositories = options.Repositories.Select(Create).ToArray();
-        _lint = new(() => _repositories, state, options, clock, mermaid, logger);
+        _lint = new(() => _repositories, state, options, clock, mermaid, logger, StorageProblem);
     }
 
     private RepositoryRuntime Create(RepositoryOptions repository) =>
-        new(repository, _options, _state.Database, _clock, _logger, NotifyChange);
+        new(repository, _options, _state.Database, _clock, _logger, NotifyChange, StorageProblem);
+
+    /// <summary>Motivo para rechazar una escritura (NFR-026), o <c>null</c> si hay espacio. Se mide cada vez, para volver a
+    /// escribir en cuanto se libera. Si no se puede medir, se admite: el aviso de la web tampoco tiene el dato.</summary>
+    internal string? StorageProblem()
+    {
+        try
+        {
+            var (free, total) = _volume.Read(_options.DataDirectory);
+            return free < _options.StorageReserveBytes(total) ? StorageFull : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _logger.LogWarning("No se pudo medir el espacio libre del volumen de datos ({ErrorType}).", error.GetType().Name);
+            return null;
+        }
+    }
 
     internal bool Ready => _ready;
     internal IReadOnlyList<RepositoryRuntime> Repositories => _repositories;
