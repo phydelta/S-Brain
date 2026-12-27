@@ -277,6 +277,32 @@ public sealed partial class WebLoginTests
     }
 
     [TestMethod]
+    [Description("Issue #77: la web enlaza el CSS aislado de los componentes antes de sbrain.css y sirve la hoja y sus @import")]
+    public async Task Issue77_LaWebEnlazaYSirveElCssAisladoDeLosComponentes()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync(conRecursosEstaticos: true, entorno: "Development");
+        var (respuesta, html) = await servicio.GetAsync("/login");
+        using var _ = respuesta;
+        var hojas = Referencias().Matches(html).Where(m => m.Groups[1].Value == "link")
+            .Select(m => WebUtility.HtmlDecode(m.Groups[2].Value)).ToList();
+        var aislada = hojas.FindIndex(u => Regex.IsMatch(u, @"SBrain\.Service(\.\w+)?\.styles\.css$"));
+        var propia = hojas.FindIndex(u => Regex.IsMatch(u, @"sbrain(\.\w+)?\.css$"));
+        Assert.IsGreaterThanOrEqualTo(0, aislada, $"Sin la hoja del CSS aislado: {string.Join(", ", hojas)}");
+        Assert.IsGreaterThan(aislada, propia, "sbrain.css ajusta el CSS aislado: debe ir después.");
+
+        var direccion = new Uri(new Uri(servicio.Origen + "/"), hojas[aislada]);
+        var importadas = Regex.Matches(await servicio.Cliente.GetStringAsync(direccion), @"@import\s+'([^']+)'")
+            .Select(m => new Uri(direccion, m.Groups[1].Value)).ToList();
+        foreach (var paquete in new[] { "Icons", "Integrations.CodeEditor", "Integrations.Diagrams" })
+        {
+            var hoja = importadas.SingleOrDefault(u => u.AbsolutePath.Contains($"/_content/Phydelta.Ph4Blazor.{paquete}/", StringComparison.Ordinal));
+            Assert.IsNotNull(hoja, $"La hoja no importa el CSS de {paquete}.");
+            using var recurso = await servicio.Cliente.GetAsync(hoja);
+            Assert.AreEqual(HttpStatusCode.OK, recurso.StatusCode, hoja.AbsolutePath);
+        }
+    }
+
+    [TestMethod]
     public async Task Sec010_SinContrasenaFijadaMuestraLaNotaYNingunFormulario()
     {
         await using var servicio = await ServicioWeb.IniciarAsync(fijarContrasena: false);

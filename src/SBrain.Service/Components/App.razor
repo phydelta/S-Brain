@@ -7,6 +7,8 @@
     <meta property="csp-nonce" nonce="@Nonce" />
     
     <Phydelta.Ph4Blazor.Themes.Bootstrap.ThemeHead Nonce="@Nonce" />
+    @* CSS aislado de los componentes de Ph4Blazor (editor, iconos, diagramas); antes de sbrain.css, que lo ajusta. *@
+    <link rel="stylesheet" href="@Assets["SBrain.Service.styles.css"]" />
     <link rel="stylesheet" href="@Assets["sbrain.css"]" />
     <HeadOutlet @rendermode="PageRenderMode" />
 </head>
