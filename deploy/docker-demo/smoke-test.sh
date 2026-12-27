@@ -59,6 +59,16 @@ fi
 module="/_content/Phydelta.Ph4Blazor.Integrations.Diagrams/MermaidDiagram.razor.js"
 curl -fsS -o /dev/null "$base$module" || fail "el servicio no sirve $module"
 
+echo "== CSS aislado de los componentes"
+sheet="$(grep -oE 'href="[^"]*SBrain\.Service[^"]*\.styles\.css"' "$work/login.html" | head -n 1 | cut -d'"' -f2 || true)"
+[ -n "$sheet" ] || fail "/login no enlaza SBrain.Service.styles.css"
+curl -fsS "$base/${sheet#/}" -o "$work/styles.css" || fail "el servicio no sirve $sheet"
+imports="$(grep -oE "_content/[^'\"]+\.css" "$work/styles.css" || true)"
+[ -n "$imports" ] || fail "$sheet no importa el CSS de los paquetes"
+for import in $imports; do
+  curl -fsS -o /dev/null "$base/$import" || fail "el servicio no sirve $import"
+done
+
 echo "== Imagen sin credenciales de NuGet"
 image="$("${compose[@]}" images -q s-brain | head -n 1)"
 found="$(docker run --rm --entrypoint sh "$image" -c \
