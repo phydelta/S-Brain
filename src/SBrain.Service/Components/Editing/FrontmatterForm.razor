@@ -5,7 +5,7 @@
 @if (!Available)
 {
     <Alert Color="Color.Warning" HeadingLevel="3">
-        <Heading>@Text["Form_Unavailable"]</Heading>
+        <HeadingContent>@Text["Form_Unavailable"]</HeadingContent>
         <ChildContent>@Text[Problem == "missing" ? "Form_Unavailable_Missing" : "Form_Unavailable_Invalid"]</ChildContent>
     </Alert>
 }
@@ -74,8 +74,8 @@ else
                 <div class="col-12">
                     <FormField Label="@Label("source")" Help="@Text["Form_Source_Help"]">
                         <Select TItem="RefOption" TValue="string" Items="Options.Sources" @bind-Value="Draft.Source"
-                                @bind-Value:after="Changed" ValueSelector="@(option => option.Value)"
-                                TextSelector="@(option => option.Text)" Clearable="true"
+                                @bind-Value:after="Changed" ItemValue="@(option => option.Value)"
+                                ItemText="@(option => option.Text)" Clearable="true"
                                 Placeholder="@Text["Form_Pick_Source"]" />
                         <FieldProblems Field="source" Issues="Issues" />
                     </FormField>
@@ -85,7 +85,7 @@ else
                 <FormField Label="@Label("sources")" Help="@Text["Form_Sources_Help"]">
                     <MultiSelect TItem="RefOption" TValue="string" Items="@(WithCurrent(Options.Sources, Draft.Sources))"
                                  @bind-Value="Draft.Sources" @bind-Value:after="Changed"
-                                 ValueSelector="@(option => option.Value)" TextSelector="@(option => option.Text)"
+                                 ItemValue="@(option => option.Value)" ItemText="@(option => option.Text)"
                                  Placeholder="@Text["Form_Pick_Source"]" />
                     <FieldProblems Field="sources" Issues="Issues" />
                 </FormField>
@@ -94,7 +94,7 @@ else
                 <FormField Label="@Label("based_on")" Help="@Text["Form_BasedOn_Help"]">
                     <MultiSelect TItem="RefOption" TValue="string" Items="@(WithCurrent(Options.Pages, Draft.BasedOn))"
                                  @bind-Value="Draft.BasedOn" @bind-Value:after="Changed"
-                                 ValueSelector="@(option => option.Value)" TextSelector="@(option => option.Text)"
+                                 ItemValue="@(option => option.Value)" ItemText="@(option => option.Text)"
                                  Placeholder="@Text["Form_Pick_Page"]" />
                     <FieldProblems Field="based_on" Issues="Issues" />
                 </FormField>

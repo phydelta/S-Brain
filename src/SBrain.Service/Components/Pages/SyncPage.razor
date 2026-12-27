@@ -21,7 +21,7 @@
 
 @if (!_loaded)
 {
-    <Spinner Label="@Text["Sync_Loading"].Value" data-sb="sync-loading" />
+    <Spinner AriaLabel="@Text["Sync_Loading"].Value" data-sb="sync-loading" />
 }
 else if (_repositories.Count == 0)
 {

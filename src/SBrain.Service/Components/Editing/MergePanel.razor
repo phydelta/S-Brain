@@ -8,7 +8,7 @@
     @if (CurrentText is null)
     {
         <Alert Color="Color.Warning" HeadingLevel="2">
-            <Heading>@Text["Merge_Gone"]</Heading>
+            <HeadingContent>@Text["Merge_Gone"]</HeadingContent>
             <ChildContent>
                 <p>@Text["Merge_Gone_Help"]</p>
                 <Button OnClick="() => OnSaveAsNew.InvokeAsync()">@Text["Merge_SaveAsNew"]</Button>
@@ -18,7 +18,7 @@
     else
     {
         <Alert Color="Color.Warning" HeadingLevel="2">
-            <Heading>@Text["Merge_Title"]</Heading>
+            <HeadingContent>@Text["Merge_Title"]</HeadingContent>
             <ChildContent>@Text["Merge_Help"]</ChildContent>
         </Alert>
         <MergeView BaseText="@BaseText" LeftText="@CurrentText" RightText="@MineText"

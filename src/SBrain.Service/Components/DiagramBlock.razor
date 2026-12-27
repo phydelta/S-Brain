@@ -3,7 +3,7 @@
 @inject IStringLocalizer<ReadingTexts> Text
 
 @* Diagrama Mermaid de una página (DIAG-015 a DIAG-019). Lo dibuja el componente de Ph4Blazor en el documento principal
-   (ADR-0121), con securityLevel 'strict'. Como ese componente no admite configuración, la definición pasa antes por
+   (ADR-0121), con securityLevel 'strict'. La definición pasa antes por
    MermaidDefinitionFilter, que retira directivas y configuración del bloque (DIAG-016). Si no se puede dibujar, se muestra
    el código fuente y el motivo (DIAG-017); la página sigue con normalidad. *@
 <figure class="sb-diagram" role="group" aria-label="@Title">

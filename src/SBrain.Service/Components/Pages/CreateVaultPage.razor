@@ -25,7 +25,7 @@ else
             <p class="mb-0">@_rejection</p>
         </Alert>
     }
-    <Wizard EditContext="_context" FormName="crear-vault" OnFinish="FinishAsync" @bind-CurrentStep="_step" FinishText="@Text["Create_Submit"].Value"
+    <Wizard EditContext="_context" FormName="crear-vault" OnFinish="FinishAsync" @bind-ActiveIndex="_step" FinishText="@Text["Create_Submit"].Value"
             data-sb="create-wizard">
         <WizardStep Title="@Text["Create_Step_Repository"].Value">
             <FormField Label="@Text["Create_Repository"]" Help="@Text["Create_Repository_Help"]">

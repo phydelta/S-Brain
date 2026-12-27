@@ -75,7 +75,7 @@ builder.Services.AddLocalization(localization => localization.ResourcesPath = "R
 // en claro u oscuro sin parpadeo.
 builder.Services.AddPh4Blazor()
     .AddBootstrapTheme()
-    .ReadThemeCookie((provider, name) =>
+    .UseThemeCookie((provider, name) =>
         provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Cookies[name]);
 // Datos del marco común de la web (UI-002, UI-003), tras interfaces para poder simularlos en las pruebas.
 builder.Services.AddSingleton<IShellData, ShellData>();

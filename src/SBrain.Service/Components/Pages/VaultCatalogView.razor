@@ -9,7 +9,7 @@
 @if (_rows is null)
 {
     <Alert Color="Color.Warning" HeadingLevel="2">
-<Heading>@Text["Reading_Vault_NotFound"]</Heading>
+<HeadingContent>@Text["Reading_Vault_NotFound"]</HeadingContent>
 <ChildContent>
         <a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a>
     </ChildContent>
@@ -20,8 +20,8 @@ else
     <div class="row g-4">
         <div class="col-12 col-xl-4">
             <h2 class="h5">@Text["Reading_Index_Folders"]</h2>
-            <TreeView TItem="CatalogNode" Items="_tree" ChildrenSelector="node => node.Children" TextSelector="node => node.Name"
-                      ItemHref="node => node.Href" @bind-ExpandedItems="_expanded" Label="@Text["Reading_Index_Folders"].Value">
+            <TreeView TItem="CatalogNode" Items="_tree" ItemChildren="node => node.Children" ItemText="node => node.Name"
+                      ItemHref="node => node.Href" @bind-ExpandedItems="_expanded" AriaLabel="@Text["Reading_Index_Folders"].Value">
                 <IconTemplate Context="node">
                     <Icon Source="@(node.IsFolder ? FeatherIcons.Folder : FeatherIcons.FileText)" />
                 </IconTemplate>
