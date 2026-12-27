@@ -1,0 +1,169 @@
+@page "/hallazgos"
+@attribute [Authorize]
+@inject LintDesk Desk
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<LintTexts> Text
+@inject IStringLocalizer<ReadingTexts> ReadingText
+
+@* Panel de lint (LINT-034, LINT-035): resumen por vault y hallazgos deterministas y semánticos con los filtros de
+   LINT-033. Los aceptados y los cerrados no se ven salvo que se pidan. *@
+<ViewHeader Title="@Shell["Nav_Lint"].Value" Subtitle="@Text["Subtitle"].Value">
+    <Actions>
+        <Button OnClick="RunAsync" Loading="_running" Disabled="_running" data-sb="run-lint">@Text["Run"]</Button>
+    </Actions>
+</ViewHeader>
+
+@if (_problem is not null)
+{
+    <Alert Color="Color.Danger" role="alert">@_problem</Alert>
+}
+<div class="table-responsive mb-4">
+    <table class="table table-sm" data-sb="lint-summary">
+        <thead>
+            <tr>
+                <th scope="col">@Text["Filter_Vault"]</th>
+                @foreach (var severity in Severity.All)
+                {
+                    <th scope="col">@ReadingText["Reading_Severity_" + severity]</th>
+                }
+                <th scope="col">@Text["LastClose"]</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var summary in _summaries)
+            {
+                <tr @key="summary.Vault">
+                    <th scope="row"><a href="@ShellRoutes.Lint(summary.Vault)">@summary.Title</a></th>
+                    @foreach (var severity in Severity.All)
+                    {
+                        <td>@summary.Counts.GetValueOrDefault(severity)</td>
+                    }
+                    <td>@(summary.LastClose is { } closed ? SourceRows.Date(closed) : Text["LastClose_Never"].Value)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="small text-body-secondary" data-sb="lint-date">
+    @(Desk.Status.Snapshot is { } snapshot ? string.Format(Text["ComputedAt"].Value, SourceRows.Date(snapshot.ComputedAt)) : Text["NotComputed"].Value)
+    @Desk.Status.Error
+</p>
+
+<div class="row g-3 mb-4" role="search" aria-label="@Text["Filters"]">
+    <div class="col-12 col-sm-6 col-lg-3"><FormField Label="@Text["Filter_Vault"]" InputId="lint-vault" BottomMargin="false">
+        <select id="lint-vault" class="form-select" @bind="_vault" @bind:after="Refresh">
+            <option value="">@Text["All"]</option>
+            @foreach (var summary in _summaries) { <option value="@summary.Vault">@summary.Title</option> }
+        </select></FormField></div>
+    <div class="col-12 col-sm-6 col-lg-3"><FormField Label="@Text["Filter_Kind"]" InputId="lint-clase" BottomMargin="false">
+        <select id="lint-clase" class="form-select" @bind="_kind" @bind:after="Refresh">
+            <option value="">@Text["All"]</option>
+            <option value="deterministic">@Text["Kind_deterministic"]</option>
+            <option value="semantic">@Text["Kind_semantic"]</option>
+        </select></FormField></div>
+    <div class="col-12 col-sm-6 col-lg-3"><FormField Label="@Text["Filter_Severity"]" InputId="lint-severidad" BottomMargin="false">
+        <select id="lint-severidad" class="form-select" @bind="_severity" @bind:after="Refresh">
+            <option value="">@Text["All"]</option>
+            @foreach (var severity in Severity.All) { <option value="@severity">@ReadingText["Reading_Severity_One_" + severity]</option> }
+        </select></FormField></div>
+    <div class="col-12 col-sm-6 col-lg-3"><FormField Label="@Text["Filter_State"]" InputId="lint-estado" BottomMargin="false">
+        <select id="lint-estado" class="form-select" @bind="_state" @bind:after="Refresh">
+            <option value="">@Text["State_Current"]</option>
+            <option value="open">@Text["State_open"]</option>
+            <option value="resolved">@Text["State_resolved"]</option>
+            <option value="discarded">@Text["State_discarded"]</option>
+        </select></FormField></div>
+    <div class="col-12 col-sm-6"><FormField Label="@Text["Filter_Rule"]" InputId="lint-regla" BottomMargin="false">
+        <select id="lint-regla" class="form-select" @bind="_rule" @bind:after="Refresh">
+            <option value="">@Text["All"]</option>
+            @foreach (var rule in _rules) { <option value="@rule">@rule — @LintDesk.Describe(rule)</option> }
+        </select></FormField></div>
+    <div class="col-12 col-sm-6"><FormField Label="@Text["Filter_Page"]" Help="@Text["Filter_Page_Help"]" InputId="lint-pagina" BottomMargin="false">
+        <input id="lint-pagina" class="form-control" autocomplete="off" @bind="_page" @bind:after="Refresh" /></FormField></div>
+    <div class="col-12 d-flex flex-wrap gap-4">
+        <FormSwitch Value="_accepted" ValueChanged="@(value => { _accepted = value; Refresh(); })" ValueExpression="() => _accepted"
+                    Label="@Text["Show_Accepted"].Value" data-sb="show-accepted" />
+        <FormSwitch Value="_outdated" ValueChanged="@(value => { _outdated = value; Refresh(); })" ValueExpression="() => _outdated"
+                    Label="@Text["Show_Outdated"].Value" />
+    </div>
+</div>
+
+<h2 class="h5" role="status" data-sb="lint-count">@string.Format(Text["Count"].Value, _findings.Count)</h2>
+@if (_findings.Count == 0)
+{
+    <EmptyState HeadingLevel="3" Title="@Text["Empty_Title"].Value" Description="@Text["Empty_Text"].Value" />
+}
+else
+{
+    @foreach (var finding in _findings.Skip((_current - 1) * PageSize).Take(PageSize))
+    {
+        <FindingCard @key="finding.Id" Finding="finding" ShowVault="true" OnChanged="Load" />
+    }
+    @if (_findings.Count > PageSize)
+    {
+        <Pagination @bind-CurrentPage="_current" TotalPages="@((_findings.Count + PageSize - 1) / PageSize)" Alignment="Alignment.Center" />
+    }
+}
+
+@code {
+    private const int PageSize = 25;
+
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+    [SupplyParameterFromQuery(Name = "pagina")] private string? PageName { get; set; }
+
+    private string _vault = "", _kind = "", _severity = "", _state = "", _rule = "", _page = "";
+    private bool _accepted, _outdated = true, _running;
+    private int _current = 1;
+    private string? _problem, _loaded;
+    private IReadOnlyList<LintFinding> _all = [], _findings = [];
+    private IReadOnlyList<LintSummary> _summaries = [];
+    private IReadOnlyList<string> _rules = [];
+
+    protected override void OnParametersSet()
+    {
+        var key = $"{VaultName}|{PageName}";
+        if (key != _loaded)
+        {
+            (_loaded, _vault, _page) = (key, VaultName ?? "", PageName ?? "");
+            Load();
+        }
+    }
+
+    private void Load()
+    {
+        _all = Desk.All();
+        _summaries = Desk.Summaries(_all);
+        _rules = _all.Select(finding => finding.Rule).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var page = _current;
+        Refresh();
+        _current = Math.Clamp(page, 1, Math.Max(1, (_findings.Count + PageSize - 1) / PageSize));
+    }
+
+    private void Refresh()
+    {
+        static string[]? One(string value) => value.Trim() is { Length: > 0 } text ? [text] : null;
+        _findings = LintListing.Filter(_all, new(One(_vault), One(_rule), _kind.Length == 0 ? null : _kind, One(_severity), One(_page),
+                One(_state), _accepted, _outdated))
+            .OrderBy(finding => Severity.OrderOf(finding.Severity)).ThenBy(finding => finding.Vault, StringComparer.Ordinal)
+            .ThenBy(finding => finding.Rule, StringComparer.Ordinal).ThenBy(finding => finding.Path, StringComparer.Ordinal).ToArray();
+        _current = 1;
+    }
+
+    private async Task RunAsync()
+    {
+        (_running, _problem) = (true, null);
+        try
+        {
+            _problem = (await Desk.RunAsync(CancellationToken.None)).Error;
+        }
+        catch (OperationCanceledException)
+        {
+            _problem = Text["Failed"].Value;
+        }
+        finally
+        {
+            _running = false;
+        }
+        Load();
+    }
+}

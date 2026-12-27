@@ -189,18 +189,18 @@ public sealed class PageRendererTests
     private static readonly HashSet<string> AllowedTags = new(StringComparer.OrdinalIgnoreCase)
     {
         "p", "h1", "h2", "h3", "h4", "h5", "h6", "a", "ul", "ol", "li", "table", "thead", "tbody", "tfoot", "tr", "th", "td",
-        "blockquote", "pre", "code", "em", "strong", "del", "hr", "br", "span", "div", "sup", "sub", "input"
+        "blockquote", "pre", "code", "em", "strong", "del", "hr", "br", "span", "div", "sup", "sub", "input", "img"
     };
 
     private static readonly HashSet<string> AllowedAttributes = new(StringComparer.OrdinalIgnoreCase)
     {
         "id", "class", "lang", "title", "aria-label", "aria-hidden", "tabindex", "data-sb-preview", "href", "rel",
-        "type", "disabled", "checked"
+        "type", "disabled", "checked", "src", "alt", "loading"
     };
 
     /// <summary>Lista cerrada de SEC-036: solo estos elementos y atributos, sin <c>style</c> ni manejadores <c>on*</c>, enlaces
-    /// solo a <c>http</c>, <c>https</c>, <c>mailto</c> o a la propia web, los externos con <c>rel</c> seguro y las casillas
-    /// siempre deshabilitadas. Devuelve las violaciones encontradas (vacío = el HTML es seguro).</summary>
+    /// solo a <c>http</c>, <c>https</c>, <c>mailto</c> o a la propia web, los externos con <c>rel</c> seguro, las imágenes
+    /// solo desde la descarga aislada del propio vault (UI-047) y las casillas siempre deshabilitadas. Devuelve las violaciones encontradas (vacío = el HTML es seguro).</summary>
     internal static List<string> Violations(string html)
     {
         var problems = new List<string>();
@@ -231,6 +231,11 @@ public sealed class PageRendererTests
                 {
                     problems.Add($"enlace externo sin rel=noopener: {href}");
                 }
+            }
+            if (element.HasAttribute("src") && (element.LocalName != "img" || element.GetAttribute("src") is not { } source ||
+                !source.StartsWith("/owner/images/", StringComparison.Ordinal) || source.Contains("..", StringComparison.Ordinal)))
+            {
+                problems.Add($"imagen o recurso ajeno a la web: {element.GetAttribute("src")}");
             }
             if (element.LocalName == "input" && (element.GetAttribute("type") != "checkbox" || !element.HasAttribute("disabled")))
             {
@@ -620,13 +625,13 @@ public sealed class PageRendererTests
     }
 
     [TestMethod]
-    [Description("Issue #42, UI-015: las imágenes embebidas del vault no se cargan en la vista y las que faltan se marcan rotas")]
-    public void Ui015_LasImagenesEmbebidasNoSeCarganYLasQueFaltanSeMarcanRotas()
+    [Description("Issue #42, UI-015: UI-047: las imágenes embebidas del vault se cargan desde su descarga aislada y las que faltan se marcan rotas")]
+    public void Ui015_LasImagenesEmbebidasSeCarganYLasQueFaltanSeMarcanRotas()
     {
         var raiz = Inicio();
-        Assert.IsEmpty(raiz.QuerySelectorAll("img"));
-        var presente = raiz.QuerySelector("span.sb-embed:not(.sb-broken)")!;
-        Assert.AreEqual("plano.svg", presente.TextContent);
+        var presente = Assert.ContainsSingle(raiz.QuerySelectorAll("img").ToArray());
+        Assert.AreEqual("/owner/images/personal/plano.svg", presente.GetAttribute("src"));
+        Assert.AreEqual("plano.svg", presente.GetAttribute("alt"));
         var ausente = raiz.QuerySelector("span.sb-embed.sb-broken")!;
         Assert.AreEqual("falta.png", ausente.TextContent);
         Assert.AreEqual("⚠", ausente.NextElementSibling!.TextContent);

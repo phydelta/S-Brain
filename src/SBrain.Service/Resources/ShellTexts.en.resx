@@ -71,4 +71,17 @@
   <data name="Nav_Index" xml:space="preserve"><value>Index</value></data>
   <data name="Nav_Timeline" xml:space="preserve"><value>Timeline</value></data>
   <data name="Palette_Action_NewPage" xml:space="preserve"><value>New page</value></data>
+  <data name="Nav_Pages" xml:space="preserve"><value>Pages by type</value></data>
+  <data name="Nav_Graph" xml:space="preserve"><value>Graph</value></data>
+  <data name="Nav_Unreviewed" xml:space="preserve"><value>Unreviewed</value></data>
+  <data name="Nav_Rules" xml:space="preserve"><value>Vault rules</value></data>
+  <data name="Nav_Lint" xml:space="preserve"><value>Findings</value></data>
+  <data name="Nav_Installation" xml:space="preserve"><value>Installation</value></data>
+  <data name="Language_Label" xml:space="preserve"><value>Interface language</value></data>
+  <data name="Home_Empty" xml:space="preserve"><value>No vaults are available.</value></data>
+  <data name="Home_Pages" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="Home_Index" xml:space="preserve"><value>Search index: {0}</value></data>
+  <data name="Home_Index_Current" xml:space="preserve"><value>up to date</value></data>
+  <data name="Home_Index_Outdated" xml:space="preserve"><value>out of date</value></data>
+  <data name="Home_Index_Unavailable" xml:space="preserve"><value>unavailable</value></data>
 </root>

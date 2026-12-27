@@ -99,6 +99,27 @@ public sealed partial class VaultSynchronizationTests
     }
 
     [TestMethod]
+    [Description("FM-021: una revisión sin publicar no se aplica a la versión de la página que llega del remoto")]
+    [DataRow(A, false)]
+    [DataRow(B, true)]
+    public async Task Replay_UnaRevisionSoloValeParaLaVersionQueVioElPropietario(string cambiada, bool sigue)
+    {
+        using var repo = new Fixture();
+        var slug = Path.GetFileNameWithoutExtension(A);
+        await repo.Write(A, "del agente", actor: VaultSyncActor.Agent);
+        var marca = await repo.Sync.WriteAsync(new(repo.Sync.Revision, new(VaultSyncOperation.Review, "personal", Page: slug), []), Valid);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, marca.Outcome);
+        // El remoto parte del mismo contenido de A y cambia una de las dos páginas.
+        repo.External("igual", (A, "del agente"), (B, "otra"));
+        repo.External("remoto", (cambiada, "versión nueva"));
+
+        await repo.Sync.SyncNowAsync();
+
+        Assert.IsEmpty(repo.Sync.ListConflicts().Where(item => cambiada == B));
+        Assert.AreEqual(sigue, Git(repo.Clone, "log", "--format=%B").Contains($"S-Brain-Reviewed: {slug}"));
+    }
+
+    [TestMethod]
     public async Task Replay_ConservaAutorYMensajeRecalculaIndiceAnexaLogYTraduceBase()
     {
         using var repo = new Fixture();

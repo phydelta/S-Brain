@@ -24,6 +24,8 @@ internal sealed class VaultInstallation : BackgroundService
     private readonly IMermaidValidator? _mermaid;
     private readonly IVolumeSpace _volume;
     private readonly VaultProposalStore _proposals;
+    private readonly SemanticLint _semantic;
+    private readonly SearchStatistics _searches;
     private volatile bool _ready;
 
     public VaultInstallation(InstallationOptions options, InstallationState state, TimeProvider clock,
@@ -34,6 +36,8 @@ internal sealed class VaultInstallation : BackgroundService
         _clock = clock;
         _mermaid = mermaid;
         _proposals = new(state.Database);
+        _semantic = new(state.Database, clock);
+        _searches = new(state.Database, clock);
         _retry = TimeSpan.FromSeconds(options.SyncIntervalSeconds);
         _repositories = options.Repositories.Select(Create).ToArray();
         _lint = new(() => _repositories, state, options, clock, mermaid, logger, StorageProblem);
@@ -64,6 +68,12 @@ internal sealed class VaultInstallation : BackgroundService
 
     /// <summary>Propuestas de toda la instalación, también las de repositorios no disponibles o retirados (PERM-025).</summary>
     internal VaultProposalStore Proposals => _proposals;
+
+    /// <summary>Hallazgos y cierres del lint semántico (LINT-027).</summary>
+    internal SemanticLint Semantic => _semantic;
+
+    /// <summary>Búsquedas de los últimos 30 días (SRCH-027).</summary>
+    internal IReadOnlyList<SearchUsage> SearchUsage() => _searches.Read();
 
     private void NotifyChange() => _lint.RevisionsChanged();
 
@@ -513,9 +523,12 @@ internal sealed class VaultInstallation : BackgroundService
         }
     }
 
-    internal VaultSearchResult Search(VaultSearchRequest request) => Search(request, _ => request.Offset, out _);
+    /// <param name="count">Falso en las sugerencias mientras se escribe, que no son búsquedas completas (SRCH-027).</param>
+    internal VaultSearchResult Search(VaultSearchRequest request, bool count = true) =>
+        Search(request, _ => request.Offset, out _, count);
 
-    internal VaultSearchResult Search(VaultSearchRequest request, Func<string, int?> readOffset, out string version)
+    internal VaultSearchResult Search(VaultSearchRequest request, Func<string, int?> readOffset, out string version,
+        bool count = true)
     {
         var available = new List<VaultSearchTarget>();
         version = "";
@@ -542,8 +555,27 @@ internal sealed class VaultInstallation : BackgroundService
         version = string.Join('\n', available
             .Where(target => request.Vaults is null || request.Vaults.Contains(target.Index.Vault, StringComparer.Ordinal))
             .OrderBy(target => target.Index.Vault, StringComparer.Ordinal).Select(target => $"{target.Index.Vault}:{target.Commit}"));
-        return readOffset(version) is { } offset ? VaultSearch.Query(available, request with { Offset = offset })
-            : new([], false, new("invalid-arguments", "El cursor no es válido para esta búsqueda o revisión."));
+        if (readOffset(version) is not { } offset)
+        {
+            return new([], false, new("invalid-arguments", "El cursor no es válido para esta búsqueda o revisión."));
+        }
+        var result = VaultSearch.Query(available, request with { Offset = offset });
+        // Pasar de página sigue siendo la misma búsqueda.
+        if (count && offset == 0 && result.Error is null)
+        {
+            try
+            {
+                _searches.Record(available.Select(target => target.Index.Vault)
+                    .Where(name => request.Vaults is null || request.Vaults.Contains(name, StringComparer.Ordinal)).ToArray(),
+                    result.Results.Count == 0);
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException error)
+            {
+                // Una estadística que no se puede guardar no impide buscar.
+                _logger.LogWarning("No se pudo contar una búsqueda ({ErrorType}).", error.GetType().Name);
+            }
+        }
+        return result;
     }
 }
 

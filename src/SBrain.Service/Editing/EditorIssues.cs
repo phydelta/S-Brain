@@ -1,3 +1,5 @@
+using System.Globalization;
+using Microsoft.Extensions.Localization;
 using Phydelta.Ph4Blazor.Integrations.CodeEditor;
 using SBrain.Vault;
 
@@ -47,9 +49,21 @@ public static class EditorIssues
             .ThenBy(issue => issue.Code, StringComparer.Ordinal).ToArray();
     }
 
+    /// <summary>Texto de un problema en el idioma de la interfaz (UI-008). El núcleo los redacta en español; en otro idioma se
+    /// traducen por su código y, si no lo conoce, se deja el original.</summary>
+    public static string Message(this IStringLocalizer<EditingTexts> text, EditorIssue issue)
+    {
+        if (CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ||
+            text["Issue_" + issue.Code] is not { ResourceNotFound: false } known)
+        {
+            return issue.Message;
+        }
+        return issue.Field is null ? known.Value : $"{issue.Field}: {known.Value}";
+    }
+
     /// <summary>Marcas del margen del editor para los problemas que están en el texto.</summary>
-    public static IReadOnlyList<CodeDiagnostic> ToMargin(IEnumerable<EditorIssue> issues) =>
+    public static IReadOnlyList<CodeDiagnostic> ToMargin(IEnumerable<EditorIssue> issues, IStringLocalizer<EditingTexts>? text = null) =>
         [.. issues.Where(issue => issue.Line is not null).Select(issue => new CodeDiagnostic(issue.Line!.Value,
-            issue.Column ?? 1, issue.Message, issue.Severity == EditorIssueSeverity.Error
+            issue.Column ?? 1, text is null ? issue.Message : text.Message(issue), issue.Severity == EditorIssueSeverity.Error
                 ? CodeDiagnosticSeverity.Error : CodeDiagnosticSeverity.Warning))];
 }

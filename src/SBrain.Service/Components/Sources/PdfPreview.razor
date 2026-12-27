@@ -1,0 +1,125 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IStringLocalizer<SourcesTexts> Text
+
+@* Previsualización de un PDF con PDF.js servido por el sistema (UI-031, ADR-0092): dibuja una página en un lienzo, sin ejecutar
+   el JavaScript del PDF. Su texto extraído está en la misma vista, así que el lienzo no es la única forma de leerlo. *@
+<section data-sb="pdf-preview" aria-label="@Text["Preview_Title"]">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Disabled="@(_page <= 1)" OnClick="() => GoAsync(_page - 1)">@Text["Pdf_Previous"]</Button>
+        <span role="status" data-sb="pdf-page">@(_pages == 0 ? Text["Pdf_Loading"].Value : string.Format(Text["Pdf_Page"].Value, _page, _pages))</span>
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Disabled="@(_page >= _pages)" OnClick="() => GoAsync(_page + 1)">@Text["Pdf_Next"]</Button>
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="@(_pages == 0 || _zoom <= 0.5)" OnClick="() => ZoomAsync(_zoom / 1.25)" aria-label="@Text["Pdf_ZoomOut"]">−</Button>
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="@(_pages == 0 || _zoom >= 4)" OnClick="() => ZoomAsync(_zoom * 1.25)" aria-label="@Text["Pdf_ZoomIn"]">+</Button>
+    </div>
+    @if (_failed)
+    {
+        <Alert Color="Color.Warning">@Text["Pdf_Failed"]</Alert>
+    }
+    <div class="sb-pdf" tabindex="0" role="group" aria-label="@Text["Preview_Title"]" hidden="@_failed">
+        <canvas @ref="_canvas" role="img" aria-label="@string.Format(Text["Pdf_Page"].Value, _page, _pages)"></canvas>
+    </div>
+</section>
+
+@code {
+    internal const string ModulePath = "./Components/Sources/PdfPreview.razor.js";
+
+    private ElementReference _canvas;
+    private IJSObjectReference? _module, _viewer;
+    private string? _opened;
+    private int _page = 1, _pages;
+    private double _zoom = 1;
+    private bool _failed;
+
+    /// <summary>Dirección del original en el propio servicio.</summary>
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_opened == Url)
+        {
+            return;
+        }
+        (_opened, _page, _pages, _failed) = (Url, 1, 0, false);
+        try
+        {
+            await CloseAsync();
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            _viewer = await _module.InvokeAsync<IJSObjectReference>("open", _canvas, Url);
+            _pages = await _viewer.InvokeAsync<int>("pages");
+            await _viewer.InvokeVoidAsync("show", _page, _zoom);
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+        catch (JSException)
+        {
+            _failed = true;
+        }
+        StateHasChanged();
+    }
+
+    private async Task GoAsync(int page)
+    {
+        _page = Math.Clamp(page, 1, Math.Max(1, _pages));
+        await ShowAsync();
+    }
+
+    private async Task ZoomAsync(double zoom)
+    {
+        _zoom = zoom;
+        await ShowAsync();
+    }
+
+    private async Task ShowAsync()
+    {
+        try
+        {
+            if (_viewer is not null)
+            {
+                await _viewer.InvokeVoidAsync("show", _page, _zoom);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (JSException)
+        {
+            _failed = true;
+        }
+    }
+
+    private async ValueTask CloseAsync()
+    {
+        if (_viewer is not null)
+        {
+            var viewer = _viewer;
+            _viewer = null;
+            try
+            {
+                await viewer.InvokeVoidAsync("dispose");
+                await viewer.DisposeAsync();
+            }
+            catch (Exception error) when (error is JSDisconnectedException or JSException)
+            {
+                // La página se ha cerrado: el navegador ya ha liberado el visor.
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await CloseAsync();
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception error) when (error is JSDisconnectedException or JSException)
+        {
+        }
+    }
+}

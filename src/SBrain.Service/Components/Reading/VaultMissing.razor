@@ -1,0 +1,6 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+<Alert Color="Color.Warning" HeadingLevel="2">
+    <HeadingContent>@Text["Reading_Vault_NotFound"]</HeadingContent>
+    <ChildContent><a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a></ChildContent>
+</Alert>

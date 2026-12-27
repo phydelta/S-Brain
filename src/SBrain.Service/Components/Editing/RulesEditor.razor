@@ -1,0 +1,171 @@
+@inject VaultRulesEditing Editing
+@inject ToastService Toasts
+@inject ConfirmService Confirm
+@inject IStringLocalizer<EditingTexts> Text
+@inject IStringLocalizer<ShellTexts> ShellText
+
+@* Editor de un fichero de reglas (UI-049): el mismo editor, base y choque que las páginas (UI-039 a UI-041). *@
+<Hotkey Keys="Mod+S" Group="@ShellText["Hotkey_Group_Editing"]" Description="@ShellText["Hotkey_Save"]"
+        AllowInInputs="true" OnPressed="SaveFromKeyboardAsync" Enabled="_available" />
+@if (!_available)
+{
+    <VaultMissing />
+}
+else
+{
+    <UnsavedChanges Key="@($"reglas/{Vault}/{Path}")" Draft="Draft" OnRestore="Restore" />
+    @if (_conflict is { } conflict)
+    {
+        <MergePanel BaseText="@_original" CurrentText="@(conflict.CurrentText ?? "")" MineText="@_text" OnResolved="Resolve" />
+    }
+    @if (_errors.Count > 0)
+    {
+        <Alert Color="Color.Danger" HeadingLevel="2">
+            <HeadingContent>@Text["Editor_SaveFailed"]</HeadingContent>
+            <ChildContent><ul class="mb-0">@foreach (var error in _errors) { <li>@error</li> }</ul></ChildContent>
+        </Alert>
+    }
+    <div class="d-flex flex-wrap justify-content-end gap-2 mb-2">
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="@(!Dirty || Blocked)" OnClick="DiscardAsync">@Text["Toolbar_Discard"]</Button>
+        <Button Size="Size.Small" Variant="ButtonVariant.Outline" Disabled="Blocked" OnClick="Validate" data-sb="rules-validate">@Text["Toolbar_Validate"]</Button>
+        <Button Size="Size.Small" Disabled="Blocked" Loading="_saving" OnClick="SaveAsync" data-sb="rules-save">@Text["Toolbar_Save"]</Button>
+    </div>
+    <FormField Label="@Path" Help="@Text["Rules_Help_" + (Path == VaultFiles.Marker ? "Config" : "Agents")]">
+        <CodeEditor @ref="_editor" Value="@_text" ValueChanged="@(value => _text = value)" Language="@(Path == VaultFiles.Marker ? CodeEditorLanguage.Yaml : CodeEditorLanguage.Markdown)"
+                    LineWrapping="true" Debounce="PageEditor.EditorDebounce" Diagnostics="EditorIssues.ToMargin(_issues, Text)" ReadOnly="@(_conflict is not null)"
+                    AriaLabel="@Path" Class="sb-code-editor" />
+    </FormField>
+    <FormField Label="@Text["Editor_Description"]" Help="@string.Format(Text["Editor_Description_Help"].Value, _description.Length, PageEditing.MaxDescription)">
+        <FormInput @bind-Value="_description" maxlength="@PageEditing.MaxDescription" />
+    </FormField>
+    @if (_issues.Count > 0)
+    {
+        <section aria-label="@Text["Editor_Issues"]" data-sb="rules-issues">
+            <h2 class="h6">@Text["Editor_Issues"] (@_issues.Count)</h2>
+            <ul class="list-unstyled mb-0">
+                @foreach (var issue in _issues)
+                {
+                    <li class="@(issue.Severity == EditorIssueSeverity.Error ? "text-danger" : "text-warning")">
+                        <button type="button" class="btn btn-link p-0 align-baseline" @onclick="() => GoToAsync(issue)">@string.Format(Text["Editor_Line"].Value, issue.Line)</button>
+                        @Text.Message(issue)
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    private CodeEditor? _editor;
+    private bool _available, _saving;
+    private string? _loaded;
+    private string _base = "", _text = "", _saved = "", _original = "", _description = "";
+    private EditorSaveResult? _conflict;
+    private IReadOnlyList<EditorIssue> _issues = [];
+    private IReadOnlyList<string> _errors = [];
+
+    [Parameter, EditorRequired] public string Vault { get; set; } = "";
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    private bool Dirty => _text != _saved;
+    private bool Blocked => _saving || _conflict is not null;
+    private EditorDraft? Draft => Dirty ? new(_base, _original, _text, _description, DateTimeOffset.UtcNow) : null;
+
+    protected override void OnParametersSet()
+    {
+        if (_loaded == Vault + "/" + Path)
+        {
+            return;
+        }
+        (_loaded, _conflict, _issues, _errors, _description) = (Vault + "/" + Path, null, [], [], "");
+        if (Editing.Open(Vault, Path) is { } opened)
+        {
+            (_available, _base) = (true, opened.Base);
+            _text = _saved = _original = opened.Text.ReplaceLineEndings("\n");
+        }
+        else
+        {
+            _available = false;
+        }
+    }
+
+    private void Restore(EditorDraft draft) =>
+        (_base, _original, _text, _description) = (draft.Base, draft.Original, draft.Text, draft.Description);
+
+    private void Validate()
+    {
+        _issues = VaultRulesEditing.Validate(Path, _text);
+        var errors = _issues.Count(issue => issue.Severity == EditorIssueSeverity.Error);
+        Toasts.Show(errors == 0 ? Text["Validate_Ok"].Value : string.Format(Text["Validate_Errors"].Value, errors),
+            new ToastOptions { Color = errors == 0 ? Color.Success : Color.Danger });
+    }
+
+    private async Task SaveFromKeyboardAsync()
+    {
+        await Task.Delay(PageEditor.EditorDebounce + TimeSpan.FromMilliseconds(150));
+        await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (Blocked)
+        {
+            return;
+        }
+        (_saving, _errors) = (true, []);
+        try
+        {
+            // Lo que se escriba mientras se guarda sigue siendo un cambio sin guardar.
+            var sent = _text;
+            var result = await Editing.SaveAsync(Vault, Path, _base, sent, _description);
+            _issues = result.Issues;
+            switch (result.Outcome)
+            {
+                case EditorSaveOutcome.Saved or EditorSaveOutcome.Unchanged:
+                    (_base, _saved, _original, _description) = (result.Revision ?? _base, sent, sent, "");
+                    Toasts.Show(Text[result.Outcome == EditorSaveOutcome.Saved ? "Save_Ok" : "Save_Unchanged"].Value, new ToastOptions { Color = Color.Success });
+                    break;
+                case EditorSaveOutcome.Stale:
+                    _conflict = result;
+                    break;
+                case EditorSaveOutcome.Invalid:
+                    Toasts.Show(Text["Save_Invalid"].Value, new ToastOptions { Color = Color.Danger });
+                    break;
+                default:
+                    _errors = result.Errors is { Count: > 0 } errors ? errors : [Text["Save_Failed"].Value];
+                    break;
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private void Resolve(string text)
+    {
+        var current = (_conflict!.CurrentText ?? "").ReplaceLineEndings("\n");
+        (_text, _base, _original, _saved, _conflict) = (text, _conflict.CurrentBase ?? _base, current, current, null);
+        Toasts.Show(Text["Merge_Resolved"].Value, new ToastOptions { Color = Color.Info });
+    }
+
+    private async Task DiscardAsync()
+    {
+        if (await Confirm.ConfirmAsync(new ConfirmOptions
+            {
+                Title = Text["Discard_Title"].Value, Message = Text["Discard_Message"].Value,
+                ConfirmText = Text["Discard_Confirm"].Value, CancelText = Text["Cancel"].Value, Color = Color.Danger
+            }))
+        {
+            (_text, _issues, _errors) = (_saved, [], []);
+        }
+    }
+
+    private async Task GoToAsync(EditorIssue issue)
+    {
+        if (_editor is not null)
+        {
+            await _editor.GoToLineAsync(issue.Line ?? 1, 1);
+        }
+    }
+}

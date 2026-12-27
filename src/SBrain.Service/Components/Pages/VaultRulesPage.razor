@@ -1,0 +1,29 @@
+@page "/vault/{vaultName}/reglas"
+@attribute [Authorize]
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Reglas y configuración del vault (UI-049). El trabajo está en Editing/RulesEditor. *@
+<ViewHeader Title="@Text["Rules_Title"].Value" Subtitle="@Text["Rules_Subtitle"].Value"
+            Crumbs="@([new BreadcrumbItemModel(vaultName ?? "", ShellRoutes.Vault(vaultName ?? ""))])" />
+<nav class="mb-3" aria-label="@Text["Rules_Files"]">
+    <ul class="nav nav-tabs">
+        @foreach (var file in VaultRulesEditing.Files)
+        {
+            <li class="nav-item" @key="file">
+                <a class="nav-link @(file == _file ? "active" : "")" aria-current="@(file == _file ? "page" : null)"
+                   href="@(ShellRoutes.VaultRules(vaultName ?? "") + (file == VaultRulesEditing.Files[0] ? "" : "?fichero=" + file))">@file</a>
+            </li>
+        }
+    </ul>
+</nav>
+<RulesEditor Vault="@(vaultName ?? "")" Path="@_file" />
+
+@code {
+    private string _file = VaultRulesEditing.Files[0];
+
+    [Parameter] public string? vaultName { get; set; }
+    [SupplyParameterFromQuery(Name = "fichero")] private string? FileName { get; set; }
+
+    protected override void OnParametersSet() =>
+        _file = FileName is not null && VaultRulesEditing.Files.Contains(FileName) ? FileName : VaultRulesEditing.Files[0];
+}

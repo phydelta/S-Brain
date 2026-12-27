@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using SBrain.Service;
+using SBrain.Service.Components.Lint;
 
 namespace SBrain.Vault.Tests;
 
@@ -11,6 +13,15 @@ namespace SBrain.Vault.Tests;
 /// </summary>
 internal static class ReadingInstallation
 {
+    /// <summary>Servicios de los que dependen las vistas de un vault, sobre una instalación en proceso.</summary>
+    internal static IServiceCollection AddVaultViews(this IServiceCollection services, RunningInstallation running) => services
+        .AddSingleton(running.Content).AddSingleton(running.Installation)
+        .AddSingleton(new LintDesk(running.Content, running.Installation))
+        .AddSingleton(new PageReview(running.Content, running.Installation))
+        .AddSingleton(new VaultRulesEditing(running.Content, running.Installation))
+        .AddSingleton(new ImageIntake(running.Content, running.Installation, running.Options))
+        .AddScoped<LintLauncher>();
+
     internal const string RepositoryId = "demo";
     internal const string RemoteUrl = "https://example.invalid/demo-vault.git";
 

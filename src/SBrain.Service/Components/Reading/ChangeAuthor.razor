@@ -1,0 +1,12 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Quién hizo un cambio (SEC-043): el actor, el token del agente y si vino de fuera del sistema. *@
+@Text["Reading_Actor_" + Change.Actor]@(string.IsNullOrEmpty(Change.Token) ? "" : $" ({Change.Token})")
+@if (Change.IsExternal)
+{
+    <Badge Variant="BadgeVariant.Soft" Color="Color.Warning" Class="ms-1">@Text["Reading_Meta_External"]</Badge>
+}
+
+@code {
+    [Parameter, EditorRequired] public VaultChangeAttribution Change { get; set; } = null!;
+}

@@ -57,8 +57,7 @@ public sealed class WebEditorTests : BunitContext
         Services.AddPh4Blazor();
         Services.AddScoped<NewPageLauncher>();
         Services.AddScoped<OperationLauncher>();
-        Services.AddSingleton(s_running.Content);
-        Services.AddSingleton(s_running.Installation);
+        Services.AddVaultViews(s_running);
         Services.AddSingleton(s_editing);
         Services.AddSingleton<IShellData>(new Datos(new ShellVault("personal", "Personal"), new ShellVault("vecino", "Vecino")));
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
@@ -107,7 +106,7 @@ public sealed class WebEditorTests : BunitContext
         Assert.IsEmpty(cut.FindAll("section.sb-merge"));
         Assert.IsFalse(cut.Markup.Contains(string.Format(Textos["Editor_Creating"].Value, "nota-a", "wiki"), StringComparison.Ordinal),
             "Una página existente no se abre en modo creación.");
-        Assert.AreEqual("Nota A", cut.FindAll("input[maxlength='200']")[0].GetAttribute("value"), "El formulario muestra el título.");
+        Assert.AreEqual("Nota A", cut.FindAll("input[maxlength='200']:not(#imagen-alternativo)")[0].GetAttribute("value"), "El formulario muestra el título.");
         Assert.AreEqual("500", cut.Find("input[maxlength='500']").GetAttribute("maxlength"), "UI-042: la descripción admite 500 caracteres.");
         foreach (var clave in new[] { "Toolbar_Save", "Toolbar_Validate", "Toolbar_Discard", "Format_Bold", "Format_Wikilink", "Format_Mermaid" })
         {
@@ -157,7 +156,7 @@ public sealed class WebEditorTests : BunitContext
         var cut = Editor("form-a-texto");
         var original = Texto(cut);
 
-        cut.FindAll("input[maxlength='200']")[0].Change("Título desde el formulario");
+        cut.FindAll("input[maxlength='200']:not(#imagen-alternativo)")[0].Change("Título desde el formulario");
 
         cut.WaitForAssertion(() =>
         {
@@ -177,14 +176,14 @@ public sealed class WebEditorTests : BunitContext
         var original = Texto(cut);
 
         await Escribir(cut, original.Replace("title: texto a form", "title: Escrito a mano"));
-        cut.WaitForAssertion(() => Assert.AreEqual("Escrito a mano", cut.FindAll("input[maxlength='200']")[0].GetAttribute("value")));
+        cut.WaitForAssertion(() => Assert.AreEqual("Escrito a mano", cut.FindAll("input[maxlength='200']:not(#imagen-alternativo)")[0].GetAttribute("value")));
 
         await Escribir(cut, "---\ntype: concept\n  mal: sangrado\n---\nCuerpo.\n");
         cut.WaitForAssertion(() => StringAssert.Contains(cut.Markup, Textos["Form_Unavailable"].Value));
-        Assert.IsEmpty(cut.FindAll("input[maxlength='200']"), "Sin YAML legible no hay campos que editar.");
+        Assert.IsEmpty(cut.FindAll("input[maxlength='200']:not(#imagen-alternativo)"), "Sin YAML legible no hay campos que editar.");
 
         await Escribir(cut, original);
-        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("input[maxlength='200']"), "Control: con YAML válido el formulario vuelve."));
+        cut.WaitForAssertion(() => Assert.IsNotEmpty(cut.FindAll("input[maxlength='200']:not(#imagen-alternativo)"), "Control: con YAML válido el formulario vuelve."));
     }
 
     [TestMethod]

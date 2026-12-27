@@ -2,7 +2,7 @@
 
 @* Barra del editor (UI-032, UI-037): formato de Markdown, validar, guardar y descartar el borrador. *@
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <div class="btn-group" role="group" aria-label="@Text["Toolbar_Format"]">
+    <div class="btn-group flex-wrap" role="group" aria-label="@Text["Toolbar_Format"]">
         @foreach (var (kind, label) in Formats)
         {
             <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="Disabled"

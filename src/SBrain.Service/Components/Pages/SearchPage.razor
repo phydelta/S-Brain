@@ -202,7 +202,8 @@
     {
         _page = Math.Max(1, page);
         _searched = request.Query;
-        _result = Installation.Search(request with { Offset = (_page - 1) * PageSize });
+        // La vista se pinta dos veces, en el servidor y al conectar: la búsqueda se cuenta una (SRCH-027).
+        _result = Installation.Search(request with { Offset = (_page - 1) * PageSize }, count: RendererInfo.IsInteractive);
     }
 
     private string VaultTitle(string name) => _vaults.FirstOrDefault(vault => vault.Name == name)?.Title ?? name;

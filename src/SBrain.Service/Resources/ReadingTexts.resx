@@ -104,4 +104,52 @@
   <data name="Reading_Graph_BasedOn" xml:space="preserve"><value>Basada en</value></data>
   <data name="Reading_Graph_Citation" xml:space="preserve"><value>Cita</value></data>
   <data name="Reading_Graph_Source" xml:space="preserve"><value>Fuente original</value></data>
+  <data name="Reading_Severity_One_error" xml:space="preserve"><value>Error</value></data>
+  <data name="Reading_Severity_One_warning" xml:space="preserve"><value>Aviso</value></data>
+  <data name="Reading_Severity_One_info" xml:space="preserve"><value>Informativo</value></data>
+  <data name="Reading_Home_OpenLint" xml:space="preserve"><value>Ver los hallazgos</value></data>
+  <data name="Reading_Home_OpenUnreviewed" xml:space="preserve"><value>Ver las páginas sin revisar</value></data>
+  <data name="Reading_Home_LastClose" xml:space="preserve"><value>Último lint semántico: {0}</value></data>
+  <data name="Reading_Home_NeverClosed" xml:space="preserve"><value>Aún no se ha cerrado ningún lint semántico.</value></data>
+  <data name="Review_Mark" xml:space="preserve"><value>Marcar como revisada</value></data>
+  <data name="Review_Action" xml:space="preserve"><value>Acciones</value></data>
+  <data name="Review_Done" xml:space="preserve"><value>Página marcada como revisada.</value></data>
+  <data name="Review_Stale" xml:space="preserve"><value>La página ha cambiado desde que la abrió. Léala de nuevo antes de marcarla.</value></data>
+  <data name="Review_Failed" xml:space="preserve"><value>No se pudo marcar la página como revisada.</value></data>
+  <data name="Unreviewed_Title" xml:space="preserve"><value>Páginas sin revisar</value></data>
+  <data name="Unreviewed_Subtitle" xml:space="preserve"><value>Páginas cuyo último cambio no es suyo y que aún no ha revisado, de la más antigua a la más reciente.</value></data>
+  <data name="Unreviewed_Empty" xml:space="preserve"><value>No hay páginas sin revisar</value></data>
+  <data name="History_Action" xml:space="preserve"><value>Historial</value></data>
+  <data name="History_Title" xml:space="preserve"><value>Historial de «{0}»</value></data>
+  <data name="History_Versions" xml:space="preserve"><value>Versiones de la página</value></data>
+  <data name="History_Date" xml:space="preserve"><value>Fecha</value></data>
+  <data name="History_Subject" xml:space="preserve"><value>Cambio</value></data>
+  <data name="History_Show" xml:space="preserve"><value>Ver</value></data>
+  <data name="History_Restore" xml:space="preserve"><value>Restaurar</value></data>
+  <data name="History_Version" xml:space="preserve"><value>Versión que se muestra</value></data>
+  <data name="History_Compare" xml:space="preserve"><value>Comparar con</value></data>
+  <data name="History_Views" xml:space="preserve"><value>Vistas de la versión</value></data>
+  <data name="History_Rendered" xml:space="preserve"><value>Página</value></data>
+  <data name="History_Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="History_Diff" xml:space="preserve"><value>Diferencias</value></data>
+  <data name="History_Unreadable" xml:space="preserve"><value>Esta versión no se puede mostrar.</value></data>
+  <data name="Pages_Title" xml:space="preserve"><value>Páginas por tipo</value></data>
+  <data name="Pages_Loading" xml:space="preserve"><value>Leyendo las páginas…</value></data>
+  <data name="Pages_Untyped" xml:space="preserve"><value>Sin tipo válido</value></data>
+  <data name="Pages_Diagrams" xml:space="preserve"><value>Con diagramas</value></data>
+  <data name="Pages_DiagramType" xml:space="preserve"><value>Tipo de diagrama</value></data>
+  <data name="Pages_AllDiagrams" xml:space="preserve"><value>Todos</value></data>
+  <data name="Pages_UnknownDiagram" xml:space="preserve"><value>sin determinar</value></data>
+  <data name="VaultGraph_Title" xml:space="preserve"><value>Grafo del vault</value></data>
+  <data name="VaultGraph_All" xml:space="preserve"><value>Todos</value></data>
+  <data name="VaultGraph_Tag" xml:space="preserve"><value>Etiqueta</value></data>
+  <data name="VaultGraph_Size" xml:space="preserve"><value>{0} páginas y {1} referencias.</value></data>
+  <data name="VaultGraph_TooBig" xml:space="preserve"><value>Hay demasiadas páginas para dibujar el grafo</value></data>
+  <data name="VaultGraph_TooBig_Help" xml:space="preserve"><value>El límite es de {0} páginas. Filtre por tipo, carpeta o etiqueta.</value></data>
+  <data name="VaultGraph_Empty" xml:space="preserve"><value>Ninguna página cumple los filtros</value></data>
+  <data name="VaultGraph_Label" xml:space="preserve"><value>Grafo de {0}: {1} páginas y {2} referencias. La tabla siguiente contiene las mismas referencias.</value></data>
+  <data name="VaultGraph_List" xml:space="preserve"><value>Referencias</value></data>
+  <data name="VaultGraph_From" xml:space="preserve"><value>Desde</value></data>
+  <data name="VaultGraph_Kind" xml:space="preserve"><value>Referencia</value></data>
+  <data name="VaultGraph_To" xml:space="preserve"><value>Hasta</value></data>
 </root>

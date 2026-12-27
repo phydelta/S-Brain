@@ -1,0 +1,113 @@
+@page "/vault/{vaultName}/grafo"
+@attribute [Authorize]
+@using Phydelta.Ph4Blazor.Charts
+@inject ServiceContent Content
+@inject NavigationManager Navigation
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Grafo de un vault (UI-028): sus páginas y las referencias entre ellas, agrupadas por carpeta y filtradas por tipo, carpeta y
+   etiqueta. Con más de 2 000 nodos no se dibuja. El dibujo es un lienzo: sus referencias están también como tabla. *@
+<ViewHeader Title="@Text["VaultGraph_Title"].Value" Crumbs="@([new BreadcrumbItemModel(vaultName ?? "", ShellRoutes.Vault(vaultName ?? ""))])" />
+@if (_graph is null)
+{
+    <VaultMissing />
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-md-4"><FormField Label="@Text["Reading_Meta_Type"]" InputId="grafo-tipo" BottomMargin="false">
+            <select id="grafo-tipo" class="form-select" @bind="_type" @bind:after="Build">
+                <option value="">@Text["VaultGraph_All"]</option>
+                @foreach (var type in Enum.GetValues<PageType>()) { <option value="@type">@Text["Reading_Type_" + type]</option> }
+            </select></FormField></div>
+        <div class="col-12 col-md-4"><FormField Label="@Text["Reading_Index_Col_Folder"]" InputId="grafo-carpeta" BottomMargin="false">
+            <select id="grafo-carpeta" class="form-select" @bind="_folder" @bind:after="Build">
+                <option value="">@Text["VaultGraph_All"]</option>
+                @foreach (var folder in _folders) { <option value="@folder">@folder</option> }
+            </select></FormField></div>
+        <div class="col-12 col-md-4"><FormField Label="@Text["VaultGraph_Tag"]" InputId="grafo-etiqueta" BottomMargin="false">
+            <select id="grafo-etiqueta" class="form-select" @bind="_tag" @bind:after="Build">
+                <option value="">@Text["VaultGraph_All"]</option>
+                @foreach (var tag in _tags) { <option value="@tag">@tag</option> }
+            </select></FormField></div>
+    </div>
+    <p role="status" data-sb="graph-size">@string.Format(Text["VaultGraph_Size"].Value, _graph.Nodes.Count, _graph.Edges.Count)</p>
+    @if (_graph.Nodes.Count > LocalGraph.MaxNodes)
+    {
+        <Alert Color="Color.Warning" HeadingLevel="2" data-sb="graph-too-big">
+            <HeadingContent>@Text["VaultGraph_TooBig"]</HeadingContent>
+            <ChildContent>@string.Format(Text["VaultGraph_TooBig_Help"].Value, LocalGraph.MaxNodes)</ChildContent>
+        </Alert>
+    }
+    else if (_graph.Nodes.Count == 0)
+    {
+        <EmptyState HeadingLevel="2" Title="@Text["VaultGraph_Empty"].Value" Description="" />
+    }
+    else
+    {
+        <EChart Options="_options" NotMerge="true" Height="70vh" OnClick="Open"
+                AriaLabel="@string.Format(Text["VaultGraph_Label"].Value, vaultName, _graph.Nodes.Count, _graph.Edges.Count)" />
+        <ul class="list-inline small text-body-secondary mb-3" aria-label="@Text["Reading_Graph_Edges"]">
+            @foreach (var kind in new[] { GraphEdgeKind.Link, GraphEdgeKind.BasedOn })
+            {
+                <li class="list-inline-item"><span class="sb-edge sb-edge-@kind.ToString().ToLowerInvariant()" aria-hidden="true"></span> @Text["Reading_Graph_" + kind]</li>
+            }
+        </ul>
+        <h2 class="h5">@Text["VaultGraph_List"]</h2>
+        <DataTable TItem="GraphEdge" Items="_graph.Edges" PageSize="25" ShowSearch="true" Striped="true"
+                   AriaLabel="@Text["VaultGraph_List"].Value" data-sb="graph-edges">
+            <TemplateColumn TItem="GraphEdge" Title="@Text["VaultGraph_From"].Value" SearchValue="edge => edge.From.Label"
+                            SortBy="@(DataTableSort<GraphEdge>.By(edge => edge.From.Label))"><a href="@context.From.Href">@context.From.Label</a></TemplateColumn>
+            <TemplateColumn TItem="GraphEdge" Title="@Text["VaultGraph_Kind"].Value">@Text["Reading_Graph_" + context.Kind]</TemplateColumn>
+            <TemplateColumn TItem="GraphEdge" Title="@Text["VaultGraph_To"].Value" SearchValue="edge => edge.To.Label"
+                            SortBy="@(DataTableSort<GraphEdge>.By(edge => edge.To.Label))"><a href="@context.To.Href">@context.To.Label</a></TemplateColumn>
+        </DataTable>
+    }
+}
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+
+    private string _type = "", _folder = "", _tag = "";
+    private (ContentSnapshot Snapshot, string Vault)? _loaded;
+    private IReadOnlyList<string> _folders = [], _tags = [];
+    private LocalGraph? _graph;
+    private EChartOptions? _options;
+
+    protected override void OnParametersSet()
+    {
+        var current = (Content.Read(), vaultName ?? "");
+        if (_loaded == current)
+        {
+            return;
+        }
+        if (_loaded?.Vault != current.Item2)
+        {
+            (_type, _folder, _tag) = ("", "", "");
+        }
+        _loaded = current;
+        if (current.Item1.Find(current.Item2) is { } target)
+        {
+            _folders = NewPagePlan.Folders(current.Item1, target);
+            _tags = current.Item1.Catalog(target).Pages.SelectMany(page => page.Frontmatter.Tags ?? []).Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal).ToArray();
+        }
+        Build();
+    }
+
+    private void Build()
+    {
+        var (snapshot, vault) = _loaded!.Value;
+        _graph = snapshot.Find(vault) is { } target ? LocalGraph.Whole(snapshot, target, Enum.TryParse<PageType>(_type, out var type) ? type : null,
+            _folder.Length == 0 ? null : _folder, _tag.Length == 0 ? null : _tag) : null;
+        _options = _graph is not { Nodes.Count: > 0 and <= LocalGraph.MaxNodes } ? null : LocalGraphChart.ByFolder(_graph, key => Text[key].Value);
+    }
+
+    private void Open(EChartEventArgs args)
+    {
+        if (args.DataType == "node" && _graph?.Nodes.FirstOrDefault(node => node.Id == args.DataId) is { } node)
+        {
+            Navigation.NavigateTo(node.Href);
+        }
+    }
+}

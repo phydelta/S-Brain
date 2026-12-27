@@ -39,12 +39,21 @@
             new(Text["Nav_Proposals"].Value, null, ShellRoutes.Proposals),
             new(Text["Nav_Conflicts"].Value, null, ShellRoutes.Conflicts),
             new(Text["Nav_Sync"].Value, null, ShellRoutes.Sync),
+            new(Text["Nav_Lint"].Value, null, ShellRoutes.Lint(CurrentVault)),
+            new(Text["Nav_Installation"].Value, null, ShellRoutes.Installation),
             new(Text["Nav_Search"].Value, null, ShellRoutes.Search),
             new(Text["Palette_Action_NewPage"].Value, null, null, PaletteAction.NewPage),
             new(Text["Palette_Action_Shortcuts"].Value, null, null, PaletteAction.ShowShortcuts)
         };
         destinations.InsertRange(1, Vaults.Where(vault => vault.Available)
             .Select(vault => new PaletteEntry(vault.Title, vault.Name, ShellRoutes.Vault(vault.Name))));
+        if (CurrentVault is { } current && Vaults.Any(vault => vault.Available && vault.Name == current))
+        {
+            destinations.AddRange([new(Text["Nav_Pages"].Value, current, ShellRoutes.VaultPages(current)),
+                new(Text["Nav_Graph"].Value, current, ShellRoutes.VaultGraph(current)),
+                new(Text["Nav_Unreviewed"].Value, current, ShellRoutes.Unreviewed(current)),
+                new(Text["Nav_Rules"].Value, current, ShellRoutes.VaultRules(current))]);
+        }
         return destinations;
     }
 

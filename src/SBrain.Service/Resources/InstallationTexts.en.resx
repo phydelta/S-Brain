@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subtitle" xml:space="preserve"><value>Configuration in use, versions and search usage.</value></data>
+  <data name="Versions" xml:space="preserve"><value>Versions</value></data>
+  <data name="Version_System" xml:space="preserve"><value>S-Brain</value></data>
+  <data name="Version_Contract" xml:space="preserve"><value>MCP contract</value></data>
+  <data name="Repositories" xml:space="preserve"><value>Repositories</value></data>
+  <data name="Repositories_Help" xml:space="preserve"><value>Read-only: they are changed in the repos.yaml file on the server.</value></data>
+  <data name="Repository" xml:space="preserve"><value>Repository</value></data>
+  <data name="Remote" xml:space="preserve"><value>Remote</value></data>
+  <data name="Branch" xml:space="preserve"><value>Branch</value></data>
+  <data name="Credential" xml:space="preserve"><value>Credential</value></data>
+  <data name="Credential_Default" xml:space="preserve"><value>Installation default</value></data>
+  <data name="Searches" xml:space="preserve"><value>Searches in the last 30 days</value></data>
+  <data name="Searches_Help" xml:space="preserve"><value>Counted per vault and day. Query text is not stored.</value></data>
+  <data name="Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Pages" xml:space="preserve"><value>Pages</value></data>
+  <data name="Searches_Total" xml:space="preserve"><value>Searches</value></data>
+  <data name="Searches_Empty" xml:space="preserve"><value>No results</value></data>
+  <data name="Total" xml:space="preserve"><value>Installation total</value></data>
+</root>

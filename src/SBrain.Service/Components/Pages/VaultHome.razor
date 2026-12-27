@@ -6,8 +6,8 @@
 @inject IStringLocalizer<EditingTexts> EditText
 @inject NewPageLauncher NewPage
 
-@* Inicio de un vault (UI-013): título, idioma, páginas, fuentes pendientes, hallazgos del lint, propuestas
-   pendientes y últimas entradas de la cronología. Las páginas no revisadas (FM-021) todavía no existen. *@
+@* Inicio de un vault (UI-013): título, idioma, páginas, fuentes pendientes, páginas no revisadas,
+   hallazgos y último lint semántico cerrado, propuestas pendientes y últimas entradas de la cronología. *@
 <ViewHeader Title="@(_home?.Title ?? _vaultName)" Subtitle="@Subtitle">
     <Actions>
         @if (_home is not null)
@@ -44,6 +44,13 @@ else
         </div>
         <div class="col-12 col-md-6 col-xl-3">
             <Card Class="h-100"><CardBody>
+                <h2 class="h6">@Text["Unreviewed_Title"]</h2>
+                <p class="display-6 mb-1" data-sb="home-unreviewed">@_home.Unreviewed</p>
+                <a href="@ShellRoutes.Unreviewed(_vaultName)">@Text["Reading_Home_OpenUnreviewed"]</a>
+            </CardBody></Card>
+        </div>
+        <div class="col-12 col-md-6 col-xl-3">
+            <Card Class="h-100" data-sb="home-findings"><CardBody>
                 <h2 class="h6">@Text["Reading_Home_Findings"]</h2>
                 @if (_home.Findings is null)
                 {
@@ -56,15 +63,19 @@ else
                 else
                 {
                     <ul class="list-unstyled mb-0">
-                        @foreach (var severity in _home.Findings.OrderBy(pair => SeverityOrder(pair.Key)))
+                        @foreach (var severity in _home.Findings.OrderBy(pair => Severity.OrderOf(pair.Key)))
                         {
                             <li>
-                                <Badge Color="@SeverityColor(severity.Key)" Variant="BadgeVariant.Soft">@severity.Value</Badge>
+                                <Badge Color="@Severity.ColorOf(severity.Key)" Variant="BadgeVariant.Soft">@severity.Value</Badge>
                                 @SeverityLabel(severity.Key)
                             </li>
                         }
                     </ul>
                 }
+                <p class="small my-1" data-sb="home-last-close">
+                    @(_lastClose is { } closed ? string.Format(Text["Reading_Home_LastClose"].Value, SourceRows.Date(closed)) : Text["Reading_Home_NeverClosed"].Value)
+                </p>
+                <a href="@ShellRoutes.Lint(_vaultName)">@Text["Reading_Home_OpenLint"]</a>
             </CardBody></Card>
         </div>
         <div class="col-12 col-md-6 col-xl-3">
@@ -87,6 +98,7 @@ else
     private string _vaultName = "";
     private VaultHomeData? _home;
     private int _pendingProposals;
+    private DateTimeOffset? _lastClose;
 
     private string? Subtitle => _home is null ? null : string.Format(Text["Reading_Home_Subtitle"].Value, _home.Name, _home.Language);
 
@@ -95,19 +107,11 @@ else
         _vaultName = vaultName ?? "";
         var snapshot = Content.Read();
         _home = snapshot.Find(_vaultName) is { } target
-            ? VaultOverview.Home(snapshot, target, Installation.Lint.Status) : null;
+            ? VaultOverview.Home(snapshot, target, Installation.Lint.Status, Installation.Semantic.List(Installation.ReadVaults())) : null;
+        _lastClose = Installation.Semantic.LastClose(_vaultName)?.ClosedAt;
         _pendingProposals = Installation.Proposals.List()
             .Count(item => item.Vault == _vaultName && item.State == VaultProposalState.Pending);
     }
-
-    private static int SeverityOrder(string severity) => severity switch { "error" => 0, "warning" => 1, _ => 2 };
-
-    private static Color SeverityColor(string severity) => severity switch
-    {
-        "error" => Color.Danger,
-        "warning" => Color.Warning,
-        _ => Color.Secondary
-    };
 
     private string SeverityLabel(string severity) =>
         Text["Reading_Severity_" + severity] is { ResourceNotFound: false } label ? label.Value : severity;

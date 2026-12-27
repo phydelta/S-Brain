@@ -48,7 +48,7 @@ La solución `SBrain.sln` usa .NET 11 y contiene:
 
 | Proyecto | Contenido |
 |---|---|
-| [`src/SBrain.Vault`](src/SBrain.Vault) | Núcleo del vault: marcador `vault.yaml`, descubrimiento, páginas y frontmatter, wikilinks, citas y backlinks, fuentes y Git LFS, diagramas Mermaid, `index` y `log`, búsqueda léxica, lint determinista y sincronización. |
+| [`src/SBrain.Vault`](src/SBrain.Vault) | Núcleo del vault: marcador `vault.yaml`, descubrimiento, páginas y frontmatter, wikilinks, citas y backlinks, fuentes y Git LFS, diagramas Mermaid, `index` y `log`, búsqueda léxica, lint determinista y semántico y sincronización. |
 | [`src/SBrain.Service`](src/SBrain.Service) | Servicio ASP.NET Core: estado SQLite, API HTTP `/api/v1/`, web Blazor del propietario, seguridad y copias. |
 | [`src/SBrain.Mcp`](src/SBrain.Mcp) | Adaptador MCP local `sbrain-mcp` (stdio) que traduce herramientas y prompts a la API HTTP. |
 | `tests/SBrain.Vault.Tests` | Pruebas de todos los proyectos. |

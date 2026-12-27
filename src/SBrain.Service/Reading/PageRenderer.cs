@@ -431,12 +431,18 @@ internal static class PageRenderer
             }
         }
 
-        // Las imágenes embebidas no se cargan en esta vista: se muestra su nombre, y se marca si falta.
+        // La imagen se sirve desde el propio sistema; si falta, se muestra su nombre marcado.
         private void WriteEmbed(HtmlRenderer renderer, ReferenceToken token, VaultReference reference)
         {
             var broken = reference.State != ReferenceState.Resolved;
-            OpenTarget(renderer, "span", broken ? "sb-embed sb-broken" : "sb-embed", null,
-                broken ? PreviewKey.Format("embed", reference) : null);
+            if (!broken)
+            {
+                renderer.Write("<img class=\"sb-embed\" loading=\"lazy\" src=\"")
+                    .WriteEscapeUrl(ShellRoutes.Image(reference.TargetVault, reference.Target))
+                    .Write("\" alt=\"").WriteEscape(token.Label ?? token.Target).Write("\">");
+                return;
+            }
+            OpenTarget(renderer, "span", "sb-embed sb-broken", null, PreviewKey.Format("embed", reference));
             renderer.WriteEscape(token.Label ?? token.Target).Write("</span>");
             WriteBrokenMark(renderer, broken);
         }

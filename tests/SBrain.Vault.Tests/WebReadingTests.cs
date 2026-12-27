@@ -102,8 +102,7 @@ public sealed class WebReadingTests : BunitContext
         Services.AddScoped<OperationLauncher>();
         if (instalacion is not null)
         {
-            Services.AddSingleton(instalacion.Content);
-            Services.AddSingleton(instalacion.Installation);
+            Services.AddVaultViews(instalacion);
         }
         Services.AddSingleton<IShellData>(new Datos(vaults));
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
@@ -264,8 +263,8 @@ public sealed class WebReadingTests : BunitContext
     }
 
     [TestMethod]
-    [Description("Issue #42, DIAG-018: el componente recibe el título y la descripción del núcleo y se dibuja con zoom, errores visibles y sin barra de herramientas")]
-    public void Diag018_ElComponenteRecibeTituloYDescripcionDelNucleoConZoomYSinBarra()
+    [Description("Issue #42, DIAG-018, UI-055: el componente recibe el título y la descripción del núcleo y se dibuja con zoom, errores visibles y la barra de copiar y descargar")]
+    public void Diag018_ElComponenteRecibeTituloYDescripcionDelNucleoConZoomYBarra()
     {
         Preparar();
         var cut = Diagrama(title: "Flujo del compostaje", description: "Pasos desde los restos hasta el compost.");
@@ -274,13 +273,12 @@ public sealed class WebReadingTests : BunitContext
         Assert.AreEqual("Pasos desde los restos hasta el compost.", componente.Instance.Description);
         Assert.IsTrue(componente.Instance.Zoomable);
         Assert.IsTrue(componente.Instance.ShowErrors);
-        Assert.IsFalse(componente.Instance.ShowToolbar);
-        // El visor con zoom tiene su propia barra (zoom); la de copiar y descargar es la del componente y no debe estar.
+        Assert.IsTrue(componente.Instance.ShowToolbar);
         var control = Render<MermaidDiagram>(p => p.Add(c => c.Definition, "flowchart TD\nA --> B").Add(c => c.ShowToolbar, true));
         var textosDeLaBarra = control.FindAll("[role=toolbar] button").Select(boton => boton.TextContent.Trim()).Where(texto => texto.Length > 0).ToArray();
-        Assert.IsGreaterThanOrEqualTo(3, textosDeLaBarra.Length, "Control positivo: con ShowToolbar el componente sí pinta Copiar, SVG y PNG.");
+        Assert.IsGreaterThanOrEqualTo(3, textosDeLaBarra.Length, "con ShowToolbar el componente pinta Copiar, SVG y PNG.");
         var textosDelBloque = cut.FindAll("button").Select(boton => boton.TextContent.Trim()).ToArray();
-        Assert.IsEmpty(textosDelBloque.Intersect(textosDeLaBarra).ToArray(), "Sin barra de copiar y descargar.");
+        CollectionAssert.IsSubsetOf(textosDeLaBarra, textosDelBloque, "Con la barra de copiar y descargar (UI-055).");
         Assert.IsNotNull(cut.Find("[role=img]").Closest("figure.sb-diagram"), "El lienzo va dentro de la figura.");
         Assert.AreEqual("Flujo del compostaje", cut.Find("[role=img]").GetAttribute("aria-label"));
 

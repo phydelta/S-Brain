@@ -138,5 +138,5 @@ internal static class SourceRows
     }
 
     public static string Date(DateTimeOffset value) =>
-        value.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+        value.UtcDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture) + " UTC";
 }

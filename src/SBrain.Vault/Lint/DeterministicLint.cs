@@ -247,6 +247,27 @@ internal sealed class LintFindings(IEnumerable<LintFinding> previous)
         }
     }
 
+    /// <summary>Marca los hallazgos cubiertos por las excepciones de un vault (LINT-019) y devuelve las que no cubren
+    /// ninguno (LINT-020). Si su regla no se pudo evaluar en el fichero, no se sabe si sobran.</summary>
+    internal IReadOnlyList<VaultLintException> Accept(string vault, IReadOnlyList<VaultLintException> exceptions)
+    {
+        var findings = _current.Values.Where(finding => finding.Vault == vault).ToArray();
+        foreach (var finding in findings)
+        {
+            var match = exceptions.FirstOrDefault(exception => Covers(exception, finding));
+            _current[finding.Id] = finding with { Accepted = match is null ? null : new(match.Reason) };
+        }
+        return exceptions.Where(exception => !findings.Any(finding => Covers(exception, finding) ||
+            finding.Rule == "check-failed" && finding.Details?.GetValueOrDefault("rule") == exception.Rule &&
+            (finding.Path is null || exception.Path == finding.Path ||
+                exception.Path.StartsWith(finding.Path + "/", StringComparison.Ordinal)))).Distinct().ToArray();
+    }
+
+    private static bool Covers(VaultLintException exception, LintFinding finding) =>
+        exception.Rule == finding.Rule && exception.Path == finding.Path &&
+        (exception.Item is null || exception.Item == finding.Details?.GetValueOrDefault("element") ||
+            exception.Item == finding.Item);
+
     internal void Failed(LintClone clone, DiscoveredVault? vault, string rule, string? path, string reason,
         string? element = null, int? line = null, bool tree = false)
     {

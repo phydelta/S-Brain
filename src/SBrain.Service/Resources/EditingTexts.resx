@@ -87,4 +87,66 @@
   <data name="Discard_Title" xml:space="preserve"><value>Descartar cambios</value></data>
   <data name="Discard_Message" xml:space="preserve"><value>Se perderán los cambios que no haya guardado.</value></data>
   <data name="Discard_Confirm" xml:space="preserve"><value>Descartar</value></data>
+  <data name="Draft_Found" xml:space="preserve"><value>Hay un borrador sin guardar en este navegador</value></data>
+  <data name="Draft_Found_Help" xml:space="preserve"><value>Es del {0}. Puede recuperarlo o descartarlo.</value></data>
+  <data name="Draft_Restore" xml:space="preserve"><value>Recuperar el borrador</value></data>
+  <data name="Draft_Drop" xml:space="preserve"><value>Descartar el borrador</value></data>
+  <data name="Leave_Title" xml:space="preserve"><value>Hay cambios sin guardar</value></data>
+  <data name="Leave_Message" xml:space="preserve"><value>Si sale ahora, los cambios no se guardarán en el vault. Quedará un borrador en este navegador.</value></data>
+  <data name="Leave_Confirm" xml:space="preserve"><value>Salir sin guardar</value></data>
+  <data name="Leave_Stay" xml:space="preserve"><value>Seguir editando</value></data>
+  <data name="Editor_Restoring" xml:space="preserve"><value>Está editando a partir de la versión del {0}. La página no cambia hasta que guarde.</value></data>
+  <data name="Image_Title" xml:space="preserve"><value>Añadir una imagen</value></data>
+  <data name="Image_Alt" xml:space="preserve"><value>Texto alternativo</value></data>
+  <data name="Image_Alt_Help" xml:space="preserve"><value>Describe la imagen a quien no la ve. Escríbalo antes de subirla.</value></data>
+  <data name="Image_Drop" xml:space="preserve"><value>Suelte aquí una imagen o pulse para elegirla</value></data>
+  <data name="Image_Format" xml:space="preserve"><value>Formato no admitido: use PNG, JPEG, GIF, WebP o SVG.</value></data>
+  <data name="Image_Failed" xml:space="preserve"><value>No se pudo añadir la imagen</value></data>
+  <data name="Rules_Title" xml:space="preserve"><value>Reglas del vault</value></data>
+  <data name="Rules_Subtitle" xml:space="preserve"><value>Instrucciones para los agentes y configuración del vault.</value></data>
+  <data name="Rules_Files" xml:space="preserve"><value>Ficheros de reglas</value></data>
+  <data name="Rules_Help_Agents" xml:space="preserve"><value>Reglas propias del vault que leen los agentes. Se recomiendan como máximo 16 000 caracteres.</value></data>
+  <data name="Rules_Help_Config" xml:space="preserve"><value>Idioma, política de los agentes y excepciones del lint.</value></data>
+  <data name="Issue_ambiguous_reference" xml:space="preserve"><value>la referencia es ambigua.</value></data>
+  <data name="Issue_duplicate_field" xml:space="preserve"><value>el campo está repetido.</value></data>
+  <data name="Issue_duplicate_item" xml:space="preserve"><value>el elemento está repetido.</value></data>
+  <data name="Issue_duplicate_slug" xml:space="preserve"><value>otra página ya usa este slug.</value></data>
+  <data name="Issue_invalid_encoding" xml:space="preserve"><value>el fichero debe usar UTF-8 sin BOM.</value></data>
+  <data name="Issue_invalid_enum" xml:space="preserve"><value>el valor no es uno de los admitidos.</value></data>
+  <data name="Issue_invalid_extension" xml:space="preserve"><value>la extensión del fichero no es válida.</value></data>
+  <data name="Issue_invalid_folder" xml:space="preserve"><value>la carpeta no es válida.</value></data>
+  <data name="Issue_invalid_format" xml:space="preserve"><value>el formato no es válido.</value></data>
+  <data name="Issue_invalid_key" xml:space="preserve"><value>las claves deben ser texto.</value></data>
+  <data name="Issue_invalid_length" xml:space="preserve"><value>la longitud no es válida.</value></data>
+  <data name="Issue_invalid_path" xml:space="preserve"><value>la ruta no es válida.</value></data>
+  <data name="Issue_invalid_reference" xml:space="preserve"><value>la referencia no es válida.</value></data>
+  <data name="Issue_invalid_slug" xml:space="preserve"><value>el slug no es válido.</value></data>
+  <data name="Issue_invalid_type" xml:space="preserve"><value>el valor no es del tipo esperado.</value></data>
+  <data name="Issue_invalid_yaml" xml:space="preserve"><value>el YAML no es válido.</value></data>
+  <data name="Issue_invalid_yaml_feature" xml:space="preserve"><value>no se admite esta característica de YAML.</value></data>
+  <data name="Issue_missing_frontmatter" xml:space="preserve"><value>falta el frontmatter.</value></data>
+  <data name="Issue_missing_page" xml:space="preserve"><value>la página de destino no existe.</value></data>
+  <data name="Issue_missing_reference" xml:space="preserve"><value>el elemento citado no existe.</value></data>
+  <data name="Issue_required" xml:space="preserve"><value>el campo es obligatorio.</value></data>
+  <data name="Issue_required_reference" xml:space="preserve"><value>falta una referencia obligatoria.</value></data>
+  <data name="Issue_rule_not_allowed" xml:space="preserve"><value>esta regla no admite excepciones.</value></data>
+  <data name="Issue_self_reference" xml:space="preserve"><value>la página no puede referirse a sí misma.</value></data>
+  <data name="Issue_unknown_field" xml:space="preserve"><value>el campo no se reconoce.</value></data>
+  <data name="Issue_unsupported_language" xml:space="preserve"><value>el idioma no se admite.</value></data>
+  <data name="Issue_unsupported_version" xml:space="preserve"><value>la versión no se admite.</value></data>
+  <data name="Issue_agents-md-too-long" xml:space="preserve"><value>se recomiendan como máximo 16 000 caracteres en schema/AGENTS.md.</value></data>
+  <data name="Issue_schema-agents-encoding" xml:space="preserve"><value>schema/AGENTS.md debe usar UTF-8 sin BOM y saltos LF.</value></data>
+  <data name="Issue_schema-agents-frontmatter" xml:space="preserve"><value>schema/AGENTS.md no admite frontmatter.</value></data>
+  <data name="Issue_ambiguous-reference" xml:space="preserve"><value>la referencia es ambigua.</value></data>
+  <data name="Issue_broken-citation" xml:space="preserve"><value>la fuente citada no existe.</value></data>
+  <data name="Issue_broken-image" xml:space="preserve"><value>la imagen embebida no existe.</value></data>
+  <data name="Issue_broken-link" xml:space="preserve"><value>la página enlazada no existe.</value></data>
+  <data name="Issue_broken-section" xml:space="preserve"><value>la sección enlazada no existe.</value></data>
+  <data name="Issue_diagram-without-block" xml:space="preserve"><value>la página de diagrama no contiene un bloque Mermaid.</value></data>
+  <data name="Issue_diagram-without-description" xml:space="preserve"><value>el diagrama no tiene una descripción en el texto.</value></data>
+  <data name="Issue_link-syntax-invalid" xml:space="preserve"><value>la sintaxis del enlace no es válida.</value></data>
+  <data name="Issue_mermaid-invalid" xml:space="preserve"><value>el bloque Mermaid no es válido.</value></data>
+  <data name="Issue_mermaid-timeout" xml:space="preserve"><value>la validación del bloque Mermaid ha tardado demasiado.</value></data>
+  <data name="Issue_mermaid-too-large" xml:space="preserve"><value>el bloque Mermaid es demasiado grande.</value></data>
+  <data name="Issue_validator-unavailable" xml:space="preserve"><value>el validador de Mermaid no está disponible.</value></data>
 </root>

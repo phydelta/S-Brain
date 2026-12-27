@@ -9,7 +9,8 @@ public enum GraphEdgeKind { Link, BasedOn, Citation }
 /// <param name="Label">Título de la página o cite-key de la fuente, con su vault si no es el de la página central.</param>
 /// <param name="Type">Tipo de la página; <c>null</c> si no se puede leer o si el nodo es una fuente.</param>
 /// <param name="Hops">Distancia a la página central: 0 es ella misma.</param>
-public sealed record GraphNode(string Id, string Label, bool IsSource, PageType? Type, string Href, int Hops);
+/// <param name="Folder">Carpeta de la página, desde <c>wiki</c>; solo en el grafo de un vault.</param>
+public sealed record GraphNode(string Id, string Label, bool IsSource, PageType? Type, string Href, int Hops, string? Folder = null);
 
 public sealed record GraphEdge(GraphNode From, GraphNode To, GraphEdgeKind Kind);
 
@@ -20,6 +21,9 @@ public sealed record GraphEdge(GraphNode From, GraphNode To, GraphEdgeKind Kind)
 /// </summary>
 public sealed record LocalGraph(IReadOnlyList<GraphNode> Nodes, IReadOnlyList<GraphEdge> Edges)
 {
+    /// <summary>Nodos a partir de los cuales el grafo de un vault no se dibuja (UI-028).</summary>
+    internal const int MaxNodes = 2000;
+
     /// <summary>Página (por su ruta) o fuente (por su cite-key) de un vault.</summary>
     private readonly record struct NodeKey(string Vault, string Name, bool IsSource);
 
@@ -60,6 +64,26 @@ public sealed record LocalGraph(IReadOnlyList<GraphNode> Nodes, IReadOnlyList<Gr
             return new("n" + index, key.Vault == vault ? label : $"{label} ({key.Vault})", key.IsSource, found?.Frontmatter.Type,
                 key.IsSource ? ShellRoutes.Source(key.Vault, key.Name) : ShellRoutes.VaultPage(key.Vault, slug), distance);
         }
+    }
+
+    /// <summary>Grafo de un vault (UI-028): sus páginas, filtradas, y las referencias entre ellas.</summary>
+    /// <param name="folder">Carpeta desde <c>wiki</c>, con sus subcarpetas.</param>
+    internal static LocalGraph Whole(ContentSnapshot snapshot, VaultRevision target, PageType? type, string? folder, string? tag)
+    {
+        var vault = target.Vault.Name;
+        var nodes = snapshot.Catalog(target).Pages
+            .Where(page => (type is null || page.Frontmatter.Type == type) && (tag is null || page.Frontmatter.Tags?.Contains(tag) == true) &&
+                (folder is null || page.Path.StartsWith(folder + "/", StringComparison.Ordinal)))
+            .OrderBy(page => page.Path, StringComparer.Ordinal)
+            .Select((page, index) => (page.Path, Node: new GraphNode("n" + index, page.Frontmatter.Title ?? page.Slug, false, page.Frontmatter.Type,
+                ShellRoutes.VaultPage(vault, page.Slug), 0, page.Path[..page.Path.LastIndexOf('/')])))
+            .ToDictionary(item => new NodeKey(vault, item.Path, false), item => item.Node);
+        return new(nodes.Values.ToArray(), (snapshot.Graph?.References ?? []).Where(reference => reference.From.Vault == vault).Select(Edge)
+            .OfType<(NodeKey From, NodeKey To, GraphEdgeKind Kind)>()
+            .Where(edge => edge.From != edge.To && nodes.ContainsKey(edge.From) && nodes.ContainsKey(edge.To)).Distinct()
+            .Select(edge => new GraphEdge(nodes[edge.From], nodes[edge.To], edge.Kind))
+            .OrderBy(edge => edge.From.Label, StringComparer.CurrentCultureIgnoreCase).ThenBy(edge => edge.Kind)
+            .ThenBy(edge => edge.To.Label, StringComparer.CurrentCultureIgnoreCase).ToArray());
     }
 
     private static (NodeKey From, NodeKey To, GraphEdgeKind Kind)? Edge(VaultReference reference)

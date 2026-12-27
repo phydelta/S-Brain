@@ -311,7 +311,8 @@ public sealed partial class WebLoginTests
         using var _ = respuesta;
         Assert.AreEqual(HttpStatusCode.OK, respuesta.StatusCode);
         Assert.Contains("sbrain password set", html);
-        Assert.IsFalse(html.Contains("<form", StringComparison.OrdinalIgnoreCase), "Sin contraseña no debe haber formulario.");
+        Assert.IsTrue(Regex.Matches(html, "<form[^>]*>").All(form => form.Value.Contains("action=\"/idioma\"")),
+            "Sin contraseña no debe haber más formulario que el del idioma (UI-007).");
         Assert.IsFalse(html.Contains("type=\"password\"", StringComparison.OrdinalIgnoreCase));
     }
 

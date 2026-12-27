@@ -1,0 +1,20 @@
+@inject NavigationManager Navigation
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Idioma de la interfaz (UI-007). Es un formulario normal: el idioma se fija al cargar la página, así que se vuelve a cargar. *@
+<form method="post" action="/idioma" class="d-flex align-items-center gap-1" data-sb="language" aria-label="@Text["Language_Label"]" role="group">
+    <input type="hidden" name="volver" value="@Back" />
+    @foreach (var (id, name) in Languages)
+    {
+        <button type="submit" name="idioma" value="@id" lang="@id" aria-pressed="@(id == Current ? "true" : "false")"
+                class="btn btn-sm @(id == Current ? "btn-primary" : "btn-outline-secondary")">@name</button>
+    }
+</form>
+
+@code {
+    // Cada idioma, por su nombre en ese idioma.
+    private static readonly (string Code, string Name)[] Languages = [("es", "Español"), ("en", "English")];
+
+    private static string Current => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    private string Back => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+}

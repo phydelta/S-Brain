@@ -1,0 +1,52 @@
+@inject ImageIntake Images
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Añadir una imagen desde el editor (UI-047): se confirma en raw/assets/ al subirla, antes que la página, y su embed se
+   inserta en el cursor. *@
+<details class="mb-3" data-sb="image-drop">
+    <summary class="h6">@Text["Image_Title"]</summary>
+    <FormField Label="@Text["Image_Alt"]" Help="@Text["Image_Alt_Help"]" InputId="imagen-alternativo">
+        <input id="imagen-alternativo" class="form-control" autocomplete="off" maxlength="200" @bind="_alternative" @bind:event="oninput" />
+    </FormField>
+    <FileDropZone Accept="@ImageIntake.Accept" MaxFileSize="Images.MaxBytes" ShowPreviews="false" Message="@Text["Image_Drop"].Value" OnUpload="UploadAsync" Disabled="Disabled" />
+    @if (_errors.Count > 0)
+    {
+        <Alert Color="Color.Danger" HeadingLevel="3" data-sb="image-error">
+            <HeadingContent>@Text["Image_Failed"]</HeadingContent>
+            <ChildContent><ul class="mb-0">@foreach (var error in _errors) { <li>@error</li> }</ul></ChildContent>
+        </Alert>
+    }
+</details>
+
+@code {
+    private string _alternative = "";
+    private IReadOnlyList<string> _errors = [];
+
+    [Parameter, EditorRequired] public string Vault { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Embed de la imagen ya confirmada, para insertarlo.</summary>
+    [Parameter] public EventCallback<string> OnAdded { get; set; }
+
+    private async Task UploadAsync(FileUploadEventArgs args)
+    {
+        _errors = [];
+        if (Images.Target(Vault, args.Item.Name) is not { } target)
+        {
+            args.Fail(Text["Image_Format"].Value);
+            return;
+        }
+        using var buffer = new MemoryStream();
+        await args.CopyToAsync(buffer);
+        var result = await Images.AddAsync(Vault, target, buffer.ToArray());
+        if (!result.Done)
+        {
+            _errors = result.Errors;
+            args.Fail(Text["Image_Failed"].Value);
+            return;
+        }
+        var embed = ImageIntake.Embed(target, _alternative);
+        _alternative = "";
+        await OnAdded.InvokeAsync(embed);
+    }
+}

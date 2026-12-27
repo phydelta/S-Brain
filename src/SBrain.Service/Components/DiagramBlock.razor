@@ -17,7 +17,7 @@
         @* Sin diagrama válido, el componente queda oculto (atributo hidden, no style) y se ve la fuente con el error. Se
            mantiene montado para que, al corregir el texto en la vista previa del editor, vuelva a dibujar. *@
         <div hidden="@(_error is not null && !_hasDiagram)">
-            <MermaidDiagram Definition="@_definition" Title="@Title" Description="@Description" Zoomable="true"
+            <MermaidDiagram Definition="@_definition" Title="@Title" Description="@Description" Zoomable="true" ShowToolbar="true"
                             ShowErrors="true" OnRendered="OnRendered" OnError="OnError" />
         </div>
         @if (_error is not null && !_hasDiagram)
@@ -36,8 +36,8 @@
     private bool _hasDiagram;
 
     [Parameter, EditorRequired] public string Source { get; set; } = "";
-    [Parameter] public string Title { get; set; } = "Diagrama";
-    [Parameter] public string Description { get; set; } = "Diagrama Mermaid.";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string Description { get; set; } = "";
 
     /// <summary>Motivo por el que el núcleo ya sabe que el bloque no es válido: no se intenta dibujar.</summary>
     [Parameter] public string? InvalidReason { get; set; }

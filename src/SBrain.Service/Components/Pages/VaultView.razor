@@ -6,6 +6,9 @@
 @inject IStringLocalizer<ReadingTexts> Text
 @inject IStringLocalizer<OperationsTexts> OperationText
 @inject OperationLauncher Operations
+@inject PageReview Review
+@inject LintDesk Lint
+@inject ToastService Toasts
 
 @* Lectura de una página (UI-015 a UI-020). Las piezas del cuerpo vienen en el orden del documento: HTML ya saneado
    (PageRenderer) y diagramas Mermaid en el sitio de su bloque. *@
@@ -14,6 +17,11 @@
         @if (_reading is not null)
         {
             <Button Href="@ShellRoutes.Editor(_vaultName, _reading.Page.Slug)">@ShellText["View_Page_Edit"]</Button>
+            @if (_reading.Metadata.Change is { IsReviewed: false })
+            {
+                <Button Variant="ButtonVariant.Outline" OnClick="MarkReviewedAsync" Loading="_marking" Disabled="_marking" data-sb="mark-reviewed">@Text["Review_Mark"]</Button>
+            }
+            <Button Variant="ButtonVariant.Outline" Color="Color.Secondary" Href="@ShellRoutes.PageHistory(_vaultName, _reading.Page.Slug)" data-sb="history">@Text["History_Action"]</Button>
             <Button Variant="ButtonVariant.Outline" OnClick="@(() => Operations.RenameAsync(_vaultName, _reading.Page.Slug))" data-sb="rename">@OperationText["Action_Rename"]</Button>
             <Button Variant="ButtonVariant.Outline" Color="Color.Danger" OnClick="@(() => Operations.DeleteAsync(_vaultName, _reading.Page.Slug))" data-sb="delete">@OperationText["Action_Delete"]</Button>
         }
@@ -49,6 +57,24 @@ else
         </div>
         <aside class="col-12 col-xl-4 order-1 order-xl-2" aria-label="@Text["Reading_Side"]">
             <PageMetadataCard Metadata="_reading.Metadata" />
+            @if (_findings.Count > 0)
+            {
+                <Card Class="mb-3" data-sb="page-findings">
+                    <CardHeader>@Text["Reading_Home_Findings"]</CardHeader>
+                    <CardBody>
+                        <ul class="list-unstyled mb-2">
+                            @foreach (var finding in _findings)
+                            {
+                                <li @key="finding.Id" class="mb-1">
+                                    <Badge Color="@Severity.ColorOf(finding.Severity)" Variant="BadgeVariant.Soft">@Text["Reading_Severity_One_" + finding.Severity]</Badge>
+                                    @LintDesk.Message(finding)
+                                </li>
+                            }
+                        </ul>
+                        <a href="@(ShellRoutes.Lint(_vaultName) + "&pagina=" + Uri.EscapeDataString(_reading.Page.Slug))">@Text["Reading_Home_OpenLint"]</a>
+                    </CardBody>
+                </Card>
+            }
             <PageBacklinksCard Groups="_reading.Backlinks" />
             @if (_toc.Count > 1)
             {
@@ -67,13 +93,19 @@ else
     private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
     private PageReading? _reading;
     private IReadOnlyList<TocEntry> _toc = [];
+    private IReadOnlyList<LintFinding> _findings = [];
+    private string _commit = "";
+    private bool _marking;
 
-    protected override void OnParametersSet()
+    protected override void OnParametersSet() => Load();
+
+    private void Load()
     {
         _vaultName = vaultName ?? "";
         _crumbs = [new(_vaultName, ShellRoutes.Vault(_vaultName))];
         _reading = null;
         _toc = [];
+        _findings = [];
         var snapshot = Content.Read();
         var target = snapshot.Find(_vaultName);
         _vaultExists = target is not null;
@@ -81,9 +113,26 @@ else
         {
             return;
         }
+        _commit = target.Commit;
+        _findings = Lint.OfPage(_vaultName, page.Slug);
         var unavailable = ShellData.Vaults().Where(vault => !vault.Available).Select(vault => vault.Name).ToHashSet(StringComparer.Ordinal);
         _reading = PageReading.Build(snapshot, target, page, unavailable, key => Text[key].Value);
         _toc = _reading.Body.Headings.Select(heading => new TocEntry(heading.Id, heading.Text, heading.Level)).ToArray();
+    }
+
+    /// <summary>Marca como revisada la versión que se está viendo: si ha cambiado, no se marca (UI-021).</summary>
+    private async Task MarkReviewedAsync()
+    {
+        _marking = true;
+        try
+        {
+            Toasts.ShowReview(Text, await Review.MarkAsync(_vaultName, _reading!.Page.Slug, _commit));
+        }
+        finally
+        {
+            _marking = false;
+        }
+        Load();
     }
 
     private Task<RenderFragment?> PreviewAsync(string key, CancellationToken cancellationToken)

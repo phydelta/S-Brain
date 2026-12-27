@@ -1,0 +1,71 @@
+@page "/instalacion"
+@attribute [Authorize]
+@inject VaultInstallation Installation
+@inject ServiceContent Content
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<InstallationTexts> Text
+
+@* Configuración en uso, en solo lectura (UI-057), y señales de búsqueda de los últimos 30 días junto al número de páginas de la
+   instalación (SRCH-027). repos.yaml solo se cambia en el servidor (§6.1.6). *@
+<ViewHeader Title="@Shell["Nav_Installation"].Value" Subtitle="@Text["Subtitle"].Value" />
+
+<h2 class="h4">@Text["Versions"]</h2>
+<dl class="sb-meta mb-4" data-sb="versions">
+    <dt>@Text["Version_System"]</dt><dd>@ServiceVersion.System</dd>
+    <dt>Mermaid</dt><dd>@MermaidEngine.Version</dd>
+    <dt>@Text["Version_Contract"]</dt><dd>@ServiceVersion.McpContract</dd>
+</dl>
+
+<h2 class="h4">@Text["Repositories"]</h2>
+<p class="text-body-secondary">@Text["Repositories_Help"]</p>
+<div class="table-responsive mb-4">
+    <table class="table" data-sb="repositories">
+        <thead><tr><th scope="col">@Text["Repository"]</th><th scope="col">@Text["Remote"]</th><th scope="col">@Text["Branch"]</th><th scope="col">@Text["Credential"]</th></tr></thead>
+        <tbody>
+            @foreach (var repository in Installation.Repositories.Select(item => item.Options))
+            {
+                <tr @key="repository.Id">
+                    <th scope="row"><a href="@ShellRoutes.Repository(repository.Id)">@repository.Id</a></th>
+                    <td><code>@repository.Remote</code></td>
+                    <td><code>@repository.Branch</code></td>
+                    <td>@(repository.Credential ?? Text["Credential_Default"].Value)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<h2 class="h4">@Text["Searches"]</h2>
+<p class="text-body-secondary">@Text["Searches_Help"]</p>
+<div class="table-responsive">
+    <table class="table" data-sb="search-usage">
+        <thead><tr><th scope="col">@Text["Vault"]</th><th scope="col">@Text["Pages"]</th><th scope="col">@Text["Searches_Total"]</th><th scope="col">@Text["Searches_Empty"]</th></tr></thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr @key="row.Vault"><th scope="row">@row.Title</th><td>@row.Pages.ToString("N0")</td><td>@row.Total.ToString("N0")</td><td>@row.Empty.ToString("N0")</td></tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><th scope="row">@Text["Total"]</th><td data-sb="total-pages">@_rows.Sum(row => row.Pages).ToString("N0")</td><td></td><td></td></tr>
+        </tfoot>
+    </table>
+</div>
+
+@code {
+    private sealed record UsageRow(string Vault, string Title, int Pages, long Total, long Empty);
+
+    private IReadOnlyList<UsageRow> _rows = [];
+
+    protected override void OnInitialized()
+    {
+        var usage = Installation.SearchUsage().ToDictionary(item => item.Vault, StringComparer.Ordinal);
+        var snapshot = Content.Read();
+        _rows = snapshot.Vaults.Where(target => snapshot.Find(target.Vault.Name) is not null).Select(target =>
+            {
+                var counted = usage.GetValueOrDefault(target.Vault.Name);
+                return new UsageRow(target.Vault.Name, target.Vault.Config.Title ?? target.Vault.Name,
+                    snapshot.Catalog(target).Pages.Count, counted?.Total ?? 0, counted?.Empty ?? 0);
+            }).ToArray();
+    }
+}

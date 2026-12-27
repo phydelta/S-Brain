@@ -20,7 +20,7 @@ public static class VaultCommitMessage
             VaultSyncOperation.Retire => ("retire", "retire", Need(commit.Path), null, commit.Source is null
                 ? Tags(("Path", commit.Path)) : Tags(("Path", commit.Path), ("Source", commit.Source))),
             VaultSyncOperation.AddAsset => ("add-asset", "asset", Need(commit.Path), null, Tags(("Path", commit.Path))),
-            VaultSyncOperation.EditRules => ("edit-rules", "rules", Need(commit.Path), Need(commit.Body, multiline: true), Tags(("Path", commit.Path))),
+            VaultSyncOperation.EditRules => ("edit-rules", "rules", Need(commit.Path), commit.Body, Tags(("Path", commit.Path))),
             VaultSyncOperation.AcceptLintException => ("accept-lint-exception", "lint",
                 $"accept {Need(commit.Rule)} {Need(commit.Path)}", Need(commit.Body, multiline: true), Tags(("Rule", commit.Rule), ("Path", commit.Path))),
             VaultSyncOperation.CreateVault => ("create-vault", "vault", "create", null, ""),

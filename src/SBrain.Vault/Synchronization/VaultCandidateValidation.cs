@@ -17,7 +17,8 @@ public static class VaultCandidateValidation
         }
         if (operation.Operation is not (VaultSyncOperation.WritePage or VaultSyncOperation.EditRules or
             VaultSyncOperation.Ingest or VaultSyncOperation.Query or VaultSyncOperation.Rename or VaultSyncOperation.Delete or
-            VaultSyncOperation.Retire))
+            VaultSyncOperation.Retire or VaultSyncOperation.AddAsset or VaultSyncOperation.AcceptLintException or
+            VaultSyncOperation.Review))
         {
             return ["No hay un validador registrado para esta operación."];
         }
@@ -30,6 +31,15 @@ public static class VaultCandidateValidation
         var candidateVault = LoadCandidateVault(operation.Vault);
         if (candidateVault is null)
         {
+            return errors;
+        }
+        if (operation.Operation == VaultSyncOperation.Review)
+        {
+            if (git.Text("ls-tree", "-r", "-z", "--name-only", candidateTree, "--", $"{operation.Vault}/wiki")
+                    .Split('\0').Count(name => name.EndsWith($"/{operation.Page}.md", StringComparison.Ordinal)) != 1)
+            {
+                errors.Add($"page: no existe la página '{operation.Page}' en el vault.");
+            }
             return errors;
         }
         var localVaults = paths.Select(path => path.Split('/')[0]).Distinct(StringComparer.Ordinal);
@@ -72,7 +82,8 @@ public static class VaultCandidateValidation
                 continue;
             }
             var relative = path[(slash + 1)..];
-            if (operation.Operation == VaultSyncOperation.EditRules && relative == VaultFiles.Marker)
+            if (operation.Operation is VaultSyncOperation.EditRules or VaultSyncOperation.AcceptLintException &&
+                relative == VaultFiles.Marker && vault.Name == operation.Vault)
             {
                 continue; // Se validó al cargar el marcador del árbol candidato.
             }
@@ -91,7 +102,8 @@ public static class VaultCandidateValidation
                 errors.AddRange(VaultRules.ValidateSpecific(bytes).Where(error => error.Code != "agents-md-too-long")
                     .Select(error => $"{path}: {error.Message}"));
             }
-            else if (operation.Operation != VaultSyncOperation.EditRules && relative.StartsWith("wiki/", StringComparison.Ordinal))
+            else if (operation.Operation is VaultSyncOperation.WritePage or VaultSyncOperation.Ingest or VaultSyncOperation.Query &&
+                relative.StartsWith("wiki/", StringComparison.Ordinal))
             {
                 try
                 {
@@ -107,11 +119,11 @@ public static class VaultCandidateValidation
                     errors.Add($"{path}: la página no está codificada en UTF-8 válido.");
                 }
             }
-            else if (operation.Operation == VaultSyncOperation.Ingest && SourcePaths.IsAsset(relative))
+            else if (operation.Operation is VaultSyncOperation.Ingest or VaultSyncOperation.AddAsset && SourcePaths.IsAsset(relative))
             {
                 if (known.GetValueOrDefault(operation.Vault)?.Commit is not { } before || files.Read(before, path) is not null)
                 {
-                    errors.Add($"{path}: un ingest solo puede añadir ficheros nuevos a raw/assets/.");
+                    errors.Add($"{path}: solo se pueden añadir ficheros nuevos a raw/assets/.");
                 }
                 else if (git.Text("log", "-1", "--format=%H", before, "--", path).Length > 0)
                 {

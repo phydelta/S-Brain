@@ -30,7 +30,7 @@ internal sealed class ShellSearch(VaultInstallation installation) : IShellSearch
 {
     public ShellSearchOutcome Search(string query, string? vault, int limit)
     {
-        var result = installation.Search(new VaultSearchRequest(query, vault is null ? null : [vault], Limit: limit));
+        var result = installation.Search(new VaultSearchRequest(query, vault is null ? null : [vault], Limit: limit), count: false);
         return new(result.Results, result.Error?.Code);
     }
 }

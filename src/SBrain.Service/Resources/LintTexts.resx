@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subtitle" xml:space="preserve"><value>Hallazgos deterministas y semánticos, y excepciones aceptadas.</value></data>
+  <data name="Run" xml:space="preserve"><value>Ejecutar el lint</value></data>
+  <data name="LastClose" xml:space="preserve"><value>Último lint semántico</value></data>
+  <data name="LastClose_Never" xml:space="preserve"><value>Ninguno</value></data>
+  <data name="ComputedAt" xml:space="preserve"><value>Lint determinista calculado el {0}.</value></data>
+  <data name="NotComputed" xml:space="preserve"><value>El lint determinista todavía no ha producido resultados.</value></data>
+  <data name="Filters" xml:space="preserve"><value>Filtros de los hallazgos</value></data>
+  <data name="Filter_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Filter_Kind" xml:space="preserve"><value>Clase</value></data>
+  <data name="Filter_Severity" xml:space="preserve"><value>Severidad</value></data>
+  <data name="Filter_State" xml:space="preserve"><value>Estado</value></data>
+  <data name="Filter_Rule" xml:space="preserve"><value>Regla</value></data>
+  <data name="Filter_Page" xml:space="preserve"><value>Página</value></data>
+  <data name="Filter_Page_Help" xml:space="preserve"><value>Slug de la página o vault:slug.</value></data>
+  <data name="All" xml:space="preserve"><value>Todos</value></data>
+  <data name="Kind_deterministic" xml:space="preserve"><value>Determinista</value></data>
+  <data name="Kind_semantic" xml:space="preserve"><value>Semántico</value></data>
+  <data name="State_Current" xml:space="preserve"><value>Vigentes</value></data>
+  <data name="State_open" xml:space="preserve"><value>Abierto</value></data>
+  <data name="State_resolved" xml:space="preserve"><value>Resuelto</value></data>
+  <data name="State_discarded" xml:space="preserve"><value>Descartado</value></data>
+  <data name="SetState_open" xml:space="preserve"><value>Reabrir</value></data>
+  <data name="SetState_resolved" xml:space="preserve"><value>Marcar como resuelto</value></data>
+  <data name="SetState_discarded" xml:space="preserve"><value>Descartar</value></data>
+  <data name="Show_Accepted" xml:space="preserve"><value>Mostrar los aceptados</value></data>
+  <data name="Show_Outdated" xml:space="preserve"><value>Mostrar los desactualizados</value></data>
+  <data name="Outdated" xml:space="preserve"><value>Desactualizado</value></data>
+  <data name="Outdated_Help" xml:space="preserve"><value>Alguna de sus páginas ha cambiado desde que se registró.</value></data>
+  <data name="Accepted" xml:space="preserve"><value>Aceptado</value></data>
+  <data name="Accepted_Reason" xml:space="preserve"><value>Motivo de la excepción:</value></data>
+  <data name="Suggestion" xml:space="preserve"><value>Sugerencia:</value></data>
+  <data name="Count" xml:space="preserve"><value>{0} hallazgos</value></data>
+  <data name="Empty_Title" xml:space="preserve"><value>Sin hallazgos</value></data>
+  <data name="Empty_Text" xml:space="preserve"><value>Ningún hallazgo cumple los filtros.</value></data>
+  <data name="Detail_element" xml:space="preserve"><value>Elemento</value></data>
+  <data name="Detail_field" xml:space="preserve"><value>Campo</value></data>
+  <data name="Detail_item" xml:space="preserve"><value>Elemento</value></data>
+  <data name="Detail_path" xml:space="preserve"><value>Ruta</value></data>
+  <data name="Detail_reason" xml:space="preserve"><value>Motivo</value></data>
+  <data name="Detail_repos" xml:space="preserve"><value>Repositorios</value></data>
+  <data name="Detail_rule" xml:space="preserve"><value>Regla</value></data>
+  <data name="Detail_vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Accept" xml:space="preserve"><value>Aceptar como excepción</value></data>
+  <data name="Accept_Title" xml:space="preserve"><value>Aceptar como excepción</value></data>
+  <data name="Accept_Reason" xml:space="preserve"><value>Motivo</value></data>
+  <data name="Accept_Reason_Help" xml:space="preserve"><value>Obligatorio, hasta {0} caracteres. Se guarda en vault.yaml.</value></data>
+  <data name="Accept_OnlyItem" xml:space="preserve"><value>Solo para «{0}»</value></data>
+  <data name="Accept_Confirm" xml:space="preserve"><value>Aceptar la excepción</value></data>
+  <data name="Accept_Done" xml:space="preserve"><value>Excepción aceptada. El hallazgo dejará de contar cuando se vuelva a calcular el lint.</value></data>
+  <data name="Accept_Manual" xml:space="preserve"><value>vault.yaml tiene un formato que no se puede ampliar de forma automática. Añada la excepción en las reglas del vault.</value></data>
+  <data name="Stale" xml:space="preserve"><value>El vault ha cambiado mientras tanto. Inténtelo de nuevo.</value></data>
+  <data name="Failed" xml:space="preserve"><value>No se pudo completar la operación.</value></data>
+</root>

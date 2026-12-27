@@ -192,6 +192,42 @@ y los borrados y retiradas quedan como propuesta.
 - Lo retirado de `raw/` sigue en el historial de git y en LFS. Su nombre no se
   puede volver a usar: registre la versión corregida con otro.
 
+## Hallazgos y revisión
+
+**Hallazgos** reúne los dos lints de la instalación:
+
+- El **determinista** lo ejecuta el servicio después de cada cambio y de forma
+  periódica. Un hallazgo desaparece al corregirlo. Si es intencionado,
+  **Aceptar** añade una excepción con su motivo a `lint.exceptions` de
+  `vault.yaml`, en un commit propio. Los errores no admiten excepción, y una
+  excepción que ya no cubre nada se avisa como `unused-exception`:
+
+  ```yaml
+  lint:
+    exceptions:
+      - rule: broken-link
+        path: wiki/plan.md
+        item: presupuesto     # opcional; sin él, cubre todo el fichero
+        reason: Se escribirá en otoño
+  ```
+
+- El **semántico** lo hace un agente con el prompt `lint`: contradicciones,
+  afirmaciones superadas o citas que no corresponden a su fuente. El servicio
+  solo admite las reglas del catálogo y no llama a ningún modelo. Sus hallazgos
+  se resuelven, se descartan o se reabren en la web, y se marcan como
+  desactualizados cuando cambia una de sus páginas. Están en la base del estado,
+  no en el repositorio: entran en las copias de la instalación, pero no en un
+  bundle.
+
+Una página cuyo último cambio es de un agente aparece en **Sin revisar** hasta
+que el propietario la edita, aprueba el cambio o la marca como revisada. Marcarla
+crea un commit `review` sin cambios de ficheros: el estado sale del historial de
+git y no se pierde al restaurar.
+
+**Instalación** muestra las versiones, los repositorios y las búsquedas de los
+últimos 30 días en cada vault: cuántas hubo y cuántas no encontraron nada. El
+texto de las consultas no se guarda.
+
 ## Copias y restauración
 
 La copia diaria de SQLite se genera a la hora `backup.time`, por defecto a las
@@ -271,6 +307,12 @@ git log --oneline recovery/main
 
 Actualice cambiando la etiqueta versionada de la imagen en `compose.yaml` y
 ejecutando `docker compose up -d --remove-orphans`. No use `latest`.
+
+Pasar de v0 a v1 no necesita migración: los vaults no cambian y la base del
+estado se amplía al arrancar. Las páginas que los agentes escribieron con v0
+aparecen como no revisadas. El contrato MCP es el 1.0 y solo añade herramientas,
+el prompt `lint` y campos: un adaptador `sbrain-mcp` anterior sigue funcionando,
+pero hay que actualizarlo para usar el lint semántico.
 
 Para una parada ordenada:
 

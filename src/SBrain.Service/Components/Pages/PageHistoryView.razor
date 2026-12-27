@@ -1,0 +1,156 @@
+@page "/vault/{vaultName}/historial/{slug}"
+@attribute [Authorize]
+@inject ServiceContent Content
+@inject PageEditing Editing
+@inject IShellData ShellData
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Historial de una página (UI-023 a UI-025): los commits que la cambiaron, a través de sus renombrados; cualquier versión
+   renderizada o como texto; las diferencias entre dos cualesquiera; y restaurar una abriéndola en el editor. *@
+<ViewHeader Title="@string.Format(Text["History_Title"].Value, _title)"
+            Crumbs="@([new BreadcrumbItemModel(vaultName ?? "", ShellRoutes.Vault(vaultName ?? "")), new(_title, ShellRoutes.VaultPage(vaultName ?? "", slug ?? ""))])" />
+@if (_versions.Count == 0)
+{
+    <Alert Color="Color.Warning" HeadingLevel="2">
+        <HeadingContent>@Text["Reading_NotFound"]</HeadingContent>
+        <ChildContent><a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a></ChildContent>
+    </Alert>
+}
+else
+{
+    <DataTable TItem="VaultPageVersion" Items="_versions" PageSize="15" Striped="true" Hover="true"
+               AriaLabel="@Text["History_Versions"].Value" ItemKey="version => version.Commit" data-sb="versions">
+        <TemplateColumn TItem="VaultPageVersion" Title="@Text["History_Date"].Value">@Date(context)</TemplateColumn>
+        <TemplateColumn TItem="VaultPageVersion" Title="@Text["Reading_Meta_ChangedBy"].Value"><ChangeAuthor Change="context.Attribution" /></TemplateColumn>
+        <TemplateColumn TItem="VaultPageVersion" Title="@Text["History_Subject"].Value">
+            @context.Subject
+            @if (context.Path != _versions[0].Path)
+            {
+                <small class="d-block text-body-secondary"><code>@context.Path</code></small>
+            }
+        </TemplateColumn>
+        <TemplateColumn TItem="VaultPageVersion" Title="@Text["Review_Action"].Value">
+            <div class="d-flex flex-wrap gap-2">
+                <Button Size="Size.Small" Variant="ButtonVariant.Outline" OnClick="() => Show(context.Commit)" data-sb="show-version"
+                        aria-label="@($"{Text["History_Show"].Value}: {Date(context)}")">@Text["History_Show"]</Button>
+                @if (context != _versions[0])
+                {
+                    <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" data-sb="restore-version"
+                            Href="@ShellRoutes.EditorRestore(vaultName!, slug!, context.Commit)"
+                            aria-label="@($"{Text["History_Restore"].Value}: {Date(context)}")">@Text["History_Restore"]</Button>
+                }
+            </div>
+        </TemplateColumn>
+    </DataTable>
+
+    <div class="row g-3 my-3">
+        <div class="col-12 col-md-6"><FormField Label="@Text["History_Version"]" InputId="version-vista" BottomMargin="false">
+            <select id="version-vista" class="form-select" value="@_shown" @onchange="@(e => Show((string)e.Value!))">
+                @foreach (var version in _versions) { <option value="@version.Commit">@Date(version) — @version.Subject</option> }
+            </select></FormField></div>
+        <div class="col-12 col-md-6"><FormField Label="@Text["History_Compare"]" InputId="version-comparada" BottomMargin="false">
+            <select id="version-comparada" class="form-select" value="@_other" @onchange="@(e => Compare((string)e.Value!))">
+                @foreach (var version in _versions) { <option value="@version.Commit">@Date(version) — @version.Subject</option> }
+            </select></FormField></div>
+    </div>
+    <Tabs @bind-ActiveTab="_tab" Lazy="true" KeepAlive="false" AriaLabel="@Text["History_Views"].Value" ContentClass="mt-3">
+        <TabPanel Name="render" Title="@Text["History_Rendered"].Value">
+            @if (_rendered is not null)
+            {
+                <article class="sb-reading" lang="@_language" data-sb="version-rendered"><PageBody Body="_rendered" /></article>
+            }
+            else
+            {
+                <p>@Text["History_Unreadable"]</p>
+            }
+        </TabPanel>
+        <TabPanel Name="texto" Title="@Text["History_Text"].Value">
+            <pre class="sb-prewrap" tabindex="0" data-sb="version-text">@(_text ?? Text["History_Unreadable"].Value)</pre>
+        </TabPanel>
+        <TabPanel Name="diferencias" Title="@Text["History_Diff"].Value">
+            <DiffView OldText="@(Older.Text ?? "")" NewText="@(Newer.Text ?? "")" ShowModeSwitch="true"
+                      OldVersion="@(new DiffVersion { Title = Older.Title })" NewVersion="@(new DiffVersion { Title = Newer.Title })" />
+        </TabPanel>
+    </Tabs>
+}
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+    [Parameter] public string? slug { get; set; }
+
+    private IReadOnlyList<VaultPageVersion> _versions = [];
+    private VaultRevision? _target;
+    private string _title = "", _shown = "", _other = "", _tab = "render", _language = "es";
+    private string? _text, _otherText;
+    private RenderedPage? _rendered;
+
+    private (string? Text, string Title) Shown => (_text, Title(_shown));
+    private (string? Text, string Title) Other => (_otherText, Title(_other));
+
+    // Las diferencias van siempre de la versión más antigua a la más reciente, se elijan como se elijan.
+    private bool ShownIsOlder => IndexOf(_shown) >= IndexOf(_other);
+    private (string? Text, string Title) Older => ShownIsOlder ? Shown : Other;
+    private (string? Text, string Title) Newer => ShownIsOlder ? Other : Shown;
+
+    protected override void OnParametersSet()
+    {
+        (_versions, _title) = ([], slug ?? "");
+        var snapshot = Content.Read();
+        if (slug is null || snapshot.Find(vaultName ?? "") is not { } target || snapshot.Catalog(target).Find(slug) is not { } page)
+        {
+            return;
+        }
+        (_target, _title) = (target, page.Frontmatter.Title ?? slug);
+        try
+        {
+            _versions = VaultPageHistory.List(target.Vault, page.Path, target.Commit);
+        }
+        catch (Exception error) when (error is IOException or ArgumentException)
+        {
+            return;
+        }
+        if (_versions.Count > 0)
+        {
+            // De partida, qué trajo el último cambio.
+            Compare(_versions[Math.Min(1, _versions.Count - 1)].Commit);
+            Show(_versions[0].Commit);
+        }
+    }
+
+    private void Show(string commit)
+    {
+        if (_versions.FirstOrDefault(item => item.Commit == commit) is not { } version)
+        {
+            return;
+        }
+        (_shown, _text, _rendered) = (commit, VaultPageHistory.ReadText(_target!.Vault, version), null);
+        if (_text is null)
+        {
+            return;
+        }
+        var unavailable = ShellData.Vaults().Where(vault => !vault.Available).Select(vault => vault.Name).ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            _rendered = Editing.Preview(new(vaultName!, slug!, false, "wiki", _text, _target.Commit), unavailable, key => Text[key].Value);
+            _language = FrontmatterText.Read(_text, vaultName!).Draft.Language ?? _target.Vault.Config.Language;
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException)
+        {
+            // Una versión que ya no se puede interpretar se sigue viendo como texto.
+        }
+    }
+
+    private void Compare(string commit)
+    {
+        if (_versions.FirstOrDefault(item => item.Commit == commit) is { } version)
+        {
+            (_other, _otherText) = (commit, VaultPageHistory.ReadText(_target!.Vault, version));
+        }
+    }
+
+    private int IndexOf(string commit) => _versions.TakeWhile(item => item.Commit != commit).Count();
+
+    private string Title(string commit) => _versions.FirstOrDefault(item => item.Commit == commit) is { } version ? Date(version) : "";
+
+    private static string Date(VaultPageVersion version) => SourceRows.Date(DateTimeOffset.Parse(version.Date, CultureInfo.InvariantCulture));
+}

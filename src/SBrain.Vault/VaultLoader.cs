@@ -120,7 +120,7 @@ public sealed class VaultLoader
 
             if (errors.Count > 0)
             {
-                return VaultLoadResult.Failure(errors.ToArray());
+                return VaultLoadResult.Failure(errors.Select(error => error with { Line = LineOf(root, error.Path) }).ToArray());
             }
 
             return VaultLoadResult.Success(new VaultConfig(1, language!, title, policy, lint));
@@ -129,7 +129,10 @@ public sealed class VaultLoader
         catch (Exception ex) when (ex is YamlException or InvalidOperationException)
         {
             return VaultLoadResult.Failure(
-                Error("document", "$", $"YAML inválido: {ex.Message}", "invalid_yaml"));
+                Error("document", "$", $"YAML inválido: {ex.Message}", "invalid_yaml") with
+                {
+                    Line = ex is YamlException { Start.Line: > 0 } invalid ? (int)invalid.Start.Line : null
+                });
         }
         catch (IOException ex)
         {
@@ -142,6 +145,33 @@ public sealed class VaultLoader
                 Error("vault.yaml", "$", $"Acceso denegado a vault.yaml: {ex.Message}", "read_error"));
         }
     }
+
+    /// <summary>Línea del campo de un error, o de lo más cercano que exista si falta.</summary>
+    private static int LineOf(YamlNode root, string path)
+    {
+        var node = root;
+        var line = root.Start.Line;
+        foreach (var part in PathParts.Matches(path).Select(match => match.Value))
+        {
+            if (node is YamlSequenceNode sequence && int.TryParse(part, out var index) && index < sequence.Children.Count)
+            {
+                node = sequence.Children[index];
+                line = node.Start.Line;
+            }
+            else if (node is YamlMappingNode mapping &&
+                mapping.Children.FirstOrDefault(pair => pair.Key is YamlScalarNode key && key.Value == part) is { Key: { } found } pair)
+            {
+                (node, line) = (pair.Value, found.Start.Line);
+            }
+            else
+            {
+                break;
+            }
+        }
+        return (int)line;
+    }
+
+    private static readonly Regex PathParts = new(@"[^.$\[\]]+", RegexOptions.CultureInvariant);
 
     private static VaultPolicy? ValidatePolicy(YamlNode node, List<VaultValidationError> errors)
     {
@@ -259,6 +289,12 @@ public sealed class VaultLoader
             else if (!RuleNamePattern.IsMatch(rule))
             {
                 errors.Add(Error("rule", $"{route}.rule", "rule debe usar letras minúsculas, números y guiones simples.", "invalid_format"));
+            }
+            else if (!LintCatalog.AllowsException(rule))
+            {
+                errors.Add(Error("rule", $"{route}.rule",
+                    $"La regla '{rule}' no admite excepciones: solo las admiten los avisos y las info del lint determinista (LINT-018).",
+                    "rule_not_allowed"));
             }
 
             string? path = null;

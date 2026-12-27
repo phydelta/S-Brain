@@ -7,7 +7,7 @@
    está en Editing/PageEditor. *@
 <ViewHeader Title="@string.Format(Text["View_Editor"].Value, slug)"
             Crumbs="@([new(vaultName ?? "", ShellRoutes.Vault(vaultName ?? "")), new(slug ?? "", ShellRoutes.VaultPage(vaultName ?? "", slug ?? ""))])" />
-<PageEditor Vault="@(vaultName ?? "")" Slug="@(slug ?? "")" Folder="@Folder" Type="@Type" Title="@Title" />
+<PageEditor Vault="@(vaultName ?? "")" Slug="@(slug ?? "")" Folder="@Folder" Type="@Type" Title="@Title" Version="@Version" />
 
 @code {
     [Parameter] public string? vaultName { get; set; }
@@ -15,4 +15,5 @@
     [SupplyParameterFromQuery(Name = "carpeta")] private string? Folder { get; set; }
     [SupplyParameterFromQuery(Name = "tipo")] private string? Type { get; set; }
     [SupplyParameterFromQuery(Name = "titulo")] private string? Title { get; set; }
+    [SupplyParameterFromQuery(Name = "version")] private string? Version { get; set; }
 }

@@ -4,7 +4,7 @@ using SBrain.Vault;
 
 namespace SBrain.Service;
 
-/// <summary>Dibujo del grafo local (UI-027) con la serie <c>graph</c> de ECharts. Los colores son variables del tema, que
+/// <summary>Dibujo del grafo local (UI-027) y del grafo de un vault (UI-028) con la serie <c>graph</c> de ECharts. Los colores son variables del tema, que
 /// el componente resuelve de nuevo al cambiar entre claro y oscuro.</summary>
 internal static class LocalGraphChart
 {
@@ -27,12 +27,49 @@ internal static class LocalGraphChart
     {
         var used = Categories.Where(category => graph.Nodes.Any(node => node.IsSource == category.IsSource && node.Type == category.Type))
             .ToArray();
+        return Draw(graph, text, [.. used.Select(category => new EChartGraphCategory
+            {
+                Name = text(TypeKey(category.IsSource, category.Type)),
+                Symbol = category.IsSource ? "rect" : "circle",
+                ItemStyle = new() { ["color"] = category.Color }
+            })],
+            node => Array.FindIndex(used, category => category.IsSource == node.IsSource && category.Type == node.Type),
+            node => node.Hops switch { 0 => 28, 1 => 18, _ => 12 });
+    }
+
+    /// <summary>Grafo de un vault: un color y una zona de partida por carpeta. El tamaño crece con las referencias.</summary>
+    internal static EChartOptions ByFolder(LocalGraph graph, Func<string, string> text)
+    {
+        var folders = graph.Nodes.Select(node => node.Folder!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var degrees = graph.Edges.SelectMany(edge => new[] { edge.From.Id, edge.To.Id }).CountBy(id => id).ToDictionary(StringComparer.Ordinal);
+        return Draw(graph, text, [.. folders.Select((folder, index) => new EChartGraphCategory
+            {
+                Name = folder,
+                // Con más carpetas que colores, la forma distingue las que comparten uno.
+                Symbol = FolderSymbols[index / FolderColors.Length % FolderSymbols.Length],
+                ItemStyle = new() { ["color"] = FolderColors[index % FolderColors.Length] }
+            })],
+            node => Array.IndexOf(folders, node.Folder),
+            node => 8 + Math.Min(degrees.GetValueOrDefault(node.Id), 20));
+    }
+
+    private static readonly string[] FolderColors =
+    [
+        ChartColors.Primary, ChartColors.Success, ChartColors.Warning, ChartColors.Info, ChartColors.Danger, ChartColors.Secondary
+    ];
+
+    private static readonly string[] FolderSymbols = ["circle", "rect", "triangle", "diamond"];
+
+    private static EChartOptions Draw(LocalGraph graph, Func<string, string> text, EChartGraphCategory[] categories,
+        Func<GraphNode, int> categoryOf, Func<GraphNode, int> sizeOf)
+    {
+        var grouped = graph.Nodes.Any(node => node.Folder is not null);
         return new()
         {
             // Sin animación: el grafo aparece ya colocado y respeta a quien prefiere menos movimiento.
             Animation = false,
             Tooltip = new() { Trigger = "item", Formatter = ChartFunctions.TooltipItem },
-            Legend = new() { Data = [.. used.Select(category => text(TypeKey(category.IsSource, category.Type)))], Top = "0", Type = "scroll" },
+            Legend = new() { Data = [.. categories.Select(category => category.Name!)], Top = "0", Type = "scroll" },
             Series =
             [
                 new()
@@ -42,23 +79,18 @@ internal static class LocalGraphChart
                     Layout = "force",
                     Roam = true,
                     Draggable = true,
-                    Categories = [.. used.Select(category => new EChartGraphCategory
-                    {
-                        Name = text(TypeKey(category.IsSource, category.Type)),
-                        Symbol = category.IsSource ? "rect" : "circle",
-                        ItemStyle = new() { ["color"] = category.Color }
-                    })],
-                    Data = EChartData.From(graph.Nodes.Select(node => new EChartGraphNode
+                    Categories = [.. categories],
+                    Data = EChartData.From(graph.Nodes.Select((node, index) => new EChartGraphNode
                     {
                         Id = node.Id,
                         Name = node.Label,
-                        Category = Array.FindIndex(used, category => category.IsSource == node.IsSource && category.Type == node.Type),
-                        SymbolSize = node.Hops switch { 0 => 28, 1 => 18, _ => 12 },
-                        Extra = new()
+                        Category = categoryOf(node),
+                        SymbolSize = sizeOf(node),
+                        Extra = Position(node, index, new()
                         {
                             ["value"] = text(TypeKey(node.IsSource, node.Type)),
-                            ["label"] = new JsonObject { ["fontWeight"] = node.Hops == 0 ? "bold" : "normal" }
-                        }
+                            ["label"] = new JsonObject { ["fontWeight"] = !grouped && node.Hops == 0 ? "bold" : "normal" }
+                        })
                     })),
                     Links = EChartData.From(graph.Edges.Select(edge => new EChartGraphLink
                     {
@@ -84,8 +116,10 @@ internal static class LocalGraphChart
                     Force = new()
                     {
                         // Con más nodos se separan menos, para que el grafo quepa en el lienzo.
-                        ["repulsion"] = Math.Clamp(8000 / graph.Nodes.Count, 60, 900),
-                        ["edgeLength"] = new JsonArray(70, 140), ["gravity"] = 0.2, ["layoutAnimation"] = false
+                        ["repulsion"] = Math.Clamp(8000 / Math.Max(1, graph.Nodes.Count), 60, 900),
+                        ["edgeLength"] = new JsonArray(70, 140), ["gravity"] = 0.2,
+                        // Un grafo grande se coloca por pasos, a la vista, para no bloquear el navegador.
+                        ["layoutAnimation"] = graph.Nodes.Count > 300
                     },
                     Extra = new()
                     {
@@ -99,5 +133,18 @@ internal static class LocalGraphChart
                 }
             ]
         };
+
+        // Cada carpeta parte de su sitio en un círculo, y las referencias acercan después lo relacionado.
+        JsonObject Position(GraphNode node, int index, JsonObject extra)
+        {
+            if (grouped)
+            {
+                var angle = 2 * Math.PI * categoryOf(node) / categories.Length;
+                var radius = categories.Length == 1 ? 0 : 60 * Math.Sqrt(graph.Nodes.Count);
+                extra["x"] = radius * Math.Cos(angle) + index % 17 * 6;
+                extra["y"] = radius * Math.Sin(angle) + index % 13 * 6;
+            }
+            return extra;
+        }
     }
 }
