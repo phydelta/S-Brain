@@ -59,11 +59,25 @@ public sealed partial class VaultSynchronization
         try
         {
             _store = new VaultSyncStore(database, clone, options);
-            if (_store.Read() is null)
+            var state = _store.Read();
+            var isNew = _git.IsNew;
+            if (state is null || isNew)
             {
                 var upstream = _git.TrackingRevision ??
                     throw new IOException("Falta la revisión inicial del remoto; use un clon del repositorio configurado.");
-                _store.Initialize(new(upstream), clone, options);
+                if (state is null)
+                {
+                    _store.Initialize(new(upstream), clone, options);
+                }
+                else
+                {
+                    Restore(state, upstream);
+                }
+            }
+
+            if (isNew)
+            {
+                _git.ClearNew();
             }
 
             Recover();
@@ -74,6 +88,8 @@ public sealed partial class VaultSynchronization
         }
     }
 
+    /// <summary>Crea el clon. Si la base ya tiene estado del repositorio, porque se ha restaurado una copia o se ha perdido
+    /// el clon, lo conserva y lo ajusta al clon nuevo (DEP-043, NFR-035).</summary>
     public static VaultSynchronization Clone(string remote, string repositoryPath, string stateDatabase,
         VaultSyncOptions options, Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null,
         CancellationToken cancellationToken = default)
@@ -83,25 +99,24 @@ public sealed partial class VaultSynchronization
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryPath));
         var parent = Directory.GetParent(root)?.FullName ??
             throw new ArgumentException("Indique una ruta para el clon dentro del volumen de datos.", nameof(repositoryPath));
-        if (Directory.Exists(root) || File.Exists(root))
-        {
-            throw new IOException("Ya existe una entrada en la ruta del clon.");
-        }
-
         var (database, _, clone) = StateLocation(root, stateDatabase);
         lock (Cloners.GetOrAdd(database + '\0' + options.Id, _ => new object()))
         {
-            if (new VaultSyncStore(database, clone, options).Read() is not null)
+            // Dentro del turno: otra alta simultánea puede haberlo creado, y al fallar se borraría.
+            if (Directory.Exists(root) || File.Exists(root))
             {
-                throw new InvalidOperationException("El repositorio ya tiene un clon registrado; abra o restaure ese clon.");
+                throw new IOException("Ya existe una entrada en la ruta del clon.");
             }
 
+            // Rechaza el estado de otra rama o de un clon en otra ruta antes de crear nada.
+            _ = new VaultSyncStore(database, clone, options);
             CheckStorage(options);
             Directory.CreateDirectory(parent);
             var git = new SourceGit(parent, skipSmudge: true, access: options.Access);
             try
             {
-                git.Run(["clone", "--no-tags", "--single-branch", "--config", "core.autocrlf=false", "--branch", options.Branch,
+                git.Run(["clone", "--no-tags", "--single-branch", "--config", "core.autocrlf=false",
+                    "--config", $"{VaultSyncGit.NewKey}=true", "--branch", options.Branch,
                     "--origin", options.Remote, "--", remote, root], cancellationToken: cancellationToken);
                 new SourceGit(root).Run(["lfs", "install", "--local", "--skip-repo"]);
             }
@@ -606,6 +621,35 @@ public sealed partial class VaultSynchronization
         }
 
         _store.Finish(change);
+    }
+
+    /// <summary>Ajusta a un clon recién creado el estado de otro que ya no existe (NFR-035). Los commits que solo estaban
+    /// en aquel se han perdido: no se conserva nada que los dé por hechos, pero sí las versiones guardadas en conflictos
+    /// (ALC-042). Se puede repetir tras una interrupción.</summary>
+    private void Restore(SyncState state, string upstream)
+    {
+        var (commits, resolved) = _git.History(Revision);
+        if (_store.Transition() is { } change)
+        {
+            var kept = commits.Contains(change.New);
+            state = kept ? change.State : state;
+            _store.Finish(kept ? change : new(change.Old, change.New, state, new Dictionary<string, string>(),
+                change.Conflicts.Where(conflict => conflict.Resolution is null).ToArray()));
+        }
+
+        var conflicts = _store.ConflictIds(onlyOpen: false).Select(id => _store.Conflict(id)!).ToArray();
+        // El commit que resolvió un conflicto pudo salir de la rama: entonces lo conserva otro conflicto.
+        var withdrawn = conflicts.Select(conflict => conflict.WithdrawnCommit).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var reopened = conflicts
+            .Where(conflict => conflict.Resolution?.Commit is { } commit && !resolved.Contains(conflict.Id) &&
+                !withdrawn.Contains(commit) && !withdrawn.Contains(_store.ResolveRemap(commit)))
+            .Select(conflict => conflict with { Resolution = null }).ToArray();
+        var lost = _store.Receipts().Where(receipt => receipt.Outcome != VaultSyncWriteOutcome.Conflict &&
+            !commits.Contains(_store.ResolveRemap(receipt.Revision))).Select(receipt => receipt.Key).ToArray();
+        // Sin el último publicado en el remoto no hay nada que proteger: el clon nuevo no tiene commits propios (SYNC-020).
+        var published = new[] { state.PushInFlight, state.Published }.FirstOrDefault(commit => commit is not null && commits.Contains(commit));
+        _store.Restore(new(upstream, published, LastSuccess: state.LastSuccess,
+            LastBundle: File.Exists(state.LastBundle) ? state.LastBundle : null), reopened, lost);
     }
 
     private async Task<T> InTurn<T>(Func<T> action, CancellationToken cancellationToken, bool closed = false)

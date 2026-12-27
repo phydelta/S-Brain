@@ -298,6 +298,8 @@ internal sealed class VaultInstallation : BackgroundService
                 {
                     if (!Directory.Exists(clone.Path))
                     {
+                        // Tras restaurar una copia, el aviso de uno que vuelve a estar configurado acaba al clonarlo.
+                        settled &= current is null || !retired.ContainsKey(clone.Id);
                         continue;
                     }
                     if (current is not null && RepositoryRuntime.Matches(VaultSynchronization.ReadTarget(clone.Path), current))

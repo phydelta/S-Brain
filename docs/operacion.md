@@ -158,6 +158,16 @@ Para restaurar:
 4. Arranque exactamente la misma versión o una posterior compatible.
 5. Compruebe `/api/v1/status`, los repositorios y los índices.
 
+El servicio vuelve a clonar los repositorios de `repos.yaml` y reconstruye los
+índices sin más intervención. Conserva los conflictos abiertos de la copia. Los
+commits que no se habían publicado en el remoto se pierden; si uno de ellos
+resolvía un conflicto, el conflicto vuelve a quedar abierto. También aparecen
+abiertos los que se resolvieron después de hacer la copia: compruebe la versión
+actual antes de volver a resolverlos.
+
+Si la historia del remoto se reescribió después de la copia, el servicio parte de
+la historia actual del remoto y no detiene la sincronización.
+
 No restaure `/run/secrets` dentro de `/data` ni de `/backups`.
 
 ## Cambios en repos.yaml

@@ -9,6 +9,10 @@ internal sealed record SyncCommitInfo(string Parent, GitAuthor Author, DateTimeO
 
 internal sealed class VaultSyncGit
 {
+    /// <summary>Marca, en la configuración del clon, que aún no se ha abierto con la base del estado. Va en el propio clon
+    /// para que una interrupción no la separe de él.</summary>
+    internal const string NewKey = "s-brain.new";
+
     private readonly VaultSyncOptions _options;
     private readonly SourceGit _checkout;
     internal readonly SourceGit Git;
@@ -53,6 +57,26 @@ internal sealed class VaultSyncGit
     internal string Revision => Git.Text("rev-parse", "--verify", Branch).Trim();
 
     internal string? TrackingRevision => TryRevision(RemoteBranch);
+
+    internal bool IsNew => Git.Text("config", "--local", "--default", "", "--get", NewKey).Trim().Length != 0;
+
+    internal void ClearNew() => Git.Run(["config", "--local", "--unset-all", NewKey]);
+
+    /// <summary>Commits de la historia de una revisión y conflictos que resolvieron.</summary>
+    internal (HashSet<string> Commits, HashSet<string> ResolvedConflicts) History(string revision)
+    {
+        var commits = new HashSet<string>(StringComparer.Ordinal);
+        var conflicts = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in Git.Text("log", "--format=%H %(trailers:key=S-Brain-Conflict,valueonly,separator=%x20)", revision)
+                     .Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = line.Split(' ', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            commits.Add(parts[0]);
+            conflicts.UnionWith(parts.Skip(1));
+        }
+
+        return (commits, conflicts);
+    }
 
     internal string? TryRevision(string revision)
     {

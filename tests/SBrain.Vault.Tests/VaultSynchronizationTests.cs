@@ -11,6 +11,11 @@ public sealed class VaultSynchronizationTests
     private const string B = "personal/wiki/otra.md";
     private const string C = "personal/wiki/tercera.md";
     private static readonly VaultSyncValidator Valid = (_, _, _) => [];
+    private const string InterruptTransition = """
+        CREATE TRIGGER interrumpir BEFORE UPDATE ON vault_sync_state
+        WHEN OLD.transition IS NOT NULL AND NEW.transition IS NULL
+        BEGIN SELECT RAISE(ABORT, 'interrupción simulada'); END;
+        """;
 
     [TestMethod]
     public async Task Advance_ImportaEdicionExternaTalCualYPreparaAntesDeMoverLaRama()
@@ -441,6 +446,190 @@ public sealed class VaultSynchronizationTests
         Assert.AreEqual("no publicado", Text(recovered.ReadConflict(id)!.Files.Single().Incoming!.Content!));
         Assert.AreEqual(outside, recovered.Revision);
         Assert.AreEqual(id, Assert.ContainsSingle(repo.Open().ListConflicts()));
+    }
+
+    [TestMethod]
+    public async Task Restore_CopiaAntiguaConservaLoValidoYDescartaLoQueSoloEstabaEnElClon()
+    {
+        using var repo = new Fixture();
+        var initial = repo.Sync.Revision;
+        var publishedKey = new VaultSyncRequest("publicada");
+        var published = await repo.Sync.WriteAsync(Request(initial, VaultSyncActor.Agent, (A, "publicada")), Valid, publishedKey);
+        async Task<string> Conflict(string content) =>
+            (await repo.Sync.WriteAsync(Request(initial, VaultSyncActor.Agent, (A, content)), Valid)).ConflictId!;
+        async Task Resolve(string id) => Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, (await repo.Sync.ResolveAsync(id,
+            repo.Sync.Revision, [new(A, VaultSyncChoiceKind.Incoming)], Valid)).Outcome);
+        var open = await Conflict("abierta");
+        var resolved = await Conflict("resuelta y publicada");
+        await Resolve(resolved);
+        Assert.AreEqual(VaultSyncPhase.Ok, (await repo.Sync.SyncNowAsync()).Phase);
+        var lostResolution = await Conflict("resuelta sin publicar");
+        await Resolve(lostResolution);
+        var lostKey = new VaultSyncRequest("perdida");
+        var lost = await repo.Sync.WriteAsync(Request(repo.Sync.Revision, VaultSyncActor.Agent, (B, "perdida")), Valid, lostKey);
+        repo.Lose();
+        var remote = repo.External("más nuevo que la copia", (C, "externa"), pull: true);
+
+        var restored = repo.CloneAgain(repo.Clone);
+
+        Assert.AreEqual(remote, restored.Revision);
+        CollectionAssert.AreEquivalent(new[] { open, lostResolution }, restored.ListConflicts().ToArray());
+        Assert.AreEqual("resuelta sin publicar", Text(restored.ReadConflict(lostResolution)!.Files.Single().Incoming!.Content!));
+        Assert.IsNotNull(restored.ReadConflict(resolved)!.Resolution);
+        var status = await restored.SyncNowAsync();
+        Assert.AreEqual(VaultSyncPhase.Ok, status.Phase, status.LastError);
+        Assert.IsEmpty(status.Unpublished);
+
+        var replay = await restored.WriteAsync(Request(initial, VaultSyncActor.Agent, (A, "publicada")), Valid, publishedKey);
+        Assert.IsTrue(replay.Replayed);
+        Assert.AreEqual(published.Revision, replay.Revision);
+        // La base solo existía en el clon perdido: conflicto, no fallo ni confirmación (SYNC-004).
+        var retry = await restored.WriteAsync(Request(lost.Revision, VaultSyncActor.Agent, (B, "perdida")), Valid, lostKey);
+        Assert.IsFalse(retry.Replayed);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, retry.Outcome);
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, (await restored.ResolveAsync(open, restored.Revision,
+            [new(A, VaultSyncChoiceKind.Incoming)], Valid)).Outcome);
+        Assert.AreEqual(VaultSyncPhase.Ok, (await restored.SyncNowAsync()).Phase);
+        Assert.AreEqual(restored.Revision, repo.RemoteHead());
+        Assert.AreEqual(2, repo.Open().ListConflicts().Count, "Al volver a abrirlo no se ajusta otra vez.");
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "La transición acababa en el remoto")]
+    [DataRow(true, DisplayName = "La transición acababa en un commit perdido")]
+    public async Task Restore_TransicionAMediasConservaSusConflictos(bool replayed)
+    {
+        using var repo = new Fixture();
+        await repo.Write(A, "no publicado", actor: VaultSyncActor.Agent);
+        if (replayed)
+        {
+            await repo.Write(B, "se reaplica", actor: VaultSyncActor.Agent);
+        }
+        var outside = repo.External("choque", (A, "publicado fuera"));
+        repo.StateSql(InterruptTransition);
+        await Assert.ThrowsExactlyAsync<Microsoft.Data.Sqlite.SqliteException>(() => repo.Sync.SyncNowAsync());
+        repo.StateSql("DROP TRIGGER interrumpir;");
+        repo.Lose();
+
+        var restored = repo.CloneAgain(repo.Clone);
+
+        Assert.AreEqual(outside, restored.Revision);
+        var id = Assert.ContainsSingle(restored.ListConflicts());
+        Assert.AreEqual("no publicado", Text(restored.ReadConflict(id)!.Files.Single().Incoming!.Content!));
+        var status = await restored.SyncNowAsync();
+        Assert.AreEqual(VaultSyncPhase.Ok, status.Phase, status.LastError);
+    }
+
+    [TestMethod]
+    public async Task Restore_ResolucionAMediasDejaElConflictoAbierto()
+    {
+        using var repo = new Fixture();
+        var id = await repo.OpenConflict();
+        await repo.Sync.SyncNowAsync();
+        repo.StateSql(InterruptTransition);
+        await Assert.ThrowsExactlyAsync<Microsoft.Data.Sqlite.SqliteException>(() => repo.Sync.ResolveAsync(id,
+            repo.Sync.Revision, [new(A, VaultSyncChoiceKind.Incoming)], Valid));
+        repo.StateSql("DROP TRIGGER interrumpir;");
+        repo.Lose();
+
+        var restored = repo.CloneAgain(repo.Clone);
+
+        Assert.AreEqual(id, Assert.ContainsSingle(restored.ListConflicts()));
+        Assert.IsNull(restored.ReadConflict(id)!.Resolution);
+    }
+
+    [TestMethod]
+    public async Task Restore_NoReabreUnDescarteNiUnaResolucionQueGuardaOtroConflicto()
+    {
+        using var repo = new Fixture();
+        var discarded = await repo.OpenConflict();
+        Assert.AreEqual(VaultSyncWriteOutcome.Discarded, (await repo.Sync.ResolveAsync(discarded, repo.Sync.Revision,
+            [new(A, VaultSyncChoiceKind.Current)], Valid, confirmDiscard: true)).Outcome);
+        await repo.Sync.SyncNowAsync();
+        var resolved = await repo.OpenConflict();
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, (await repo.Sync.ResolveAsync(resolved, repo.Sync.Revision,
+            [new(A, VaultSyncChoiceKind.Incoming)], Valid)).Outcome);
+        // La resolución choca con el remoto y sale de la rama: su contenido pasa a otro conflicto.
+        repo.External("choque", (A, "publicado fuera"), pull: true);
+        var withdrawn = (await repo.Sync.SyncNowAsync()).OpenConflicts;
+        Assert.DoesNotContain(resolved, withdrawn);
+        Assert.IsNotEmpty(withdrawn);
+        repo.Lose();
+
+        var restored = repo.CloneAgain(repo.Clone);
+
+        CollectionAssert.AreEquivalent(withdrawn.ToArray(), restored.ListConflicts().ToArray());
+    }
+
+    [TestMethod]
+    public async Task Restore_EscrituraAMediasNoSeDaPorConfirmada()
+    {
+        using var repo = new Fixture();
+        var initial = repo.Sync.Revision;
+        var key = new VaultSyncRequest("a medias");
+        repo.StateSql(InterruptTransition);
+        await Assert.ThrowsExactlyAsync<Microsoft.Data.Sqlite.SqliteException>(() =>
+            repo.Sync.WriteAsync(Request(initial, VaultSyncActor.Agent, (A, "a medias")), Valid, key));
+        repo.StateSql("DROP TRIGGER interrumpir;");
+        repo.Lose();
+
+        var restored = repo.CloneAgain(repo.Clone);
+
+        Assert.AreEqual(initial, restored.Revision);
+        var retry = await restored.WriteAsync(Request(initial, VaultSyncActor.Agent, (A, "a medias")), Valid, key);
+        Assert.IsFalse(retry.Replayed);
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, retry.Outcome);
+    }
+
+    [TestMethod]
+    public async Task Restore_PushAMediasOHistoriaReescritaNoDetienenLaSincronizacion()
+    {
+        using var repo = new Fixture();
+        await repo.Write(A, "publicado");
+        await repo.Sync.SyncNowAsync();
+        var lost = await repo.Write(B, "push a medias");
+        repo.StateSql($"UPDATE vault_sync_state SET state = json_set(state, '$.PushInFlight', '{lost.Revision}');");
+        repo.Lose();
+        var rewritten = repo.External("historia nueva", (C, "externa"), force: true);
+
+        var restored = repo.CloneAgain(repo.Clone);
+
+        var status = await restored.SyncNowAsync();
+        Assert.AreEqual(VaultSyncPhase.Ok, status.Phase, status.LastError);
+        Assert.AreEqual(rewritten, restored.Revision);
+    }
+
+    [TestMethod]
+    public async Task Restore_InterrumpidaTrasClonarSeCompletaAlAbrir()
+    {
+        using var repo = new Fixture();
+        await repo.Write(A, "perdido");
+        repo.Lose();
+        var remote = repo.External("más nuevo", (C, "externa"));
+        repo.StateSql("""
+            CREATE TRIGGER interrumpir BEFORE UPDATE ON vault_sync_state
+            BEGIN SELECT RAISE(ABORT, 'interrupción simulada'); END;
+            """);
+        Assert.ThrowsExactly<Microsoft.Data.Sqlite.SqliteException>(() => repo.CloneAgain(repo.Clone));
+        repo.StateSql("DROP TRIGGER interrumpir;");
+
+        var status = await repo.Open().GetStatusAsync();
+
+        Assert.IsEmpty(status.Unpublished);
+        Assert.AreEqual(remote, repo.Open().Revision);
+    }
+
+    [TestMethod]
+    public async Task Clone_NoSustituyeUnClonExistente()
+    {
+        using var repo = new Fixture();
+        var pending = await repo.Write(A, "sin publicar");
+
+        Assert.ThrowsExactly<IOException>(() => repo.CloneAgain(repo.Clone));
+
+        Assert.AreEqual(pending.Revision, repo.Open().Revision);
+        CollectionAssert.AreEqual(new[] { pending.Revision }, (await repo.Open().GetStatusAsync()).Unpublished.ToArray());
     }
 
     [TestMethod]
@@ -877,8 +1066,13 @@ public sealed class VaultSynchronizationTests
             Sync.ReadFile(revision, path) is { } bytes ? Text(bytes) : null;
 
         internal string External(string message, (string Path, string Content) one, (string Path, string Content)? two = null,
-            string? target = null, bool force = false, string? date = null)
+            string? target = null, bool force = false, string? date = null, bool pull = false)
         {
+            if (pull)
+            {
+                Git(Editor, "pull", "--ff-only", "origin", "main");
+            }
+
             Put(one);
             if (two is { } other)
             {
@@ -894,6 +1088,25 @@ public sealed class VaultSynchronizationTests
         {
             Git(Editor, "add", ".");
             Git(Editor, date, ["commit", "-m", message]);
+        }
+
+        /// <summary>Un agente escribe sobre una versión ya superada por otra escritura.</summary>
+        internal async Task<string> OpenConflict()
+        {
+            var basis = Sync.Revision;
+            await Write(A, $"actual sobre {basis}");
+            return (await Write(A, $"entrante sobre {basis}", basis, VaultSyncActor.Agent)).ConflictId!;
+        }
+
+        /// <summary>Pierde el clon y conserva la base del estado, como al restaurar una copia.</summary>
+        internal void Lose()
+        {
+            foreach (var file in Directory.EnumerateFiles(Clone, "*", SearchOption.AllDirectories))
+            {
+                File.SetAttributes(file, FileAttributes.Normal);
+            }
+
+            Directory.Delete(Clone, recursive: true);
         }
 
         internal string RemoteHead() => Git(_root, "--git-dir", Remote, "rev-parse", "refs/heads/main");
