@@ -187,6 +187,23 @@ public sealed class GitCredentialsTests
         }
     }
 
+    [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    public async Task Dep023_ConLaCredencialMalConfiguradaNoSeDescarganObjetosLfsPeroSeLeenLosLocales()
+    {
+        await using var servidor = await ServidorGit.IniciarAsync(_raiz.FullName);
+        Fichero("git-default.token", $"{Usuario}:{Secreto}");
+        await ComprobarIdaYVueltaAsync(servidor, servidor.Url);
+        Abrir("c", servidor.Url);
+        Fichero("git-default.key", "clave");
+        var peticiones = servidor.Peticiones;
+
+        Assert.HasCount(6, Leer("b"), "El objeto ya estaba en el clon.");
+        var error = Assert.Throws<IOException>(() => Leer("c"));
+        Assert.Contains("mal configurada", error.InnerException!.Message);
+        Assert.AreEqual(peticiones, servidor.Peticiones, "No se conecta con una credencial mal configurada.");
+    }
+
     // ---------- SSH ----------
 
     [TestMethod]
@@ -240,11 +257,16 @@ public sealed class GitCredentialsTests
 
         // Otro clon descarga el objeto al leerlo, desde un lector que solo conoce la ruta del clon.
         Abrir("b", remoto);
-        var clon = Path.Combine(_raiz.FullName, "data-b", "repos", "kb");
+        CollectionAssert.AreEqual(bytes, Leer("b"));
+    }
+
+    private byte[] Leer(string nombre)
+    {
+        var clon = Path.Combine(_raiz.FullName, $"data-{nombre}", "repos", "kb");
         using var original = new SourceRepository(clon).OpenOriginal(new VaultDiscoverer().DiscoverRepository(clon).Vaults.Single(), "binario");
         using var recibido = new MemoryStream();
         original.CopyTo(recibido);
-        CollectionAssert.AreEqual(bytes, recibido.ToArray());
+        return recibido.ToArray();
     }
 
     private static void SoloPropietario(string ruta)
@@ -376,7 +398,7 @@ public sealed class GitCredentialsTests
             {
                 oid = objeto.GetProperty("oid").GetString(),
                 size = objeto.GetProperty("size").GetInt64(),
-                actions = new Dictionary<string, object> { [operacion] = new { href = $"{Origen}/lfs/{objeto.GetProperty("oid").GetString()}" } }
+                actions = new Dictionary<string, object> { [operacion] = new { href = $"{Origen}/lfs/{objeto.GetProperty("oid").GetString()}", header = new { Authorization = Autorizacion } } }
             }).ToArray();
             respuesta.ContentType = "application/vnd.git-lfs+json";
             await respuesta.WriteAsync(JsonSerializer.Serialize(new { transfer = "basic", objects = objetos }));

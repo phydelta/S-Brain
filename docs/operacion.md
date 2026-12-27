@@ -83,8 +83,10 @@ para git y para Git LFS. Su fichero depende del protocolo del remoto:
 - Si falta el fichero, no se puede leer, están los dos o no corresponde al
   protocolo, el servicio no se conecta a ese remoto. Los demás repositorios no
   se ven afectados, y el que ya estaba clonado se sigue pudiendo leer y editar.
-- El fichero se lee en cada conexión: para rotar la credencial basta con
-  sustituirlo. Tras un fallo, el siguiente intento puede tardar hasta
+- El fichero se lee en cada conexión, así que la credencial se rota sin reiniciar
+  el servicio. Si monta el fichero suelto, como hacen los *secrets* de Docker
+  Compose, escriba el contenido nuevo en el mismo fichero o recree el contenedor:
+  uno que se sustituye por otro no se ve desde dentro. Tras un fallo, el siguiente intento puede tardar hasta
   `sync.retry_max_seconds` (15 minutos por defecto).
 - El fichero debe poder leerlo el usuario del contenedor, `10001`. SSH rechaza
   además una clave que sea de ese usuario y que otros puedan leer: use

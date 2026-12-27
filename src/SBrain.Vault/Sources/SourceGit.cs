@@ -106,7 +106,10 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
         }
 
         var remote = access ?? VaultRemoteAccess.For(repositoryPath);
-        if (arguments[operation] is "clone" or "fetch" or "push" && remote?.Problem() is { } problem)
+        var lfs = arguments[operation] == "lfs" ? arguments[operation + 1] : null;
+        // «lfs smudge» solo conecta si falta el objeto: con una credencial inutilizable debe seguir leyendo los locales.
+        var problem = arguments[operation] is "clone" or "fetch" or "push" || lfs is "push" or "smudge" ? remote?.Problem() : null;
+        if (problem is not null && lfs != "smudge")
         {
             throw new SourceGitException(problem);
         }
@@ -135,7 +138,7 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
         }
 
         info.Environment.Remove("GIT_LFS_SKIP_DOWNLOAD_ERRORS");
-        remote?.Apply(info.Environment);
+        remote?.Apply(info.Environment, connect: problem is null);
         if (indexPath is not null)
         {
             info.Environment["GIT_INDEX_FILE"] = indexPath;
@@ -203,6 +206,11 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
             cancellationToken.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
             {
+                if (problem is not null)
+                {
+                    throw new SourceGitException(problem);
+                }
+
                 var detail = stderr.GetAwaiter().GetResult().Trim();
                 throw new SourceGitException(arguments[operation], process.ExitCode, remote?.Redact(detail) ?? detail);
             }

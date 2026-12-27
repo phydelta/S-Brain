@@ -12,6 +12,12 @@ namespace SBrain.Vault;
 public sealed record VaultRemoteAccess(IReadOnlyList<KeyValuePair<string, string>> Configuration,
     Func<string?> Problem, Func<string, string> Redact)
 {
+    // Prevalece sobre cualquier otra dirección, también la de .lfsconfig: Git LFS no llega a ningún servidor.
+    private static readonly KeyValuePair<string, string>[] Offline =
+    [
+        new("credential.helper", ""), new("lfs.url", "http://127.0.0.1:1"), new("lfs.transfer.maxretries", "1")
+    ];
+
     // Las lecturas de un clon también descargan objetos LFS y solo conocen su ruta.
     private static readonly ConcurrentDictionary<string, VaultRemoteAccess> Clones =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -30,14 +36,16 @@ public sealed record VaultRemoteAccess(IReadOnlyList<KeyValuePair<string, string
 
     internal static VaultRemoteAccess? For(string repositoryPath) => Clones.GetValueOrDefault(Key(repositoryPath));
 
-    internal void Apply(IDictionary<string, string?> environment)
+    /// <param name="environment">Entorno del proceso Git.</param>
+    /// <param name="connect">Con <c>false</c>, Git LFS solo puede usar los objetos que ya están en el clon.</param>
+    internal void Apply(IDictionary<string, string?> environment, bool connect = true)
     {
         // Tendrían prioridad sobre core.sshCommand.
         environment.Remove("GIT_SSH_COMMAND");
         environment.Remove("GIT_SSH");
         var count = environment.TryGetValue("GIT_CONFIG_COUNT", out var value) && int.TryParse(value, out var existing)
             ? existing : 0;
-        foreach (var (key, setting) in Configuration)
+        foreach (var (key, setting) in connect ? Configuration : Offline)
         {
             environment[$"GIT_CONFIG_KEY_{count}"] = key;
             environment[$"GIT_CONFIG_VALUE_{count}"] = setting;
