@@ -110,6 +110,8 @@ internal sealed class SourceGit(string repositoryPath, string? indexPath = null,
         };
         info.Environment["GIT_TERMINAL_PROMPT"] = "0";
         info.Environment["GCM_INTERACTIVE"] = "never";
+        // Mensajes sin traducir: el servicio reconoce en ellos el rechazo de una credencial (SEC-030).
+        info.Environment["LANGUAGE"] = "en";
         if (skipSmudge)
         {
             info.Environment["GIT_LFS_SKIP_SMUDGE"] = "1";

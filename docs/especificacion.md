@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.2.1 |
+| Versión | 2.3.0 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -53,6 +53,7 @@
 | 2.1.0 | 2026-12-06 | El documento aislado de render de Mermaid tiene su propia política de seguridad de contenidos: admite estilos en línea y ser incrustado solo por el propio origen, sin conexiones ni scripts en línea; el resto de respuestas conserva la política general (nota de SEC-038, ADR-0120, que sustituye a ADR-0094). | #42 |
 | 2.2.0 | 2026-12-06 | La web dibuja los diagramas Mermaid en la propia página con el componente de diagramas de Ph4Blazor, que trae la versión fijada de Mermaid, y quita de cada bloque las directivas y la configuración del frontmatter antes de dibujarlo. Se retira el documento aislado de render y su excepción en la política de seguridad de contenidos: todas las respuestas llevan la política general (notas de DIAG-008, DIAG-016 y SEC-038; ADR-0121, que sustituye a ADR-0120). | #42 |
 | 2.2.1 | 2026-12-19 | Las ramas de cambio de la especificación se llaman `spec/issue-<nº>-<tema>`, igual que el resto de ramas del repositorio (§0.3). | #65 |
+| 2.3.0 | 2026-12-27 | La web avisa también cuando todavía no se ha hecho ninguna copia del estado (UI-003, NFR-032). | #58 |
 
 ### 0.2 Versionado
 
@@ -6252,7 +6253,7 @@ Todas las vistas, salvo el inicio de sesión, **DEBEN** mostrar: el selector de 
 |---|---|---|---|---|
 | DEBE | v0 | CU-12; REPO-013; SEC-003; SEC-005; SEC-030; NFR-026; NFR-032; DEP-028; DEP-031; Gitea \#20 (histórico); Gitea \#21 (histórico); Gitea \#22 (histórico) | Demo | Aprobado |
 
-La web **DEBE** mostrar de forma visible en todas las vistas, mientras se den: que se sirve por HTTP sin cifrar (SEC-003); que algún repositorio no está disponible (REPO-013) o falla su credencial (SEC-030); que hay cambios sin publicar en algún remoto (CU-12, 1b); que el espacio libre está por debajo de la reserva (NFR-026); que la última copia del estado falló o es antigua (NFR-032); que `repos.yaml` no es válido y se sigue con la configuración anterior (DEP-028); y que el certificado TLS caduca pronto o ha caducado (DEP-031). Cada aviso de un repositorio **DEBE** enlazar a su estado (UI-055), y los demás, a la página de estado (NFR-040).
+La web **DEBE** mostrar de forma visible en todas las vistas, mientras se den: que se sirve por HTTP sin cifrar (SEC-003); que algún repositorio no está disponible (REPO-013) o falla su credencial (SEC-030); que hay cambios sin publicar en algún remoto (CU-12, 1b); que el espacio libre está por debajo de la reserva (NFR-026); que la última copia del estado falló o es antigua, o que no se ha hecho ninguna (NFR-032); que `repos.yaml` no es válido y se sigue con la configuración anterior (DEP-028); y que el certificado TLS caduca pronto o ha caducado (DEP-031). Cada aviso de un repositorio **DEBE** enlazar a su estado (UI-055), y los demás, a la página de estado (NFR-040).
 
 #### UI-004 — Navegadores
 
@@ -8797,7 +8798,7 @@ El servicio **DEBE** hacer cada día, a la hora configurada en la instalación, 
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0116; Gitea \#21 (histórico) | Test | Aprobado |
 
-El servicio **DEBE** comprobar la integridad de cada copia al terminarla y registrar el resultado. Si la última copia falló o tiene más de 48 horas, la web **DEBE** mostrarlo como aviso de la instalación (UI-003).
+El servicio **DEBE** comprobar la integridad de cada copia al terminarla y registrar el resultado. Si la última copia falló o tiene más de 48 horas, o si todavía no se ha hecho ninguna, la web **DEBE** mostrarlo como aviso de la instalación (UI-003).
 
 #### NFR-033 — Copias conservadas
 

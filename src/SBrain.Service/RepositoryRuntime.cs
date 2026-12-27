@@ -45,7 +45,9 @@ internal sealed class RepositoryRuntime(
             catch (Exception error) when (IsOperational(error))
             {
                 var delay = TimeSpan.FromSeconds(delaySeconds);
-                _failure = new("No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay);
+                var rejected = GitCredentials.IsRejection(error.Message);
+                _failure = new(rejected ? GitCredentials.Rejected(options.Credential)
+                    : "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
                 logger.LogWarning("No se pudo iniciar o mantener la sincronización de {Repository} ({ErrorType}).",
                     Id, error.GetType().Name);
                 await Task.Delay(delay, clock, stopping);
@@ -186,7 +188,7 @@ internal sealed class RepositoryRuntime(
         error is IOException or UnauthorizedAccessException or SqliteException;
 }
 
-internal sealed record WorkerFailure(string Error, DateTimeOffset NextAttempt);
+internal sealed record WorkerFailure(string Error, DateTimeOffset NextAttempt, bool CredentialRejected = false);
 
 internal sealed record IndexedVault(DiscoveredVault Vault, VaultSearchIndex Index, SearchIndexStatus Status);
 

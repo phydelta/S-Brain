@@ -40,6 +40,7 @@ public enum NoticeKind
     LowDiskSpace,
     BackupFailed,
     BackupStale,
+    BackupMissing,
     InvalidRepositoriesConfiguration,
     CertificateExpiring,
     CertificateExpired
@@ -59,8 +60,8 @@ public sealed record InstallationNotice(NoticeKind Kind, string Href, string? Re
 
 /// <summary>Estado de un repositorio relevante para los avisos.</summary>
 /// <param name="Available">Falso si el repositorio no está disponible (REPO-013).</param>
-/// <param name="CredentialFailed">Falla su credencial (SEC-030). Hoy el servicio no distingue este caso de un
-/// repositorio inaccesible, así que la fuente real lo deja en falso.</param>
+/// <param name="CredentialFailed">Falla su credencial (SEC-030); <c>Error</c> dice cuál y por qué, sin su
+/// contenido.</param>
 /// <param name="UnpublishedCommits">Commits sin publicar; <c>null</c> si no se conoce.</param>
 /// <param name="UnpublishedWarning">Hay un commit con más de 10 minutos sin publicar o la sincronización está
 /// detenida (SYNC, UI-003).</param>
@@ -70,14 +71,15 @@ public sealed record RepositorySignal(string Id, bool Available = true, string? 
 /// <summary>Espacio libre del volumen de datos y reserva configurada (NFR-026).</summary>
 public sealed record DiskSignal(long FreeBytes, long ReserveBytes);
 
-/// <summary>Última copia del estado (NFR-032): cuándo se intentó y si terminó bien.</summary>
+/// <summary>Última copia del estado (NFR-032): cuándo se intentó y si terminó bien. Sin fecha, no se ha hecho
+/// ninguna.</summary>
 public sealed record BackupSignal(DateTimeOffset? LastRun, bool? LastSucceeded);
 
 /// <summary>Certificado TLS del servicio (DEP-031): su caducidad.</summary>
 public sealed record CertificateSignal(DateTimeOffset NotAfter);
 
-/// <summary>Todas las señales de las que salen los avisos (UI-003). Una señal <c>null</c> es una señal que la
-/// instalación aún no mide: no genera aviso.</summary>
+/// <summary>Todas las señales de las que salen los avisos (UI-003). Una señal <c>null</c> es una señal que no
+/// se mide o no se pudo leer: no genera aviso.</summary>
 public sealed record InstallationSignals
 {
     /// <summary>Se sirve por HTTP sin cifrar (SEC-003).</summary>
@@ -88,6 +90,9 @@ public sealed record InstallationSignals
 
     /// <summary><c>repos.yaml</c> no es válido y se sigue con la configuración anterior (DEP-028).</summary>
     public bool InvalidRepositoriesConfiguration { get; init; }
+
+    /// <summary>Errores de <c>repos.yaml</c>, con el campo afectado (REPO-003).</summary>
+    public string? RepositoriesConfigurationError { get; init; }
     public CertificateSignal? Certificate { get; init; }
 }
 

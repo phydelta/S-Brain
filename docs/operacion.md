@@ -47,7 +47,9 @@ propio servicio, sin red externa.
 1. Prepare `/config/settings.yaml`, `/config/repos.yaml` y
    `/config/known_hosts`.
 2. Monte `/run/secrets/tls.crt` y `/run/secrets/tls.key` para HTTPS. HTTPS es
-   el modo por defecto. No exponga el puerto HTTPS a Internet.
+   el modo por defecto. Los dos ficheros van en PEM: el certificado con su
+   cadena intermedia y la clave sin contraseña. Tras renovarlos, reinicie el
+   servicio. No exponga el puerto HTTPS a Internet.
 3. Monte las credenciales con los nombres `git-<nombre>.key` o
    `git-<nombre>.token`.
 4. Monte volúmenes independientes en `/data` y `/backups`.
@@ -66,6 +68,21 @@ docker compose exec s-brain sbrain password set
 
 La contraseña se introduce dos veces por entrada estándar. No se acepta como
 argumento ni se registra.
+
+### Avisos de la instalación
+
+La web muestra en todas las vistas, además del transporte inseguro:
+
+- **Credencial git:** falta su fichero, no se puede leer, existen a la vez el
+  `.key` y el `.token`, o el remoto la rechaza.
+- **Espacio libre:** por debajo de la reserva, el mayor de `storage.reserve_gib`
+  (2 GiB por defecto) y `storage.reserve_percent` (5 % del volumen).
+- **`repos.yaml` no válido:** el servicio sigue con la configuración con la que
+  arrancó y el aviso desaparece al corregir el fichero. Los cambios válidos se
+  aplican al reiniciar.
+- **Certificado TLS:** caduca en menos de 30 días o ha caducado.
+- **Copia del estado:** la última falló, tiene más de 48 horas o no se ha hecho
+  ninguna.
 
 ## Copias y restauración
 

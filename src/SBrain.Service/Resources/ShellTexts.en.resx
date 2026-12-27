@@ -38,7 +38,8 @@
   <data name="Notice_LowDiskSpace" xml:space="preserve"><value>Free space on the data volume is below the reserve.</value></data>
   <data name="Notice_BackupFailed" xml:space="preserve"><value>The last state backup failed.</value></data>
   <data name="Notice_BackupStale" xml:space="preserve"><value>The last state backup is more than 48 hours old.</value></data>
-  <data name="Notice_InvalidRepositoriesConfiguration" xml:space="preserve"><value>repos.yaml is not valid: the previous configuration is still in use.</value></data>
+  <data name="Notice_BackupMissing" xml:space="preserve"><value>No state backup has been made yet.</value></data>
+  <data name="Notice_InvalidRepositoriesConfiguration" xml:space="preserve"><value>repos.yaml is not valid: the previous configuration is still in use. {1}</value></data>
   <data name="Notice_CertificateExpiring" xml:space="preserve"><value>The TLS certificate expires in {0} days.</value></data>
   <data name="Notice_CertificateExpired" xml:space="preserve"><value>The TLS certificate has expired.</value></data>
   <data name="Hotkey_Group_Navigation" xml:space="preserve"><value>Navigation</value></data>
