@@ -72,7 +72,7 @@
   <data name="Editor_SaveFailed" xml:space="preserve"><value>Could not save</value></data>
   <data name="Editor_Frontmatter" xml:space="preserve"><value>Frontmatter</value></data>
   <data name="Editor_Text" xml:space="preserve"><value>Full Markdown</value></data>
-  <data name="Editor_Text_Help" xml:space="preserve"><value>Frontmatter and body. The body is saved exactly as you write it.</value></data>
+  <data name="Editor_Text_Help" xml:space="preserve"><value>Frontmatter and body. The body is saved exactly as you write it. Type [[ to link a page, ![[ for an image or [@ to cite a source.</value></data>
   <data name="Editor_Description" xml:space="preserve"><value>Change description (optional)</value></data>
   <data name="Editor_Description_Help" xml:space="preserve"><value>It goes in the commit message. {0} of {1} characters.</value></data>
   <data name="Editor_Issues" xml:space="preserve"><value>Problems</value></data>

@@ -208,6 +208,18 @@ public sealed partial class VaultPages
         return document;
     }
 
+    /// <summary>Imágenes de <c>raw/assets/</c> que se pueden insertar (LNK-004), relativas a esa carpeta y tal como están
+    /// en <paramref name="revision"/>.</summary>
+    internal static IReadOnlyList<string> ListImages(DiscoveredVault vault, string revision)
+    {
+        var root = $"{vault.Name}/raw/assets/";
+        return new SourceGit(vault.RepositoryPath).Text("ls-tree", "-rz", revision, "--", root)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Where(entry => entry.StartsWith("100644 ", StringComparison.Ordinal) || entry.StartsWith("100755 ", StringComparison.Ordinal))
+            .Select(entry => entry[(entry.IndexOf('\t') + 1 + root.Length)..])
+            .Where(ReferenceMarkdown.IsImageTarget).Order(StringComparer.Ordinal).ToArray();
+    }
+
     private bool ImageExists(DiscoveredVault vault, string path)
     {
         if (_revisions?.GetValueOrDefault(vault.Name) is { } revision)

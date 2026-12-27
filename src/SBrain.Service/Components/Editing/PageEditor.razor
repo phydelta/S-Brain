@@ -45,6 +45,7 @@ else
                 <FormField Label="@Text["Editor_Text"]" Help="@Text["Editor_Text_Help"]">
                     <CodeEditor Value="@_text" ValueChanged="TextChangedAsync" @ref="_editor" Language="CodeEditorLanguage.Markdown"
                                 LineWrapping="true" Debounce="@EditorDebounce" Diagnostics="_margin"
+                                CompletionTriggers="ReferenceCompletion.Triggers" CompletionProvider="SuggestAsync"
                                 ReadOnly="_conflict" AriaLabel="@Text["Editor_Text"]" Class="sb-code-editor" />
                 </FormField>
                 <FormField Label="@Text["Editor_Description"]" Help="@string.Format(Text["Editor_Description_Help"].Value, _description.Length, PageEditing.MaxDescription)">

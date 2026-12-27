@@ -7,6 +7,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Phydelta.Ph4Blazor;
+using Phydelta.Ph4Blazor.Charts;
 using Phydelta.Ph4Blazor.Integrations.Diagrams;
 using SBrain.Service.Reading;
 using Microsoft.Extensions.DependencyInjection;
@@ -830,5 +831,53 @@ public sealed class WebReadingTests : BunitContext
         {
             CultureInfo.CurrentUICulture = anterior;
         }
+    }
+
+    // ---------- UI-027: grafo local ----------
+
+    [TestMethod]
+    [Description("Issue #47, UI-027: la página ofrece su grafo con una lista equivalente de enlaces, se amplía a 2 saltos y pulsar un nodo lleva a su vista")]
+    public async Task Ui027_LaPaginaOfreceSuGrafoLocal()
+    {
+        Preparar(s_syntheticRunning, new ShellVault("personal", "Personal"), new ShellVault("vecino", "Vecino"));
+        var cut = Pagina("personal", "nota-a");
+        var tarjeta = cut.FindComponent<LocalGraphCard>();
+        var grafico = tarjeta.FindComponent<EChart>();
+        StringAssert.Contains(grafico.Instance.AriaLabel, "Nota A");
+        var enlaces = tarjeta.FindAll("details a").Select(enlace => enlace.GetAttribute("href")).ToArray();
+        CollectionAssert.Contains(enlaces, ShellRoutes.VaultPage("personal", "base"));
+        CollectionAssert.Contains(enlaces, ShellRoutes.Source("personal", "manual"));
+
+        var antes = grafico.Instance.Options;
+        tarjeta.FindAll("button").Single(boton => boton.TextContent.Trim() == Textos["Reading_Graph_Hops_2"].Value).Click();
+        Assert.AreNotSame(antes, grafico.Instance.Options);
+        Assert.IsGreaterThan(enlaces.Length, tarjeta.FindAll("details a").Count);
+        Assert.AreEqual("true", tarjeta.FindAll("button").Last().GetAttribute("aria-pressed"));
+
+        var navegacion = Services.GetRequiredService<NavigationManager>();
+        var inicial = navegacion.Uri;
+        using var opciones = JsonDocument.Parse(grafico.Instance.Options!.ToJson());
+        var fuente = opciones.RootElement.GetProperty("series")[0].GetProperty("data").EnumerateArray()
+            .First(nodo => nodo.GetProperty("name").GetString() == "manual");
+        Task Pulsar(string tipo) => cut.InvokeAsync(() => grafico.Instance.OnClick.InvokeAsync(
+            new EChartEventArgs { DataType = tipo, Data = fuente }));
+        await Pulsar("edge");
+        Assert.AreEqual(inicial, navegacion.Uri, "Pulsar una arista no navega.");
+        await Pulsar("node");
+        StringAssert.EndsWith(navegacion.Uri, ShellRoutes.Source("personal", "manual"));
+
+        tarjeta.Render(p => p.Add(c => c.Vault, "personal").Add(c => c.Slug, "base"));
+        Assert.AreEqual("true", tarjeta.FindAll("button").First().GetAttribute("aria-pressed"), "Otra página empieza a 1 salto.");
+        StringAssert.Contains(grafico.Instance.AriaLabel, "«Base»");
+    }
+
+    [TestMethod]
+    [Description("Issue #47, UI-027: una página sin referencias lo dice en lugar de dibujar un grafo vacío")]
+    public void Ui027_UnaPaginaSinReferenciasNoDibujaElGrafo()
+    {
+        Preparar(s_syntheticRunning, new ShellVault("personal", "Personal"));
+        var tarjeta = Pagina("personal", "huerfana").FindComponent<LocalGraphCard>();
+        StringAssert.Contains(tarjeta.Markup, Textos["Reading_Graph_None"].Value);
+        Assert.IsEmpty(tarjeta.FindComponents<EChart>());
     }
 }

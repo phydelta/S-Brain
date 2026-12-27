@@ -395,4 +395,23 @@ public sealed class WebEditorTests : BunitContext
 
         Assert.IsTrue(cut.FindAll("button").Any(boton => boton.TextContent.Trim() == Textos["New_Button"].Value));
     }
+
+    // ---------- UI-035, UI-036: autocompletado ----------
+
+    [TestMethod]
+    [Description("Issue #47, UI-035, UI-036: el editor sugiere páginas y citas del vault, y las secciones del texto sin guardar")]
+    public async Task Ui035_ElEditorSugiereReferencias()
+    {
+        Preparar();
+        var cut = Editor("nota-a");
+        var editor = cut.FindComponent<CodeEditor>();
+        async Task<string[]> Sugerir(string disparador, string consulta) => [.. (await cut.InvokeAsync(() => editor.Instance.CompletionProvider!(
+            new CodeCompletionContext(disparador + consulta, disparador, consulta, 1, 1, false), CancellationToken.None))).Select(item => item.InsertText!)];
+
+        CollectionAssert.AreEqual(new[] { "[[", "[@" }, editor.Instance.CompletionTriggers!.ToArray());
+        CollectionAssert.AreEqual(new[] { "huerfana]]" }, await Sugerir("[[", "huerf"));
+        CollectionAssert.AreEqual(new[] { "manual]" }, await Sugerir("[@", "man"));
+        await Escribir(cut, Texto(cut) + "\n## Recién escrita\n");
+        CollectionAssert.AreEqual(new[] { "nota-a#Recién escrita]]" }, await Sugerir("[[", "nota-a#recien"));
+    }
 }

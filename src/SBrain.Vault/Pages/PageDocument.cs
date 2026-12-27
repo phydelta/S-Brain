@@ -225,6 +225,9 @@ internal sealed record PageDocument(
     private Markdig.Syntax.MarkdownDocument? _referenceBody;
     internal Markdig.Syntax.MarkdownDocument ReferenceBody => _referenceBody ??= ReferenceMarkdown.Parse(Body);
 
+    /// <summary>Secciones de la página a las que se puede enlazar (LNK-007), en su orden.</summary>
+    internal IEnumerable<string> LinkableSections() => ReferenceMarkdown.LinkableSections(ReferenceBody, Body);
+
     internal byte[] Serialize()
     {
         var text = new StringBuilder("---\n");

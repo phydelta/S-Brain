@@ -457,6 +457,8 @@ public sealed class PageReadingTests
         foreach (var actor in Enum.GetValues<VaultSyncActor>()) Assert.IsTrue(es.ContainsKey($"Reading_Actor_{actor}"), $"Reading_Actor_{actor}");
         foreach (var clase in new[] { ReferenceKind.Wikilink, ReferenceKind.BasedOn }) Assert.IsTrue(es.ContainsKey($"Reading_Backlinks_{clase}"), $"Reading_Backlinks_{clase}");
         foreach (var operacion in Enum.GetValues<VaultLogOperation>()) Assert.IsTrue(es.ContainsKey($"Reading_Op_{operacion.ToString().ToLowerInvariant()}"), $"Reading_Op_{operacion}");
+        foreach (var clase in Enum.GetValues<GraphEdgeKind>()) Assert.IsTrue(es.ContainsKey($"Reading_Graph_{clase}"), $"Reading_Graph_{clase}");
+        foreach (var saltos in new[] { 1, 2 }) Assert.IsTrue(es.ContainsKey($"Reading_Graph_Hops_{saltos}"), $"Reading_Graph_Hops_{saltos}");
         foreach (var severidad in LintCatalogSeverities()) Assert.IsTrue(es.ContainsKey($"Reading_Severity_{severidad}"), $"Reading_Severity_{severidad}");
     }
 

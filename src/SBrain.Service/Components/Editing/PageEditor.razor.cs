@@ -171,6 +171,9 @@ public sealed partial class PageEditor
         return SchedulePreviewAsync();
     }
 
+    private Task<IEnumerable<CodeCompletionItem>> SuggestAsync(CodeCompletionContext context, CancellationToken cancellationToken) =>
+        Task.FromResult<IEnumerable<CodeCompletionItem>>(Editing.Suggest(Vault, _slug, _text, context));
+
     private async Task FormatAsync(MarkdownFormatKind kind)
     {
         if (_editor is null)

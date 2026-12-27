@@ -56,7 +56,9 @@ internal sealed record SourceTextInfo(bool HasText, string? NoTextReason, int? P
 internal sealed class ContentSnapshot
 {
     private readonly ConcurrentDictionary<string, VaultPageCatalog> _pages = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _images = new(StringComparer.Ordinal);
     private readonly Lazy<IReadOnlyDictionary<string, SourceCatalog>> _catalogs;
+    private readonly Lazy<Dictionary<SourceReference, SourcePageEvidence>> _summaries;
     private readonly Lazy<ReferenceGraph?> _graph;
     private readonly Dictionary<string, VaultRevision> _unique;
     private readonly Dictionary<string, string> _revisions;
@@ -72,6 +74,9 @@ internal sealed class ContentSnapshot
             SourceRepository.OpenForInspection(pair.Value.Vault.RepositoryPath, maxBytes)
                 .ReadCatalog(pair.Value.Vault, pair.Value.Commit), StringComparer.Ordinal));
         _graph = new(() => _unique.Values.FirstOrDefault() is { } first ? Pages(first).InspectReferenceGraph() : null);
+        _summaries = new(() => (Graph?.SourceEvidence ?? []).Where(page => page.SummaryOf is not null)
+            .GroupBy(page => page.SummaryOf!)
+            .ToDictionary(group => group.Key, group => group.MinBy(page => page.PageSlug, StringComparer.Ordinal)!));
     }
 
     internal string Key { get; }
@@ -88,9 +93,12 @@ internal sealed class ContentSnapshot
     internal VaultPageCatalog Catalog(VaultRevision target) =>
         _pages.GetOrAdd(target.Vault.Name, _ => Pages(target).Inspect());
 
-    internal SourcePageEvidence? SummaryOf(string vault, string citeKey) => Graph?.SourceEvidence
-        .Where(page => page.SummaryOf == new SourceReference(vault, citeKey))
-        .OrderBy(page => page.PageSlug, StringComparer.Ordinal).FirstOrDefault();
+    internal SourcePageEvidence? SummaryOf(string vault, string citeKey) =>
+        _summaries.Value.GetValueOrDefault(new SourceReference(vault, citeKey));
+
+    /// <summary>Imágenes de <c>raw/assets/</c> del vault en esta instantánea, relativas a esa carpeta.</summary>
+    internal IReadOnlyList<string> Images(VaultRevision target) =>
+        _images.GetOrAdd(target.Vault.Name, _ => VaultPages.ListImages(target.Vault, target.Commit));
 
     /// <summary>Páginas del vault ancladas a los commits de esta instantánea. Con <paramref name="mermaid"/> se validan
     /// los bloques Mermaid al preparar una escritura (el editor lo necesita; la lectura no).</summary>
