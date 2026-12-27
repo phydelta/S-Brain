@@ -353,6 +353,15 @@ public sealed partial class VaultInstallationTests
         }
     }
 
+    private sealed class VolumenSimulado : IVolumeSpace
+    {
+        private const long Gib = 1024L * 1024 * 1024;
+        internal volatile bool Bajo;
+
+        // Reserva: el 5 % de 100 GiB.
+        public (long Free, long Total) Read(string path) => (Bajo ? 5 * Gib - 1 : 5 * Gib, 100 * Gib);
+    }
+
     private sealed class Montaje : IAsyncDisposable
     {
         private readonly string _raiz = Directory.CreateTempSubdirectory("sbrain-host-").FullName;
@@ -387,6 +396,10 @@ public sealed partial class VaultInstallationTests
         internal VaultInstallation Host => _host!;
         internal InstallationState Estado => _estado!;
         internal InstallationOptions Opciones { get; private set; } = null!;
+
+        /// <summary>Con <c>true</c>, el volumen de datos está un byte por debajo de la reserva.</summary>
+        internal bool DiscoBajo { get => _volumen.Bajo; set => _volumen.Bajo = value; }
+        private readonly VolumenSimulado _volumen = new();
         internal string ShaA { get; private set; } = "";
         internal string ShaB { get; private set; } = "";
         private string Datos => Path.Combine(_raiz, "data");
@@ -441,7 +454,7 @@ public sealed partial class VaultInstallationTests
             Opciones = opciones;
             _estado = new(Datos);
             antesDeArrancar?.Invoke(_estado);
-            _host = new(opciones, _estado, Reloj, logger ?? NullLogger<VaultInstallation>.Instance, mermaid ?? new MermaidNoUsado());
+            _host = new(opciones, _estado, Reloj, logger ?? NullLogger<VaultInstallation>.Instance, mermaid ?? new MermaidNoUsado(), _volumen);
             await _host.StartAsync(Token);
         }
 

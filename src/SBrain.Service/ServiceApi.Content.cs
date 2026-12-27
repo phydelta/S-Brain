@@ -278,6 +278,7 @@ internal static partial class ServiceApi
         routes.MapPost("/uploads", async (HttpContext context, ServiceTransfers transfers, InstallationOptions options,
                 CancellationToken cancellationToken) =>
             {
+                // Se admite bajo la reserva: es temporal, y repetir un request_id ya confirmado la necesita (MCP-018).
                 if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
                 {
                     limit.MaxRequestBodySize = options.RawFileBytes + 1;
@@ -369,7 +370,7 @@ internal static partial class ServiceApi
                     CiteKey = source.CiteKey, Path = source.Path, Size = source.Size, Sha256 = source.Sha256
                 });
             }), "register_source", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
-            StatusCodes.Status503ServiceUnavailable);
+            StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
 
         Describe<OperationResponse>(routes.MapPost("/ops/write_page", (WritePageRequest request, HttpContext context,
                 VaultInstallation installation, CancellationToken cancellationToken) =>
@@ -382,7 +383,7 @@ internal static partial class ServiceApi
                 }, (payload, response) => payload?.Split('\n') is [var slug, var path]
                     ? response with { Slug = slug, Path = path } : response)),
             "write_page", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
-            StatusCodes.Status503ServiceUnavailable);
+            StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
 
         Describe<PromptResponse>(routes.MapPost("/prompts/ingest", (IngestPromptRequest request, ServiceContent content) =>
             {

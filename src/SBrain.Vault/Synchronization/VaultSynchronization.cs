@@ -29,6 +29,10 @@ public sealed partial class VaultSynchronization
     // Solo se usa dentro del turno exclusivo de escritura.
     private VaultSyncRequest? _pending;
     private volatile bool _closed;
+    private volatile StoragePause? _pause;
+
+    /// <summary>Sincronización en espera por falta de espacio. Solo está en memoria: guardarla sería otra escritura.</summary>
+    private sealed record StoragePause(string Error, DateTimeOffset NextAttempt);
 
     public VaultSynchronization(string repositoryPath, string stateDatabase, VaultSyncOptions options,
         Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null,
@@ -92,6 +96,7 @@ public sealed partial class VaultSynchronization
                 throw new InvalidOperationException("El repositorio ya tiene un clon registrado; abra o restaure ese clon.");
             }
 
+            CheckStorage(options);
             Directory.CreateDirectory(parent);
             var git = new SourceGit(parent, skipSmudge: true, access: options.Access);
             try
@@ -288,6 +293,7 @@ public sealed partial class VaultSynchronization
         await _gate.Remote.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            CheckStorage();
             if (!confirmed || State().Phase != VaultSyncPhase.Stopped)
             {
                 throw new InvalidOperationException("La adopción requiere una sincronización detenida y confirmación del propietario.");
@@ -316,6 +322,7 @@ public sealed partial class VaultSynchronization
     public Task<string?> BundlePendingAsync(CancellationToken cancellationToken = default) =>
         InTurn(() =>
         {
+            CheckStorage();
             var state = State();
             if (_git.Pending(state.Upstream, Revision).Length == 0)
             {
@@ -345,7 +352,17 @@ public sealed partial class VaultSynchronization
 
                 return null;
             }, cancellationToken).ConfigureAwait(false);
-            return current ?? await Exchange(cancellationToken).ConfigureAwait(false);
+            if (current is not null)
+            {
+                return current;
+            }
+
+            // Recibir del remoto también escribe en el clon y en la base; lo pendiente se publica al recuperar espacio.
+            _pause = _options.StorageProblem?.Invoke() is { } problem
+                ? new(problem, _time.GetUtcNow().AddSeconds(_options.IntervalSeconds)) : null;
+            return _pause is null
+                ? await Exchange(cancellationToken).ConfigureAwait(false)
+                : await InTurn(() => Status(State()), cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -528,7 +545,11 @@ public sealed partial class VaultSynchronization
     {
         var pending = _git.Pending(state.Upstream, Revision);
         DateTimeOffset? oldest = pending.Length > 0 ? pending.Min(_git.Date) : null;
-        return new(state.Phase, state.LastSuccess, state.NextAttempt, state.Error, pending, oldest,
+        // Una pausa vencida no cuenta: el sondeo la tomaría por un intento pendiente y no esperaría al guardado.
+        var pause = state.Phase != VaultSyncPhase.Stopped && _pause is { } active && active.NextAttempt > _time.GetUtcNow()
+            ? active : null;
+        return new(pause is null ? state.Phase : VaultSyncPhase.Retrying, state.LastSuccess,
+            pause?.NextAttempt ?? state.NextAttempt, pause?.Error ?? state.Error, pending, oldest,
             _store.ConflictIds(true), state.Phase == VaultSyncPhase.Stopped || _time.GetUtcNow() - oldest > TimeSpan.FromMinutes(10),
             state.LastBundle);
     }
@@ -613,6 +634,16 @@ public sealed partial class VaultSynchronization
         if (_closed)
         {
             throw new IOException("La configuración del repositorio ha cambiado o se ha retirado; repita la operación.");
+        }
+    }
+
+    private void CheckStorage() => CheckStorage(_options);
+
+    private static void CheckStorage(VaultSyncOptions options)
+    {
+        if (options.StorageProblem?.Invoke() is { } problem)
+        {
+            throw new StorageFullException(problem);
         }
     }
 

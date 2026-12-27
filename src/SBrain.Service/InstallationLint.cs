@@ -5,7 +5,7 @@ namespace SBrain.Service;
 
 internal sealed class InstallationLint(
     Func<RepositoryRuntime[]> configured, InstallationState state, InstallationOptions options, TimeProvider clock,
-    IMermaidValidator? mermaid, ILogger logger)
+    IMermaidValidator? mermaid, ILogger logger, Func<string?> storageProblem)
 {
     private const string MermaidComponent = "mermaid";
     private const string LintComponent = "lint-service";
@@ -76,7 +76,7 @@ internal sealed class InstallationLint(
                 var writers = repositories.Select(repository => repository.Writer).OfType<VaultSynchronization>().ToArray();
                 if (writers.Length != repositories.Length)
                 {
-                    _lastAttempt = status with { Error = "Falta al menos un clon para el lint de la instalación.",
+                    _lastAttempt = status with { Error = storageProblem() ?? "Falta al menos un clon para el lint de la instalación.",
                         FailedAt = clock.GetUtcNow() };
                     Complete(requested, _lastAttempt);
                     delay = retry;
@@ -90,7 +90,10 @@ internal sealed class InstallationLint(
                     _lastAttempt = result;
                     if (result.Error is null)
                     {
-                        state.WriteVersion(LintComponent, lintVersion);
+                        if (state.ReadVersion(LintComponent) != lintVersion)
+                        {
+                            state.WriteVersion(LintComponent, lintVersion);
+                        }
                         if (mermaidComplete && mermaidPrior != MermaidEngine.Version)
                         {
                             state.WriteVersion(MermaidComponent, MermaidEngine.Version);
@@ -103,7 +106,8 @@ internal sealed class InstallationLint(
                 }
                 catch (Exception error) when (RepositoryRuntime.IsOperational(error))
                 {
-                    _lastAttempt = status with { Error = "No se pudo inspeccionar o guardar el estado de lint.",
+                    _lastAttempt = status with { Error = error is StorageFullException ? error.Message
+                            : "No se pudo inspeccionar o guardar el estado de lint.",
                         FailedAt = clock.GetUtcNow() };
                     logger.LogWarning("No se completó la inspección de la instalación ({ErrorType}).", error.GetType().Name);
                 }
@@ -125,6 +129,10 @@ internal sealed class InstallationLint(
                     if (!force && unchanged)
                     {
                         return status;
+                    }
+                    if (storageProblem() is { } problem)
+                    {
+                        throw new StorageFullException(problem);
                     }
                     if (!mermaidComplete)
                     {

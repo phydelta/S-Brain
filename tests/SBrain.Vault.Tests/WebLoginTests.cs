@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace SBrain.Vault.Tests;
@@ -583,6 +584,24 @@ public sealed partial class WebLoginTests
     }
 
     [TestMethod]
+    public async Task Nfr026_BajoLaReservaSeIniciaSesionYSeRevocaPeroNoSeEmitenTokens()
+    {
+        await using var servicio = await ServicioWeb.IniciarAsync(ajustes: "storage:\n  reserve_gib: 1000000\n");
+        var sesion = await CookieDeSesionAsync(servicio);
+        var (emision, cuerpo) = await servicio.PostAsync("/owner/agents", sesion, new("name", "agente"), new("expiry", ""));
+        using var _ = emision;
+        Assert.AreEqual(HttpStatusCode.InsufficientStorage, emision.StatusCode, cuerpo);
+        Assert.AreEqual("storage-full", JsonDocument.Parse(cuerpo).RootElement.GetProperty("error").GetString());
+        var (revocacion, _) = await servicio.PostAsync("/owner/agents/no-existe/revoke", sesion);
+        using var __ = revocacion;
+        Assert.AreEqual(HttpStatusCode.NotFound, revocacion.StatusCode);
+        var (cambio, _) = await servicio.PostAsync("/owner/password", sesion,
+            new("current", Contrasena), new("replacement", "otra-contrasena-0123456789"));
+        using var ___ = cambio;
+        Assert.AreEqual(HttpStatusCode.Redirect, cambio.StatusCode);
+    }
+
+    [TestMethod]
     public async Task Ui002_OwnerPasswordConContrasenaActualErroneaConserva403SinCuerpoNiPaginaDeError()
     {
         // Servicio propio: el intento fallido cuenta para el límite de intentos.
@@ -911,7 +930,7 @@ public sealed partial class WebLoginTests
             };
         }
 
-        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false, string entorno = "Production")
+        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false, string entorno = "Production", string ajustes = "")
         {
             var directorio = Directory.CreateTempSubdirectory("sbrain-web-login-");
             var config = Directory.CreateDirectory(Path.Combine(directorio.FullName, "config")).FullName;
@@ -925,7 +944,7 @@ public sealed partial class WebLoginTests
             File.WriteAllText(Path.Combine(config, "repos.yaml"),
                 "version: 1\nrepos:\n  - id: demo\n    provider: github\n    remote: https://example.invalid/demo-vault.git\n    branch: main\n");
             File.WriteAllText(Path.Combine(config, "settings.yaml"),
-                $"server:\n  allow_http: true\n  http_port: {puerto}\n");
+                $"server:\n  allow_http: true\n  http_port: {puerto}\n{ajustes}");
 
             var dll = Path.Combine(AppContext.BaseDirectory, "SBrain.Service.dll");
             Assert.IsTrue(File.Exists(dll), "No se encontró SBrain.Service.dll junto a las pruebas.");

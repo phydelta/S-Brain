@@ -8,6 +8,7 @@ public sealed partial class VaultSynchronization
         IEnumerable<string>? otherRepositories = null, CancellationToken cancellationToken = default) =>
         InTurn(() =>
         {
+            CheckStorage();
             _git.CheckClean();
             return new VaultRepository(_git.Root, _options, _time, CommitPrepared)
                 .Create(name, language, title, otherRepositories);
@@ -34,6 +35,7 @@ public sealed partial class VaultSynchronization
                     : [], Replayed: true);
             }
 
+            CheckStorage();
             _git.CheckClean();
             _pending = idempotency;
             try
@@ -49,6 +51,7 @@ public sealed partial class VaultSynchronization
     public Task<string?> RegenerateIndexAsync(DiscoveredVault vault, CancellationToken cancellationToken = default) =>
         InTurn(() =>
         {
+            CheckStorage();
             _git.CheckClean();
             return new VaultRepository(_git.Root, _options, _time, CommitPrepared).RegenerateIndex(vault);
         }, cancellationToken);
@@ -106,6 +109,7 @@ public sealed partial class VaultSynchronization
 
     private VaultSyncWriteResult Write(VaultSyncWrite write, VaultSyncValidator validate, VaultSyncRequest? idempotency = null)
     {
+        CheckStorage();
         var head = Revision;
         if (write.Commit.Operation is VaultSyncOperation.CreateVault or VaultSyncOperation.RegisterSource)
         {
@@ -191,6 +195,7 @@ public sealed partial class VaultSynchronization
     private VaultSyncWriteResult Resolve(string id, string openedAt, IReadOnlyList<VaultSyncChoice> choices,
         VaultSyncValidator validate, bool confirmDiscard)
     {
+        CheckStorage();
         var head = Revision;
         var conflict = _store.Conflict(id) ?? throw new KeyNotFoundException($"No existe el conflicto '{id}'.");
         if (conflict.Resolution is not null)
