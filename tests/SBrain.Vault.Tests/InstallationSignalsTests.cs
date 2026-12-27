@@ -40,6 +40,9 @@ public sealed class InstallationSignalsTests
         public (long Free, long Total) Read(string path) => leer();
     }
 
+    private CertificateReloader Recarga(ServiceCertificate? inicial = null) =>
+        new(inicial ?? ServiceCertificate.None, _directorio.FullName, TimeProvider.System, NullLogger<CertificateReloader>.Instance);
+
     private static readonly Volumen Amplio = new(() => (90 * Gib, 100 * Gib));
 
     /// <summary>Lee señales y avisos de una instalación sin arrancar, salvo que se pida esperar a un fallo.</summary>
@@ -63,7 +66,7 @@ public sealed class InstallationSignalsTests
         }
         try
         {
-            var fuente = new ServiceSignalSource(instalacion, opciones, estado, certificado ?? ServiceCertificate.None,
+            var fuente = new ServiceSignalSource(instalacion, opciones, estado, Recarga(certificado),
                 volumen ?? Amplio, NullLogger<ServiceSignalSource>.Instance);
             var senales = await fuente.ReadAsync(CancellationToken.None);
             return (senales, InstallationNotices.From(senales, DateTimeOffset.UtcNow));
@@ -155,7 +158,7 @@ public sealed class InstallationSignalsTests
         using var estado = new InstallationState(opciones.DataDirectory);
         CopiaCorrecta(estado);
         using var instalacion = new VaultInstallation(opciones, estado, TimeProvider.System, NullLogger<VaultInstallation>.Instance);
-        var fuente = new ServiceSignalSource(instalacion, opciones, estado, ServiceCertificate.None, Amplio,
+        var fuente = new ServiceSignalSource(instalacion, opciones, estado, Recarga(), Amplio,
             NullLogger<ServiceSignalSource>.Instance);
         async Task<RepositorySignal> Senal() => (await fuente.ReadAsync(CancellationToken.None)).Repositories.Single();
         await instalacion.StartAsync(CancellationToken.None);
@@ -296,11 +299,15 @@ public sealed class InstallationSignalsTests
 
     // ---------- DEP-031 ----------
 
-    private void EscribirCertificado(DateTimeOffset caduca)
+    private void EscribirCertificado(DateTimeOffset caduca, DateTimeOffset? desde = null, string? uso = null)
     {
         using var clave = RSA.Create(2048);
         var solicitud = new CertificateRequest("CN=localhost", clave, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        using var certificado = solicitud.CreateSelfSigned(caduca.AddYears(-1), caduca);
+        if (uso is not null)
+        {
+            solicitud.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(uso)], critical: false));
+        }
+        using var certificado = solicitud.CreateSelfSigned(desde ?? caduca.AddYears(-1), caduca);
         File.WriteAllText(Ruta("tls.crt"), certificado.ExportCertificatePem());
         File.WriteAllText(Ruta("tls.key"), clave.ExportPkcs8PrivateKeyPem());
     }
@@ -344,7 +351,135 @@ public sealed class InstallationSignalsTests
     }
 
     [TestMethod]
-    public async Task Dep030_ElServicioSirvePorHttpsConElCertificadoPem()
+    public void Dep030_UnCertificadoRenovadoSustituyeAlAnteriorYUnoNoValidoNo()
+    {
+        EscribirCertificado(DateTimeOffset.UtcNow.AddDays(10));
+        var (certificadoInicial, claveInicial) = (File.ReadAllText(Ruta("tls.crt")), File.ReadAllText(Ruta("tls.key")));
+        var inicial = ServiceCertificate.Load(_directorio.FullName);
+        using var recarga = Recarga(inicial);
+        recarga.Refresh();
+        Assert.AreSame(inicial, recarga.Current, "Sin cambios no se recarga.");
+
+        // Renovación a medias: el certificado nuevo con la clave anterior.
+        EscribirCertificado(DateTimeOffset.UtcNow.AddDays(90));
+        var claveNueva = File.ReadAllText(Ruta("tls.key"));
+        File.WriteAllText(Ruta("tls.key"), claveInicial);
+        for (var vez = 0; vez < 2; vez++)
+        {
+            recarga.Refresh();
+            Assert.AreSame(inicial, recarga.Current);
+            Assert.Contains("que se correspondan", recarga.Error!);
+            Assert.DoesNotContain("PRIVATE KEY", recarga.Error!);
+        }
+
+        File.WriteAllText(Ruta("tls.key"), claveNueva);
+        recarga.Refresh();
+        Assert.IsNull(recarga.Error);
+        using var esperado = X509CertificateLoader.LoadCertificateFromFile(Ruta("tls.crt"));
+        Assert.AreEqual(esperado.Thumbprint, recarga.Current.Certificate!.Thumbprint);
+        Assert.AreEqual(esperado.Thumbprint, recarga.Current.Context!.TargetCertificate.Thumbprint);
+
+        // Con los ficheros ausentes o vacíos sigue el que está en uso, y el aviso se retira al reponerlos.
+        var renovado = recarga.Current;
+        var certificadoNuevo = File.ReadAllText(Ruta("tls.crt"));
+        File.Delete(Ruta("tls.crt"));
+        recarga.Refresh();
+        Assert.IsNotNull(recarga.Error);
+        File.WriteAllText(Ruta("tls.crt"), "");
+        recarga.Refresh();
+        Assert.IsNotNull(recarga.Error);
+        Assert.AreSame(renovado, recarga.Current);
+        File.WriteAllText(Ruta("tls.crt"), certificadoNuevo);
+        recarga.Refresh();
+        Assert.IsNull(recarga.Error);
+        Assert.AreSame(renovado, recarga.Current);
+
+        // Se puede volver a un certificado anterior.
+        File.WriteAllText(Ruta("tls.crt"), certificadoInicial);
+        File.WriteAllText(Ruta("tls.key"), claveInicial);
+        recarga.Refresh();
+        Assert.AreEqual(inicial.Certificate!.Thumbprint, recarga.Current.Certificate!.Thumbprint);
+    }
+
+    [TestMethod]
+    public void Dep030_NoSustituyeAlAnteriorUnCertificadoCaducadoFuturoDeOtroUsoODanado()
+    {
+        var hoy = DateTimeOffset.UtcNow;
+        EscribirCertificado(hoy.AddDays(10));
+        var inicial = ServiceCertificate.Load(_directorio.FullName);
+        using var recarga = Recarga(inicial);
+        void Rechaza(string motivo)
+        {
+            recarga.Refresh();
+            Assert.AreSame(inicial, recarga.Current);
+            Assert.Contains(motivo, recarga.Error!);
+        }
+
+        EscribirCertificado(hoy.AddDays(-1));
+        Rechaza("caducado");
+        EscribirCertificado(hoy.AddDays(90), desde: hoy.AddDays(1));
+        Rechaza("todavía no está vigente");
+        EscribirCertificado(hoy.AddDays(90), uso: "1.3.6.1.5.5.7.3.2");
+        Rechaza("autenticar un servidor");
+        Assert.ThrowsExactly<InvalidOperationException>(() => ServiceCertificate.Load(_directorio.FullName));
+        EscribirCertificado(hoy.AddDays(90), uso: "1.3.6.1.5.5.7.3.1");
+        var hoja = File.ReadAllText(Ruta("tls.crt"));
+        File.WriteAllText(Ruta("tls.crt"), hoja + "\n" + hoja[..(hoja.Length / 2)]);
+        Rechaza("incompleto");
+
+        File.WriteAllText(Ruta("tls.crt"), hoja);
+        recarga.Refresh();
+        Assert.IsNull(recarga.Error);
+        Assert.AreNotSame(inicial, recarga.Current);
+    }
+
+    // En Windows, .NET guarda los intermedios en el almacén de certificados del usuario: la prueba lo modificaría.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    public void Dep023_LaCadenaIntermediaSePresentaAlCliente()
+    {
+        var (desde, hasta) = (DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(60));
+        static CertificateRequest Solicitud(string nombre, RSA clave, bool autoridad)
+        {
+            var solicitud = new CertificateRequest($"CN={nombre}", clave, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            solicitud.CertificateExtensions.Add(new X509BasicConstraintsExtension(autoridad, false, 0, true));
+            return solicitud;
+        }
+
+        using var claveRaiz = RSA.Create(2048);
+        using var claveIntermedia = RSA.Create(2048);
+        using var claveHoja = RSA.Create(2048);
+        using var raiz = Solicitud("raiz de prueba", claveRaiz, true).CreateSelfSigned(desde, hasta);
+        using var intermedioPublico = Solicitud("intermedio de prueba", claveIntermedia, true).Create(raiz, desde, hasta, [1]);
+        using var intermedio = intermedioPublico.CopyWithPrivateKey(claveIntermedia);
+        using var hoja = Solicitud("localhost", claveHoja, false).Create(intermedio, desde, hasta, [2]);
+        File.WriteAllText(Ruta("tls.crt"), hoja.ExportCertificatePem() + "\n" + intermedio.ExportCertificatePem());
+        File.WriteAllText(Ruta("tls.key"), claveHoja.ExportPkcs8PrivateKeyPem());
+
+        var contexto = ServiceCertificate.Load(_directorio.FullName).Context!;
+        Assert.AreEqual(hoja.Thumbprint, contexto.TargetCertificate.Thumbprint);
+        Assert.Contains(intermedio.Thumbprint, contexto.IntermediateCertificates.Select(certificado => certificado.Thumbprint));
+    }
+
+    [TestMethod]
+    public async Task Dep030_UnCertificadoNuevoNoValidoAvisaEnLaWeb()
+    {
+        EscribirCertificado(DateTimeOffset.UtcNow.AddDays(60));
+        using var recarga = Recarga(ServiceCertificate.Load(_directorio.FullName));
+        File.WriteAllText(Ruta("tls.key"), "no es una clave");
+        recarga.Refresh();
+        var opciones = Opciones();
+        using var estado = new InstallationState(opciones.DataDirectory);
+        CopiaCorrecta(estado);
+        using var instalacion = new VaultInstallation(opciones, estado, TimeProvider.System, NullLogger<VaultInstallation>.Instance);
+        var fuente = new ServiceSignalSource(instalacion, opciones, estado, recarga, Amplio, NullLogger<ServiceSignalSource>.Instance);
+        var aviso = InstallationNotices.From(await fuente.ReadAsync(CancellationToken.None), DateTimeOffset.UtcNow).Single();
+        Assert.AreEqual(NoticeKind.InvalidCertificate, aviso.Kind);
+        Assert.AreEqual(recarga.Error, aviso.Detail);
+    }
+
+    [TestMethod]
+    public async Task Dep030_ElServicioSirvePorHttpsConElCertificadoPemYLoRenuevaSinReiniciar()
     {
         EscribirCertificado(DateTimeOffset.UtcNow.AddDays(10));
         int puerto;
@@ -368,21 +503,27 @@ public sealed class InstallationSignalsTests
         try
         {
             string? huella = null;
-            using var cliente = new HttpClient(new HttpClientHandler
+            // Una conexión nueva por petición, para ver siempre el certificado que se presenta.
+            async Task<Version> PedirAsync()
             {
-                ServerCertificateCustomValidationCallback = (_, certificado, _, _) =>
+                using var cliente = new HttpClient(new HttpClientHandler
                 {
-                    huella = certificado?.Thumbprint;
-                    return true;
-                }
-            });
+                    ServerCertificateCustomValidationCallback = (_, certificado, _, _) =>
+                    {
+                        huella = certificado?.Thumbprint;
+                        return true;
+                    }
+                }) { DefaultRequestVersion = HttpVersion.Version20 };
+                using var respuesta = await cliente.GetAsync($"https://localhost:{puerto}/api/v1/status");
+                return respuesta.Version;
+            }
             var limite = DateTime.UtcNow.AddSeconds(60);
             while (true)
             {
                 Assert.IsFalse(proceso.HasExited, "El servicio terminó al arrancar.");
                 try
                 {
-                    using var respuesta = await cliente.GetAsync($"https://localhost:{puerto}/api/v1/status");
+                    Assert.AreEqual(HttpVersion.Version20, await PedirAsync(), "HTTPS negocia HTTP/2.");
                     break;
                 }
                 catch (HttpRequestException) when (DateTime.UtcNow < limite)
@@ -392,6 +533,16 @@ public sealed class InstallationSignalsTests
             }
             using var esperado = X509CertificateLoader.LoadCertificateFromFile(Ruta("tls.crt"));
             Assert.AreEqual(esperado.Thumbprint, huella);
+
+            EscribirCertificado(DateTimeOffset.UtcNow.AddDays(90));
+            using var renovado = X509CertificateLoader.LoadCertificateFromFile(Ruta("tls.crt"));
+            limite = DateTime.UtcNow.AddMinutes(1);
+            while (huella != renovado.Thumbprint)
+            {
+                Assert.IsLessThan(limite, DateTime.UtcNow, "El certificado renovado no se sirve en un minuto.");
+                await Task.Delay(500);
+                await PedirAsync();
+            }
         }
         finally
         {

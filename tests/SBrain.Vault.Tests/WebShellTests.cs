@@ -531,14 +531,14 @@ public sealed class WebShellTests : BunitContext
             Disk = new(1, 2),
             Backup = new(Ahora.AddDays(-5), true),
             InvalidRepositoriesConfiguration = true,
-            Certificate = new(Ahora.AddDays(3))
+            Certificate = new(Ahora.AddDays(3), "clave ajena")
         };
         var avisos = Avisos(señales);
         CollectionAssert.AreEquivalent(new[]
         {
             NoticeKind.InsecureTransport, NoticeKind.RepositoryUnavailable, NoticeKind.CredentialFailed,
             NoticeKind.UnpublishedChanges, NoticeKind.LowDiskSpace, NoticeKind.BackupStale,
-            NoticeKind.InvalidRepositoriesConfiguration, NoticeKind.CertificateExpiring
+            NoticeKind.InvalidRepositoriesConfiguration, NoticeKind.InvalidCertificate, NoticeKind.CertificateExpiring
         }, avisos.Select(a => a.Kind).ToArray());
         foreach (var aviso in avisos)
         {

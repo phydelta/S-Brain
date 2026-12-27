@@ -5,7 +5,7 @@ namespace SBrain.Service;
 /// <summary>Señales reales del servicio (UI-003). Cada una se lee por separado: si una falla, se registra y queda sin
 /// valor, sin afectar a las demás ni al marco de la web.</summary>
 internal sealed class ServiceSignalSource(VaultInstallation installation, InstallationOptions options,
-    InstallationState state, ServiceCertificate certificate, IVolumeSpace volume,
+    InstallationState state, CertificateReloader certificate, IVolumeSpace volume,
     ILogger<ServiceSignalSource> logger) : IInstallationSignalSource
 {
     public async Task<InstallationSignals> ReadAsync(CancellationToken cancellationToken)
@@ -20,7 +20,7 @@ internal sealed class ServiceSignalSource(VaultInstallation installation, Instal
             Backup = Read("copia del estado", ReadBackup),
             InvalidRepositoriesConfiguration = configurationError is not null,
             RepositoriesConfigurationError = configurationError,
-            Certificate = certificate.NotAfter is { } notAfter ? new(notAfter) : null
+            Certificate = certificate.Current.NotAfter is { } notAfter ? new(notAfter, certificate.Error) : null
         };
     }
 

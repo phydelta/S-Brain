@@ -48,8 +48,10 @@ propio servicio, sin red externa.
    `/config/known_hosts`.
 2. Monte `/run/secrets/tls.crt` y `/run/secrets/tls.key` para HTTPS. HTTPS es
    el modo por defecto. Los dos ficheros van en PEM: el certificado con su
-   cadena intermedia y la clave sin contraseña. Tras renovarlos, reinicie el
-   servicio. No exponga el puerto HTTPS a Internet.
+   cadena intermedia y la clave sin contraseña. El servicio
+   los vuelve a leer en menos de un minuto cuando cambian, sin reiniciar. Si
+   los monta sueltos, escriba el contenido nuevo en los mismos ficheros, como
+   con las [credenciales git](#credenciales-git). No exponga el puerto HTTPS a Internet.
 3. Monte las credenciales git como se explica en
    [Credenciales git](#credenciales-git).
 4. Monte volúmenes independientes en `/data` y `/backups`.
@@ -112,7 +114,9 @@ La web muestra en todas las vistas, además del transporte inseguro:
 - **`repos.yaml` no válido:** el servicio sigue con la configuración con la que
   arrancó y el aviso desaparece al corregir el fichero. Los cambios válidos se
   aplican al reiniciar.
-- **Certificado TLS:** caduca en menos de 30 días o ha caducado.
+- **Certificado TLS:** caduca en menos de 30 días o ha caducado, o los ficheros
+  nuevos no son válidos, no están vigentes o no se corresponden y se sigue con
+  el anterior.
 - **Copia del estado:** la última falló, tiene más de 48 horas o no se ha hecho
   ninguna.
 

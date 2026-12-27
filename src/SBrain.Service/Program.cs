@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
+using System.Net.Security;
 using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -48,10 +50,14 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     }
     else
     {
-        Listen(options.HttpsPort, listen => listen.UseHttps(https =>
+        // En cada conexión, el certificado en uso: puede renovarse sin reiniciar (DEP-030).
+        var certificates = kestrel.ApplicationServices.GetRequiredService<CertificateReloader>();
+        Listen(options.HttpsPort, listen => listen.UseHttps(new TlsHandshakeCallbackOptions
         {
-            https.ServerCertificate = certificate.Certificate;
-            https.ServerCertificateChain = certificate.Chain;
+            OnConnection = _ => ValueTask.FromResult(new SslServerAuthenticationOptions
+            {
+                ServerCertificateContext = certificates.Current.Context
+            })
         }));
     }
 });
@@ -80,7 +86,9 @@ builder.Services.AddPh4Blazor()
 // Datos del marco común de la web (UI-002, UI-003), tras interfaces para poder simularlos en las pruebas.
 builder.Services.AddSingleton<IShellData, ShellData>();
 builder.Services.AddSingleton<IShellSearch, ShellSearch>();
-builder.Services.AddSingleton(certificate);
+builder.Services.AddSingleton(provider => new CertificateReloader(certificate, options.SecretsDirectory,
+    provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<CertificateReloader>>()));
+builder.Services.AddHostedService(provider => provider.GetRequiredService<CertificateReloader>());
 builder.Services.AddSingleton<IVolumeSpace, VolumeSpace>();
 builder.Services.AddSingleton<IInstallationSignalSource, ServiceSignalSource>();
 builder.Services.AddSingleton<IInstallationNotices, InstallationNotices>();
