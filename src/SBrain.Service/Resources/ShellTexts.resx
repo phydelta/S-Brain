@@ -41,6 +41,9 @@
   <data name="Notice_BackupMissing" xml:space="preserve"><value>Todavía no se ha hecho ninguna copia del estado.</value></data>
   <data name="Notice_InvalidRepositoriesConfiguration" xml:space="preserve"><value>repos.yaml no es válido: se sigue con la configuración anterior. {1}</value></data>
   <data name="Notice_InvalidCertificate" xml:space="preserve"><value>Los ficheros actuales del certificado TLS no se pueden usar y se sigue con el anterior. {1}</value></data>
+  <data name="Notice_RetiredUnpublished" xml:space="preserve"><value>El repositorio «{0}» se ha retirado, o ha cambiado de remoto o rama, con commits sin publicar. Se conservan en {1}</value></data>
+  <data name="Notice_RetiredConflicts" xml:space="preserve"><value>El repositorio «{0}» se ha retirado, o ha cambiado de remoto o rama, con conflictos sin resolver ({1}). Para resolverlos, vuelva a añadirlo como estaba.</value></data>
+  <data name="Notice_RetiredUnsaved" xml:space="preserve"><value>No se ha podido comprobar si el repositorio retirado «{0}» tiene commits sin publicar. Su clon se conserva y se volverá a intentar.</value></data>
   <data name="Notice_CertificateExpiring" xml:space="preserve"><value>El certificado TLS caduca en {0} días.</value></data>
   <data name="Notice_CertificateExpired" xml:space="preserve"><value>El certificado TLS ha caducado.</value></data>
   <data name="Hotkey_Group_Navigation" xml:space="preserve"><value>Navegación</value></data>

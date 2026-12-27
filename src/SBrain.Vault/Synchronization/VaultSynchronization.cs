@@ -28,6 +28,7 @@ public sealed partial class VaultSynchronization
     private readonly RepositoryGate _gate;
     // Solo se usa dentro del turno exclusivo de escritura.
     private VaultSyncRequest? _pending;
+    private volatile bool _closed;
 
     public VaultSynchronization(string repositoryPath, string stateDatabase, VaultSyncOptions options,
         Action<VaultSyncRevisionChange>? prepareRevision = null, TimeProvider? timeProvider = null,
@@ -93,12 +94,64 @@ public sealed partial class VaultSynchronization
 
             Directory.CreateDirectory(parent);
             var git = new SourceGit(parent, skipSmudge: true, access: options.Access);
-            git.Run(["clone", "--no-tags", "--single-branch", "--config", "core.autocrlf=false", "--branch", options.Branch,
-                "--origin", options.Remote, "--", remote, root], cancellationToken: cancellationToken);
-            new SourceGit(root).Run(["lfs", "install", "--local", "--skip-repo"]);
+            try
+            {
+                git.Run(["clone", "--no-tags", "--single-branch", "--config", "core.autocrlf=false", "--branch", options.Branch,
+                    "--origin", options.Remote, "--", remote, root], cancellationToken: cancellationToken);
+                new SourceGit(root).Run(["lfs", "install", "--local", "--skip-repo"]);
+            }
+            catch
+            {
+                // Un clon interrumpido se tomaría después por uno completo. Lo ha creado esta llamada y no tiene nada propio.
+                DeleteIncomplete(root);
+                throw;
+            }
             return new(root, database, options, prepareRevision, timeProvider);
         }
     }
+
+    private static void DeleteIncomplete(string root)
+    {
+        try
+        {
+            if (Directory.Exists(root))
+            {
+                foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+                Directory.Delete(root, recursive: true);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    /// <summary>Clones registrados en la base de estado, estén o no en la configuración actual.</summary>
+    internal static IReadOnlyList<VaultSyncClone> Registered(string stateDatabase)
+    {
+        var data = Path.GetDirectoryName(Path.GetFullPath(stateDatabase))!;
+        return VaultSyncStore.Registered(stateDatabase)
+            .Select(clone => new VaultSyncClone(clone.Id, clone.Branch, Path.GetFullPath(clone.Clone, data))).ToArray();
+    }
+
+    /// <summary>Remoto y rama con los que se creó un clon.</summary>
+    internal static (string Remote, string Branch) ReadTarget(string repositoryPath, string remote = "origin")
+    {
+        var git = new SourceGit(repositoryPath);
+        var branch = git.Text("symbolic-ref", "HEAD").Trim();
+        return (git.Text("config", "--get", $"remote.{remote}.url").TrimEnd('\r', '\n'),
+            branch.StartsWith("refs/heads/", StringComparison.Ordinal) ? branch["refs/heads/".Length..] : branch);
+    }
+
+    /// <summary>Cambia la dirección del mismo repositorio remoto, por ejemplo de HTTPS a SSH.</summary>
+    internal static void SetRemote(string repositoryPath, string url, string remote = "origin") =>
+        new SourceGit(repositoryPath).Run(["remote", "set-url", remote, url]);
+
+    /// <summary>Deja de admitir operaciones en esta instancia, porque el repositorio se retira o se abre con otra
+    /// configuración: ninguna escritura que llegara tarde queda fuera de lo que se conserva al retirarlo.</summary>
+    internal void Close() => _closed = true;
 
     private static (string Database, string Directory, string Clone) StateLocation(string root, string stateDatabase)
     {
@@ -164,7 +217,7 @@ public sealed partial class VaultSynchronization
     public IReadOnlyList<string> ListConflicts(bool onlyOpen = true) => _store.ConflictIds(onlyOpen);
 
     public Task<VaultSyncStatus> GetStatusAsync(CancellationToken cancellationToken = default) =>
-        InTurn(() => Status(State()), cancellationToken);
+        InTurn(() => Status(State()), cancellationToken, closed: true);
 
     /// <summary>Fija el checkout para una inspección local que no vuelve a pedir el turno.</summary>
     public async Task<T> ReadCheckoutAsync<T>(Func<Task<T>> inspect, CancellationToken cancellationToken = default)
@@ -173,6 +226,7 @@ public sealed partial class VaultSynchronization
         await _gate.Writer.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            CheckOpen();
             return await inspect().ConfigureAwait(false);
         }
         finally
@@ -533,11 +587,15 @@ public sealed partial class VaultSynchronization
         _store.Finish(change);
     }
 
-    private async Task<T> InTurn<T>(Func<T> action, CancellationToken cancellationToken)
+    private async Task<T> InTurn<T>(Func<T> action, CancellationToken cancellationToken, bool closed = false)
     {
         await _gate.Writer.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (!closed)
+            {
+                CheckOpen();
+            }
             return await Task.Run(() =>
             {
                 Recover();
@@ -547,6 +605,14 @@ public sealed partial class VaultSynchronization
         finally
         {
             _gate.Writer.Release();
+        }
+    }
+
+    private void CheckOpen()
+    {
+        if (_closed)
+        {
+            throw new IOException("La configuración del repositorio ha cambiado o se ha retirado; repita la operación.");
         }
     }
 

@@ -58,6 +58,28 @@ internal sealed class VaultSyncStore
         }
     }
 
+    /// <summary>Clones con estado en la base, estén o no en la configuración actual.</summary>
+    internal static IReadOnlyList<(string Id, string Branch, string Clone)> Registered(string databasePath)
+    {
+        using var connection = new SqliteConnection(
+            new SqliteConnectionStringBuilder { DataSource = databasePath, Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'vault_sync_state'";
+        if (command.ExecuteScalar() is null)
+        {
+            return [];
+        }
+        command.CommandText = "SELECT repository, branch, clone FROM vault_sync_state ORDER BY repository";
+        using var reader = command.ExecuteReader();
+        var clones = new List<(string, string, string)>();
+        while (reader.Read())
+        {
+            clones.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+        }
+        return clones;
+    }
+
     internal SyncState? Read()
     {
         using var connection = Open();

@@ -111,9 +111,10 @@ La web muestra en todas las vistas, además del transporte inseguro:
   no figura en `known_hosts` o no coincide.
 - **Espacio libre:** por debajo de la reserva, el mayor de `storage.reserve_gib`
   (2 GiB por defecto) y `storage.reserve_percent` (5 % del volumen).
-- **`repos.yaml` no válido:** el servicio sigue con la configuración con la que
-  arrancó y el aviso desaparece al corregir el fichero. Los cambios válidos se
-  aplican al reiniciar.
+- **`repos.yaml` no válido:** el servicio sigue con la última configuración
+  válida y el aviso desaparece al corregir el fichero.
+- **Repositorio retirado:** tenía commits sin publicar. Vea
+  [Cambios en repos.yaml](#cambios-en-reposyaml).
 - **Certificado TLS:** caduca en menos de 30 días o ha caducado, o los ficheros
   nuevos no son válidos, no están vigentes o no se corresponden y se sigue con
   el anterior.
@@ -137,17 +138,40 @@ Para restaurar:
 
 No restaure `/run/secrets` dentro de `/data` ni de `/backups`.
 
-## Retirada y bundles
+## Cambios en repos.yaml
 
-Antes de retirar un repositorio con commits locales pendientes, solicite el
-bundle desde la operación de administración. S-Brain conserva el resultado en:
+El servicio aplica los cambios de `repos.yaml` en menos de un minuto, sin
+reiniciar. Los vaults de los demás repositorios se siguen sirviendo, pero la
+búsqueda en todos los vaults a la vez no está disponible hasta que termina de
+clonarse el nuevo. Si monta el fichero
+suelto, escriba el contenido nuevo en el mismo fichero, como con las
+[credenciales git](#credenciales-git).
+
+- **Añadir:** el servicio clona el repositorio y sirve sus vaults.
+- **Cambiar la credencial o el protocolo del remoto** (de HTTPS a SSH, por
+  ejemplo): el servicio sigue con el mismo clon.
+- **Cambiar de repositorio remoto o de rama:** use otro `id`. Con el mismo, el
+  repositorio queda no disponible hasta que recupere los valores anteriores.
+- **Retirar:** el servicio deja de servir sus vaults y no toca el remoto. El clon
+  se queda en `/data/repos/<id>`: al volver a añadir el repositorio con el mismo
+  `id`, se recupera y publica lo que tuviera pendiente. No lo borre si piensa
+  volver a usar ese `id`.
+
+Si al retirarlo quedan commits sin publicar, el servicio los guarda en un bundle
+y la web muestra un aviso con su ruta. El aviso desaparece al volver a añadir el
+repositorio o al mover el bundle a otro sitio. Si quedan conflictos sin resolver,
+la web también avisa: para resolverlos, vuelva a añadir el repositorio. El bundle no contiene los ficheros
+de Git LFS ni los conflictos: los que no se hayan publicado solo están en `/data`.
+
+## Bundles
+
+S-Brain guarda los bundles en:
 
 ```text
 /data/bundles/<id>-<AAAAMMDD-hhmmss>.bundle
 ```
 
-El bundle no forma parte del contenido del vault y no se elimina con la
-retirada. Para recuperarlo en un clon vacío:
+El bundle no forma parte del contenido del vault y S-Brain nunca lo borra. Para recuperarlo en un clon vacío:
 
 ```sh
 git clone <repositorio-remoto> recuperado

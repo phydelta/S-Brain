@@ -18,7 +18,7 @@ internal sealed class ServiceContent(VaultInstallation installation, Installatio
     internal ContentSnapshot Read()
     {
         var vaults = installation.ReadVaults();
-        var key = string.Join('\n', vaults.Select(item => $"{item.Vault.Name}@{item.Commit}"));
+        var key = string.Join('\n', vaults.Select(item => $"{item.Vault.RepositoryPath}:{item.Vault.Name}@{item.Commit}"));
         lock (_gate)
         {
             if (_last?.Key == key)

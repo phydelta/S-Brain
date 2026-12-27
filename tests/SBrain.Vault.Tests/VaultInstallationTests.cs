@@ -587,7 +587,7 @@ public sealed partial class VaultInstallationTests
         }
     }
 
-    private sealed class RelojManual : TimeProvider
+    internal sealed class RelojManual : TimeProvider
     {
         private readonly Lock _gate = new();
         private readonly HashSet<Temporizador> _temporizadores = [];
