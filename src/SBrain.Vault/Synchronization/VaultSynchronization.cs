@@ -502,6 +502,14 @@ public sealed partial class VaultSynchronization
             var originalTree = _git.Tree(original);
             var currentTree = _git.Tree(current);
             var changed = VaultSyncGit.Changed(parentTree, originalTree);
+            if (changed.Length == 0 && VaultCommitMessage.Trailer(info.Trailers, "Reviewed") is { } reviewed &&
+                VaultCommitMessage.Vault(info.Trailers) is { } reviewedVault &&
+                !SamePage(parentTree, currentTree, reviewedVault, reviewed))
+            {
+                // El propietario revisó otra versión: la que llega del remoto no queda revisada (FM-021).
+                remaps.Add(original, current);
+                continue;
+            }
             var paths = changed.Where(path => !Generated(path)).ToArray();
             var incoming = paths.ToDictionary(path => path, originalTree.GetValueOrDefault, StringComparer.Ordinal);
             var collisions = Collisions(parentTree, currentTree, incoming);

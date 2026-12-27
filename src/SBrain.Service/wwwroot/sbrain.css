@@ -41,3 +41,19 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-edge { display: inline-block; width: 2rem; vertical-align: middle; border-top: 2px solid currentColor; }
 .sb-edge-basedon { border-top-style: dashed; }
 .sb-edge-citation { border-top-style: dotted; }
+
+/* Imágenes embebidas, versiones y textos que conservan sus saltos (#24). */
+img.sb-embed { max-width: 100%; height: auto; }
+.sb-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sb-pdf { overflow: auto; max-height: 80vh; border: 1px solid var(--bs-border-color); }
+.sb-pdf canvas { display: block; margin: 0 auto; }
+
+/* Pantallas estrechas (UI-005): nada ensancha la página; lo que no cabe se desplaza en su recuadro. */
+.sb-reading table { display: block; max-width: 100%; overflow-x: auto; }
+.sb-reading, .card-body, .list-unstyled { overflow-wrap: anywhere; }
+.sb-diagram { overflow-x: auto; }
+.sb-vault-label { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+@media (max-width: 575.98px) { .sb-vault-label { display: none; } }
+
+/* El botón del menú no marca el foco del teclado con el tema de Bootstrap (UI-011). */
+.p4b-navbar-toggler:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

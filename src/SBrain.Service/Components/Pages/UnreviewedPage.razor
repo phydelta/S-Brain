@@ -1,0 +1,72 @@
+@page "/vault/{vaultName}/sin-revisar"
+@attribute [Authorize]
+@inject ServiceContent Content
+@inject PageReview Review
+@inject ToastService Toasts
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Páginas no revisadas (UI-022): de la más antigua a la más reciente por su último cambio, con quién la cambió, y la marca de
+   revisión sin editar (UI-021). *@
+<ViewHeader Title="@Text["Unreviewed_Title"].Value" Subtitle="@Text["Unreviewed_Subtitle"].Value"
+            Crumbs="@([new BreadcrumbItemModel(vaultName ?? "", ShellRoutes.Vault(vaultName ?? ""))])" />
+@if (_rows is null)
+{
+    <VaultMissing />
+}
+else if (_rows.Count == 0)
+{
+    <EmptyState Title="@Text["Unreviewed_Empty"].Value" Description="" HeadingLevel="2" />
+}
+else
+{
+    <DataTable TItem="PageRow" Items="_rows" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+               AriaLabel="@Text["Unreviewed_Title"].Value" ItemKey="row => row.Slug" data-sb="unreviewed">
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Index_Col_Title"].Value"
+                        SortBy="@(DataTableSort<PageRow>.By(row => row.Title))" SearchValue="row => row.Title">
+            <a href="@context.Href">@context.Title</a>
+        </TemplateColumn>
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Meta_Updated"].Value" SortBy="@(DataTableSort<PageRow>.By(row => row.Updated))">
+            @(context.Updated is { } updated ? SourceRows.Date(updated) : "")
+        </TemplateColumn>
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Meta_ChangedBy"].Value">
+            <ChangeAuthor Change="context.Change!" />
+        </TemplateColumn>
+        <TemplateColumn TItem="PageRow" Title="@Text["Review_Action"].Value">
+            <div class="d-flex flex-wrap gap-2">
+                <Button Size="Size.Small" Variant="ButtonVariant.Outline" Disabled="_busy" OnClick="() => MarkAsync(context)"
+                        aria-label="@($"{Text["Review_Mark"].Value}: {context.Title}")" data-sb="mark-reviewed">@Text["Review_Mark"]</Button>
+                <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Href="@ShellRoutes.PageHistory(vaultName!, context.Slug)"
+                        aria-label="@($"{Text["History_Action"].Value}: {context.Title}")">@Text["History_Action"]</Button>
+            </div>
+        </TemplateColumn>
+    </DataTable>
+}
+
+@code {
+    [Parameter] public string? vaultName { get; set; }
+    private IReadOnlyList<PageRow>? _rows;
+    private string _base = "";
+    private bool _busy;
+
+    protected override void OnParametersSet() => Load();
+
+    private void Load()
+    {
+        _base = Content.Read().Find(vaultName ?? "")?.Commit ?? "";
+        _rows = Review.Unreviewed(vaultName ?? "");
+    }
+
+    private async Task MarkAsync(PageRow row)
+    {
+        _busy = true;
+        try
+        {
+            Toasts.ShowReview(Text, await Review.MarkAsync(vaultName!, row.Slug, _base));
+        }
+        finally
+        {
+            _busy = false;
+        }
+        Load();
+    }
+}

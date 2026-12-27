@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subtitle" xml:space="preserve"><value>Configuración en uso, versiones y uso de la búsqueda.</value></data>
+  <data name="Versions" xml:space="preserve"><value>Versiones</value></data>
+  <data name="Version_System" xml:space="preserve"><value>S-Brain</value></data>
+  <data name="Version_Contract" xml:space="preserve"><value>Contrato MCP</value></data>
+  <data name="Repositories" xml:space="preserve"><value>Repositorios</value></data>
+  <data name="Repositories_Help" xml:space="preserve"><value>Solo lectura: se cambian en el fichero repos.yaml del servidor.</value></data>
+  <data name="Repository" xml:space="preserve"><value>Repositorio</value></data>
+  <data name="Remote" xml:space="preserve"><value>Remoto</value></data>
+  <data name="Branch" xml:space="preserve"><value>Rama</value></data>
+  <data name="Credential" xml:space="preserve"><value>Credencial</value></data>
+  <data name="Credential_Default" xml:space="preserve"><value>La de la instalación</value></data>
+  <data name="Searches" xml:space="preserve"><value>Búsquedas de los últimos 30 días</value></data>
+  <data name="Searches_Help" xml:space="preserve"><value>Se cuentan por vault y día. El texto de las consultas no se guarda.</value></data>
+  <data name="Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Pages" xml:space="preserve"><value>Páginas</value></data>
+  <data name="Searches_Total" xml:space="preserve"><value>Búsquedas</value></data>
+  <data name="Searches_Empty" xml:space="preserve"><value>Sin resultados</value></data>
+  <data name="Total" xml:space="preserve"><value>Total de la instalación</value></data>
+</root>

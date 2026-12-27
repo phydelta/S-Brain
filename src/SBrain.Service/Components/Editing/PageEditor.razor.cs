@@ -9,7 +9,7 @@ public sealed partial class PageEditor
 {
     /// <summary>Espera del editor antes de enviar el texto. El guardado con el teclado espera un poco más para no
     /// perder lo último que se escribió.</summary>
-    private static readonly TimeSpan EditorDebounce = TimeSpan.FromMilliseconds(150);
+    internal static readonly TimeSpan EditorDebounce = TimeSpan.FromMilliseconds(150);
     private const int PreviewDebounce = 250;
 
     private CodeEditor? _editor;
@@ -37,6 +37,7 @@ public sealed partial class PageEditor
     private bool _conflict;
     private string? _conflictCurrent;
     private string _conflictBase = "";
+    private string? _restored;
 
     [Inject] private PageEditing Editing { get; set; } = null!;
     [Inject] private IShellData ShellData { get; set; } = null!;
@@ -55,9 +56,16 @@ public sealed partial class PageEditor
     [Parameter] public string? Type { get; set; }
     [Parameter] public string? Title { get; set; }
 
+    /// <summary>Commit de una versión anterior con cuyo texto se abre el editor (UI-025). Guardarla es una edición normal.</summary>
+    [Parameter] public string? Version { get; set; }
+
+    /// <summary>Cambios sin guardar (UI-041); una página nueva lo es desde que se escribe algo.</summary>
+    private EditorDraft? Draft => _text == _saved && _description.Length == 0 ? null
+        : new(_base, _original, _text, _description, DateTimeOffset.UtcNow);
+
     protected override void OnParametersSet()
     {
-        var key = string.Join('\n', Vault, Slug, Folder, Type, Title);
+        var key = string.Join('\n', Vault, Slug, Folder, Type, Title, Version);
         if (key == _loadedKey)
         {
             return;
@@ -93,6 +101,11 @@ public sealed partial class PageEditor
             _text = _open.Markdown;
         }
         _saved = _original = _text;
+        _restored = null;
+        if (!_creating && Version is not null && Editing.OpenVersion(Vault, Slug, Version) is { } version)
+        {
+            (_text, _restored) = (version.Text, SourceRows.Date(version.Date));
+        }
         _options = Editing.Options(Vault, Slug);
         ReadDraft();
         _preview = ComputePreview();
@@ -157,7 +170,7 @@ public sealed partial class PageEditor
         {
             return Task.CompletedTask;
         }
-        _text = value;
+        _text = ImageIntake.OutOfFrontmatter(value);
         ReadDraft();
         return SchedulePreviewAsync();
     }
@@ -191,6 +204,23 @@ public sealed partial class PageEditor
         }
     }
 
+    private async Task InsertImageAsync(string embed)
+    {
+        if (_editor is not null)
+        {
+            await _editor.InsertAsync(embed);
+        }
+    }
+
+    /// <summary>Recupera el borrador del navegador con la versión de la que partió: si la página ha cambiado, al guardar se
+    /// ofrece la combinación (UI-040).</summary>
+    private void RestoreDraft(EditorDraft draft)
+    {
+        (_base, _original, _text, _description) = (draft.Base, draft.Original, draft.Text, draft.Description);
+        ReadDraft();
+        _preview = ComputePreview();
+    }
+
     private async Task GoToAsync(EditorIssue issue)
     {
         if (_editor is not null && issue.Line is { } line)
@@ -202,7 +232,7 @@ public sealed partial class PageEditor
     private void ShowIssues(IReadOnlyList<EditorIssue> issues)
     {
         _issues = issues;
-        _margin = EditorIssues.ToMargin(issues);
+        _margin = EditorIssues.ToMargin(issues, Text);
     }
 
     /// <summary>Valida sin guardar con la misma preparación que el guardado (UI-037).</summary>
@@ -240,19 +270,22 @@ public sealed partial class PageEditor
         _errors = [];
         try
         {
-            var result = await Editing.SaveAsync(Request(), CancellationToken.None);
+            // Lo que se escriba mientras se guarda sigue siendo un cambio sin guardar.
+            var sent = Request();
+            var result = await Editing.SaveAsync(sent, CancellationToken.None);
             switch (result.Outcome)
             {
                 case EditorSaveOutcome.Saved or EditorSaveOutcome.Unchanged:
                     _base = result.Revision ?? _base;
-                    if (result.SavedText is { } canonical)
+                    _saved = _original = result.SavedText ?? sent.Text;
+                    if (_text == sent.Text)
                     {
                         // Lo guardado es la forma canónica (FM-022): el editor pasa a mostrarla.
-                        _text = canonical;
+                        _text = _saved;
                         ReadDraft();
                     }
-                    _saved = _original = _text;
-                    _creating = false;
+                    (_creating, _restored) = (false, null);
+                    _description = _description == sent.Description ? "" : _description;
                     ShowIssues(result.Issues);
                     _preview = ComputePreview();
                     Toasts.Show(Text[result.Outcome == EditorSaveOutcome.Saved ? "Save_Ok" : "Save_Unchanged"].Value,
@@ -321,6 +354,7 @@ public sealed partial class PageEditor
             return;
         }
         _text = _saved;
+        (_restored, _description) = (null, "");
         _errors = [];
         ShowIssues([]);
         ReadDraft();

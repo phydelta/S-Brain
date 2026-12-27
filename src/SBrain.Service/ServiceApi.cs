@@ -187,52 +187,13 @@ internal static partial class ServiceApi
                     return ApiErrors.Result("vault-unavailable", "No se pudo completar el lint del vault.");
                 }
                 var findings = state.Snapshot.Findings.Where(finding => finding.Vault == request.Vault).ToArray();
-                return Results.Ok(new RunLintResponse(commit,
-                    findings.GroupBy(finding => finding.Severity).ToDictionary(group => group.Key, group => group.Count()),
+                return Results.Ok(new RunLintResponse(commit, LintListing.Counts(findings, request.Vault),
                     findings.Where(finding => finding.Rule == "check-failed")
                         .Select(finding => finding.Details?.GetValueOrDefault("rule")).OfType<string>()
                         .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray(),
                     state.Snapshot.ComputedAt));
             }), "run_lint", StatusCodes.Status404NotFound, StatusCodes.Status503ServiceUnavailable,
             StatusCodes.Status507InsufficientStorage);
-
-        Describe<LintFindingsResponse>(routes.MapPost("/ops/get_lint_findings",
-            (LintFindingsRequest request, VaultInstallation installation, ApiCursor cursor, ApiResponses responses) =>
-            {
-                if (request.Kind is not (null or "deterministic" or "semantic") ||
-                    request.Severities?.Any(severity => severity is not ("error" or "warning" or "info")) == true ||
-                    request.States?.Any(state => state is not ("open" or "resolved" or "discarded")) == true ||
-                    request.Limit is < 1 or > 200)
-                {
-                    return ApiErrors.Result("invalid-arguments", "Los filtros o la paginación no son válidos.");
-                }
-                if (installation.Lint.Status.Snapshot is not { } snapshot)
-                {
-                    return ApiErrors.Result("vault-unavailable", "Aún no hay resultados de lint disponibles.");
-                }
-                var all = installation.ReadVaults();
-                if (request.Vaults?.Any(name => all.All(target => target.Vault.Name != name)) == true)
-                {
-                    return ApiErrors.Result("vault-not-found", "No hay un vault disponible con uno de los nombres solicitados.");
-                }
-                var filters = (request with { Cursor = null }, snapshot.ComputedAt);
-                if (cursor.Read("get_lint_findings", filters, request.Cursor) is not { } offset)
-                {
-                    return ApiErrors.Result("invalid-arguments", "El cursor no es válido para esta lectura de lint.");
-                }
-                var page = snapshot.Findings.Where(finding =>
-                        request.Kind != "semantic" && request.States is not { Count: > 0 } &&
-                        Matches(request.Vaults, finding.Vault) && Matches(request.Rules, finding.Rule) &&
-                        Matches(request.Severities, finding.Severity) &&
-                        (request.Pages is not { Count: > 0 } || finding.Path is { } path &&
-                            path.StartsWith("wiki/", StringComparison.Ordinal) &&
-                            request.Pages.Any(reference => reference == Path.GetFileNameWithoutExtension(path) ||
-                                reference == $"{finding.Vault}:{Path.GetFileNameWithoutExtension(path)}")))
-                    .Skip(offset).Take(request.Limit + 1).ToArray();
-                return responses.Page(page.Length, request.Limit, size => new LintFindingsResponse(page.Take(size).ToArray(),
-                    page.Length > size ? cursor.Write("get_lint_findings", filters, checked(offset + size)) : null));
-            }), "get_lint_findings", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
-            StatusCodes.Status503ServiceUnavailable);
 
         Describe<OperationResponse>(routes.MapPost("/ops/submit_ingest", (IngestRequest request,
                 HttpContext context, VaultInstallation installation, CancellationToken cancellationToken) =>
@@ -256,6 +217,7 @@ internal static partial class ServiceApi
         MapContent(routes, contractVersion);
         MapProposals(routes);
         MapOperations(routes);
+        MapLint(routes);
     }
 
     /// <summary>Envía un conjunto atómico por el escritor único del repositorio del vault (MCP-020, MCP-021). Con
@@ -302,6 +264,7 @@ internal static partial class ServiceApi
         {
             return ApiErrors.Result("vault-unavailable", "El repositorio del vault todavía no está disponible.");
         }
+        var lint = installation.Lint.Status;
         var result = await installation.SubmitAsync(repository.Id, operation with { Changes = changes },
             requestId is null ? null : new(RequestKey(tool, token, requestId)), cancellationToken, expected);
         var payload = result.Payload;
@@ -310,7 +273,10 @@ internal static partial class ServiceApi
         {
             case VaultSyncWriteOutcome.Confirmed:
                 var committed = complete(payload, new OperationResponse("committed", result.Revision, result.Revision,
-                    await PublishedAsync(writer, result.Revision, cancellationToken), null, null, null));
+                    await PublishedAsync(writer, result.Revision, cancellationToken), null, null, null)
+                {
+                    Findings = result.Replayed ? null : await NewFindingsAsync(installation, repository, lint, result.Revision)
+                });
                 // Lo que no se pudo reescribir en otro repositorio no se da por hecho.
                 return Results.Ok(result.Incomplete is not { } incomplete ? committed : committed with
                 {
@@ -444,6 +410,9 @@ internal static partial class ServiceApi
         };
 
         public string? Proposal { get; init; }
+
+        /// <summary>Hallazgos deterministas nuevos en los ficheros escritos (MCP-021), si el lint ya ha evaluado el commit.</summary>
+        public IReadOnlyList<LintFinding>? Findings { get; init; }
         public string? Slug { get; init; }
         public string? Path { get; init; }
         public string? CiteKey { get; init; }

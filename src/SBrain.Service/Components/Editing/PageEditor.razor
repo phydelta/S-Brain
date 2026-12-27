@@ -14,6 +14,13 @@
 }
 else
 {
+    <UnsavedChanges Key="@($"{Vault}/{_slug}")" Draft="Draft" OnRestore="RestoreDraft" />
+    @if (_restored is not null)
+    {
+        <Alert Color="Color.Info" HeadingLevel="2" data-sb="restoring">
+            <ChildContent>@string.Format(Text["Editor_Restoring"].Value, _restored)</ChildContent>
+        </Alert>
+    }
     @if (_creating)
     {
         <Alert Color="Color.Info" HeadingLevel="2">
@@ -32,7 +39,7 @@ else
             <ChildContent><ul class="mb-0">@foreach (var error in _errors) { <li>@error</li> }</ul></ChildContent>
         </Alert>
     }
-    <EditorToolbar Disabled="_conflict" Saving="_saving" CanDiscard="@(_text != _saved)" OnFormat="FormatAsync"
+    <EditorToolbar Disabled="_conflict" Saving="_saving" CanDiscard="@(Draft is not null)" OnFormat="FormatAsync"
                    OnValidate="ValidateAsync" OnSave="SaveAsync" OnDiscard="DiscardAsync" />
     <SplitPane StackBelow="Breakpoint.Large" StorageKey="sbrain-editor" Class="sb-editor-split">
         <SplitPanel Size="55%" MinSize="30%">
@@ -42,6 +49,7 @@ else
                     <FrontmatterForm Draft="_draft" Available="_formAvailable" Problem="@_formProblem" Options="_options"
                                      Issues="_issues" OnChanged="FormChangedAsync" />
                 </details>
+                <ImageDrop Vault="@Vault" Disabled="_conflict" OnAdded="InsertImageAsync" />
                 <FormField Label="@Text["Editor_Text"]" Help="@Text["Editor_Text_Help"]">
                     <CodeEditor Value="@_text" ValueChanged="TextChangedAsync" @ref="_editor" Language="CodeEditorLanguage.Markdown"
                                 LineWrapping="true" Debounce="@EditorDebounce" Diagnostics="_margin"
@@ -65,7 +73,7 @@ else
                                         <button type="button" class="btn btn-link p-0 align-baseline"
                                                 @onclick="() => GoToAsync(issue)">@string.Format(Text["Editor_Line"].Value, line)</button>
                                     }
-                                    @issue.Message
+                                    @Text.Message(issue)
                                 </li>
                             }
                         </ul>

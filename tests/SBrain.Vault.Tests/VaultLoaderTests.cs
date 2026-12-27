@@ -45,7 +45,7 @@ public sealed class VaultLoaderTests
         Assert.AreEqual(VaultWritePolicy.Direct, result.Config.Policy.PageTypes["source"]);
         Assert.IsNotNull(result.Config.Lint);
         Assert.AreEqual(1, result.Config.Lint!.Exceptions.Count);
-        Assert.AreEqual("sin-enlace", result.Config.Lint.Exceptions[0].Rule);
+        Assert.AreEqual("orphan-page", result.Config.Lint.Exceptions[0].Rule);
     }
 
     [TestMethod]

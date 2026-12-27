@@ -111,6 +111,15 @@ public sealed partial class VaultSynchronization
             : new(receipt.Outcome, _store.ResolveRemap(receipt.Revision), Replayed: true, Payload: receipt.Payload);
     }
 
+    private static bool SamePage(IReadOnlyDictionary<string, SyncBlob> one, IReadOnlyDictionary<string, SyncBlob> other,
+        string vault, string page)
+    {
+        KeyValuePair<string, SyncBlob>[] Find(IReadOnlyDictionary<string, SyncBlob> tree) => tree.Where(item =>
+            item.Key.StartsWith($"{vault}/wiki/", StringComparison.Ordinal) &&
+            item.Key.EndsWith($"/{page}.md", StringComparison.Ordinal)).OrderBy(item => item.Key, StringComparer.Ordinal).ToArray();
+        return Find(one).SequenceEqual(Find(other));
+    }
+
     private DateTimeOffset ReceiptCutoff() => _time.GetUtcNow() - VaultSyncRequest.Retention;
 
     private VaultSyncReceipt Receipt(VaultSyncRequest request, VaultSyncWriteOutcome outcome, string revision,
@@ -148,6 +157,14 @@ public sealed partial class VaultSynchronization
         var current = _git.Tree(head);
         var baseRevision = Translate(write.Base, head);
         var basis = baseRevision is null ? null : _git.Tree(baseRevision);
+        if (write.Commit.Operation == VaultSyncOperation.Review)
+        {
+            // Solo se da por revisado lo que el propietario tenía delante.
+            if (basis is null || !SamePage(basis, current, write.Commit.Vault, write.Commit.Page!))
+            {
+                return new(VaultSyncWriteOutcome.Stale, head);
+            }
+        }
         var incoming = Incoming(write, basis);
 
         var logs = write.Log ?? [];

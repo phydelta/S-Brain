@@ -5,7 +5,7 @@
 <Dropdown>
     <DropdownToggle Appearance="DropdownToggleAppearance.NavLink"
                     aria-label="@($"{Text["VaultSelector_Label"]}: {CurrentLabel}")">
-        <Icon Source="FeatherIcons.Database" /> <span>@CurrentLabel</span>
+        <Icon Source="FeatherIcons.Database" /> <span class="sb-vault-label">@CurrentLabel</span>
     </DropdownToggle>
     <DropdownMenu>
         <DropdownItem Href="@ShellRoutes.Home" Active="@(Current is null)">@Text["VaultSelector_All"]</DropdownItem>

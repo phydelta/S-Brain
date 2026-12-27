@@ -102,6 +102,17 @@ else
             </Card>
         </div>
         <div class="col-12 col-xl-7">
+            @if (ReferenceMarkdown.IsImageTarget("x." + row.Source.Extension))
+            {
+                <h2 class="h5">@Text["Preview_Title"]</h2>
+                <p><img src="@ShellRoutes.SourceDownload(VaultName!, row.Source.CiteKey)" class="img-fluid" data-sb="image-preview"
+                        alt="@string.Format(Text["Preview_Alt"].Value, row.Source.CiteKey)" /></p>
+            }
+            else if (row.Source.Extension == "pdf")
+            {
+                <h2 class="h5">@Text["Preview_Title"]</h2>
+                <PdfPreview Url="@ShellRoutes.SourceDownload(VaultName!, row.Source.CiteKey)" />
+            }
             <h2 class="h5">@Text["Source_Text"]</h2>
             @if (_textError is not null)
             {

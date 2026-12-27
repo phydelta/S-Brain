@@ -90,11 +90,7 @@
             {
                 <dt>@Text["Reading_Meta_ChangedBy"]</dt>
                 <dd>
-                    @Text["Reading_Actor_" + change.Actor].Value@(string.IsNullOrEmpty(change.Token) ? "" : $" ({change.Token})")
-                    @if (change.IsExternal)
-                    {
-                        <Badge Variant="BadgeVariant.Soft" Color="Color.Warning" Class="ms-1">@Text["Reading_Meta_External"]</Badge>
-                    }
+                    <ChangeAuthor Change="change" />
                 </dd>
                 <dt>@Text["Reading_Meta_Reviewed"]</dt>
                 <dd>@Text[change.IsReviewed ? "Reading_Yes" : "Reading_No"]</dd>

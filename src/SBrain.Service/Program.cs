@@ -128,6 +128,11 @@ builder.Services.AddSingleton<ConflictDesk>();
 builder.Services.AddSingleton<ProposalDesk>();
 builder.Services.AddSingleton<RepositoryDesk>();
 builder.Services.AddSingleton<OperationDesk>();
+builder.Services.AddSingleton<LintDesk>();
+builder.Services.AddSingleton<PageReview>();
+builder.Services.AddSingleton<VaultRulesEditing>();
+builder.Services.AddSingleton<ImageIntake>();
+builder.Services.AddScoped<LintLauncher>();
 builder.Services.AddScoped<NewPageLauncher>();
 builder.Services.AddScoped<OperationLauncher>();
 var app = builder.Build();
@@ -174,8 +179,8 @@ app.UseWhen(context =>
 });
 app.UseRequestLocalization(new RequestLocalizationOptions()
     .SetDefaultCulture("es")
-    .AddSupportedCultures("es", "en")
-    .AddSupportedUICultures("es", "en"));
+    .AddSupportedCultures(InterfaceLanguage.Supported)
+    .AddSupportedUICultures(InterfaceLanguage.Supported));
 // El enrutamiento va aquí, y no al principio, para que la reejecución de las páginas de error (/error, /not-found)
 // vuelva a elegir endpoint.
 app.UseRouting();
@@ -259,6 +264,8 @@ app.MapPost("/owner/password", async (HttpContext context, InstallationState sta
     .AddAuthenticationSchemes("OwnerCookie"));
 
 SourceDownload.Map(app);
+ImageDownload.Map(app);
+InterfaceLanguage.Map(app);
 ProposalDownload.Map(app);
 
 app.MapPost("/owner/backups", (InstallationBackup backup) =>

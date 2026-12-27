@@ -41,6 +41,21 @@ public static class LintCatalog
         Info("unused-exception", "vault", "LINT-020", "La excepción no corresponde a ningún hallazgo.", "The exception does not match any finding.")
     ]);
 
+    /// <summary>Reglas que ejecuta el agente (§7.3.2). El sistema solo registra sus hallazgos (LINT-021).</summary>
+    public static IReadOnlyList<LintRule> SemanticRules { get; } = Array.AsReadOnly<LintRule>(
+    [
+        Warning("contradiction", "pages", "LINT-002", "Dos páginas afirman cosas incompatibles.", "Two pages make incompatible claims."),
+        Warning("stale-claim", "page", "LINT-002", "Una afirmación ha quedado superada por una fuente posterior.", "A claim has been superseded by a later source."),
+        Info("missing-concept-page", "pages", "LINT-002", "Un concepto recurrente no tiene página propia.", "A recurring concept has no page of its own."),
+        Warning("citation-mismatch", "page", "LINT-031", "La cita no corresponde al texto de la fuente.", "The citation does not match the source text."),
+        Info("duplicate-synthesis", "pages", "LINT-002", "Varias páginas responden a la misma pregunta.", "Several pages answer the same question."),
+        Info("rules-drift", "page", "LINT-002", "La página no sigue las reglas específicas del vault.", "The page does not follow the vault's specific rules.")
+    ]);
+
+    /// <summary>Si una regla admite excepciones en <c>vault.yaml</c> (LINT-018).</summary>
+    public static bool AllowsException(string rule) => ById.TryGetValue(rule, out var definition) &&
+        definition.Severity != "error" && rule is not ("check-failed" or "unused-exception");
+
     internal static IReadOnlyDictionary<string, LintRule> ById { get; } = Rules.ToDictionary(rule => rule.Id, StringComparer.Ordinal);
 
     private static LintRule Error(string id, string kind, string origin, string es, string en) => new(id, "error", kind, origin, es, en);

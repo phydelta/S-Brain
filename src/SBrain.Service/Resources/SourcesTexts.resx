@@ -77,4 +77,13 @@
   <data name="Outcome_TooLarge" xml:space="preserve"><value>La fuente supera el límite de {0}.</value></data>
   <data name="Outcome_Unavailable" xml:space="preserve"><value>El vault no está disponible ahora mismo; inténtelo de nuevo en unos minutos.</value></data>
   <data name="Outcome_Rejected" xml:space="preserve"><value>La fuente no se registró; no se ha escrito nada:</value></data>
+  <data name="Preview_Title" xml:space="preserve"><value>Previsualización</value></data>
+  <data name="Preview_Alt" xml:space="preserve"><value>Imagen original de la fuente {0}</value></data>
+  <data name="Pdf_Previous" xml:space="preserve"><value>Página anterior</value></data>
+  <data name="Pdf_Next" xml:space="preserve"><value>Página siguiente</value></data>
+  <data name="Pdf_Page" xml:space="preserve"><value>Página {0} de {1}</value></data>
+  <data name="Pdf_Loading" xml:space="preserve"><value>Cargando el PDF…</value></data>
+  <data name="Pdf_ZoomIn" xml:space="preserve"><value>Ampliar</value></data>
+  <data name="Pdf_ZoomOut" xml:space="preserve"><value>Reducir</value></data>
+  <data name="Pdf_Failed" xml:space="preserve"><value>No se pudo previsualizar el PDF. Descargue el original para verlo.</value></data>
 </root>

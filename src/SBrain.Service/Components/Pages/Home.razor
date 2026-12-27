@@ -12,7 +12,7 @@
 </ViewHeader>
 @if (_vaults.Length == 0)
 {
-    <p>No hay vaults disponibles.</p>
+    <p>@Text["Home_Empty"]</p>
 }
 else
 {
@@ -21,10 +21,10 @@ else
     {
         <li>
             <a href="@ShellRoutes.Vault(vault.Vault.Name)">@vault.Vault.Config.Title (@vault.Vault.Name)</a>
-            — @Content.Catalog(vault).Pages.Count páginas
+            — @string.Format(Text["Home_Pages"].Value, Content.Catalog(vault).Pages.Count)
             @if (IndexStatus(vault) is { } status && status.Availability != SearchIndexAvailability.Current)
             {
-                <span>Índice: @status.Availability</span>
+                <span>@string.Format(Text["Home_Index"].Value, Text["Home_Index_" + status.Availability])</span>
             }
         </li>
     }

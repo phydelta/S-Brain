@@ -1,0 +1,21 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ConfirmService Confirm
+@inject IStringLocalizer<EditingTexts> Text
+
+@* Cambios sin guardar de un editor (UI-041): avisa antes de salir, guarda un borrador en este navegador mientras se escribe y
+   ofrece recuperarlo al volver. El borrador se borra al guardar o descartar, no al salir. *@
+<NavigationLock ConfirmExternalNavigation="Dirty" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+@if (_found is { } found)
+{
+    <Alert Color="Color.Info" HeadingLevel="2" data-sb="draft-found">
+        <HeadingContent>@Text["Draft_Found"]</HeadingContent>
+        <ChildContent>
+            <p>@string.Format(Text["Draft_Found_Help"].Value, SourceRows.Date(found.SavedAt))</p>
+            <div class="d-flex flex-wrap gap-2">
+                <Button Size="Size.Small" OnClick="RestoreAsync" data-sb="draft-restore">@Text["Draft_Restore"]</Button>
+                <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" OnClick="ClearAsync" data-sb="draft-drop">@Text["Draft_Drop"]</Button>
+            </div>
+        </ChildContent>
+    </Alert>
+}

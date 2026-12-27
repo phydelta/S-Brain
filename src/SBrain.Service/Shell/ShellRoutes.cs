@@ -37,6 +37,32 @@ public static class ShellRoutes
     /// <summary>Cronología del vault (IDX-028).</summary>
     public static string VaultTimeline(string name) => Vault(name) + "/cronologia";
 
+    /// <summary>Páginas del vault por tipo, sin tipo o con diagramas (UI-014).</summary>
+    public static string VaultPages(string name, string? view = null) =>
+        Vault(name) + "/paginas" + (view is null ? "" : "?vista=" + Uri.EscapeDataString(view));
+
+    /// <summary>Páginas no revisadas del vault (UI-022).</summary>
+    public static string Unreviewed(string name) => Vault(name) + "/sin-revisar";
+
+    /// <summary>Grafo del vault (UI-028).</summary>
+    public static string VaultGraph(string name) => Vault(name) + "/grafo";
+
+    /// <summary>Reglas y configuración del vault (UI-049).</summary>
+    public static string VaultRules(string name) => Vault(name) + "/reglas";
+
+    /// <summary>Historial de una página (UI-023).</summary>
+    public static string PageHistory(string vault, string slug) => Vault(vault) + "/historial/" + Uri.EscapeDataString(slug);
+
+    /// <summary>Panel de lint (LINT-034), limitado a un vault si se indica.</summary>
+    public static string Lint(string? vault = null) => "/hallazgos" + (vault is null ? "" : "?vault=" + Uri.EscapeDataString(vault));
+
+    /// <summary>Configuración en uso, versiones y estadísticas de la instalación (UI-057, SRCH-027).</summary>
+    public const string Installation = "/instalacion";
+
+    /// <summary>Imagen de <c>raw/assets/</c>, por su ruta relativa a esa carpeta.</summary>
+    public static string Image(string vault, string path) =>
+        "/owner/images/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
     /// <summary>Un conflicto (UI-053), por su repositorio y su identificador.</summary>
     public static string Conflict(string repository, string id) =>
         Conflicts + "/" + Uri.EscapeDataString(repository) + "/" + Uri.EscapeDataString(id);
@@ -63,6 +89,9 @@ public static class ShellRoutes
     public static string Editor(string vault, string slug) =>
         "/editar/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', slug.Split('/').Select(Uri.EscapeDataString));
 
+    /// <summary>Editor con el contenido de una versión anterior de la página (UI-025).</summary>
+    public static string EditorRestore(string vault, string slug, string commit) => Editor(vault, slug) + "?version=" + commit;
+
     /// <summary>Editor en modo creación (UI-038): la página con ese slug no existe todavía y se crea al guardar, en la
     /// carpeta y con el tipo y el título indicados.</summary>
     public static string EditorNew(string vault, string slug, string folder, string type, string title) =>
@@ -76,8 +105,8 @@ public static class ShellRoutes
     public static string SearchFor(string query, string? vault) =>
         Search + "?q=" + Uri.EscapeDataString(query) + (vault is null ? "" : "&vault=" + Uri.EscapeDataString(vault));
 
-    /// <summary>Vault actual según la ruta (<c>/vault/{v}</c>, <c>/editar/{v}/…</c> o <c>/buscar?vault={v}</c>), o
-    /// <c>null</c> si la vista no es de un vault.</summary>
+    /// <summary>Vault actual según la ruta (<c>/vault/{v}</c>, <c>/editar/{v}/…</c>, <c>/buscar?vault={v}</c> o
+    /// <c>/hallazgos?vault={v}</c>), o <c>null</c> si la vista no es de un vault.</summary>
     public static string? CurrentVault(string relativePath)
     {
         var queryStart = relativePath.IndexOfAny(['?', '#']);
@@ -87,7 +116,7 @@ public static class ShellRoutes
         {
             return Uri.UnescapeDataString(parts[1]);
         }
-        if (parts is ["buscar"] && queryStart >= 0 && relativePath[queryStart] == '?')
+        if ((parts is ["buscar"] or ["hallazgos"]) && queryStart >= 0 && relativePath[queryStart] == '?')
         {
             var query = relativePath[(queryStart + 1)..];
             var hash = query.IndexOf('#');

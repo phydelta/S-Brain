@@ -42,6 +42,26 @@ internal sealed class InstallationLint(
         }
     }
 
+    /// <summary>Resultado del lint sobre un commit recién confirmado. El lint va aparte de la escritura: se le da un momento.</summary>
+    /// <returns><c>null</c> si falla o no llega a evaluarlo.</returns>
+    internal async Task<LintSnapshot?> EvaluatedAsync(string repository, string commit)
+    {
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            await Task.Delay(100);
+            var status = Status;
+            if (status.Snapshot is { } snapshot && snapshot.Commits.GetValueOrDefault(repository) == commit)
+            {
+                return snapshot;
+            }
+            if (status.Error is not null)
+            {
+                return null;
+            }
+        }
+        return null;
+    }
+
     internal async Task RunAsync(CancellationToken stopping)
     {
         var fullInterval = TimeSpan.FromHours(options.LintFullIntervalHours);

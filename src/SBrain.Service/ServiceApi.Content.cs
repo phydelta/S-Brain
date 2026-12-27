@@ -55,7 +55,8 @@ internal static partial class ServiceApi
                 var document = PageDocument.Parse(page.Path, page.Markdown, target.Vault.Name);
                 var valid = document.Diagnostics.Count == 0;
                 var text = valid ? page.Body : page.Markdown;
-                var dates = VaultPageHistory.Read(target.Vault, page.Path, target.Commit).Dates;
+                var history = VaultPageHistory.Read(target.Vault, page.Path, target.Commit);
+                var dates = history.Dates;
                 var frontmatter = valid ? Frontmatter(page.Frontmatter) : null;
                 var errors = valid ? null : document.Diagnostics
                     .Select(item => new FrontmatterError(item.Field, item.Code, item.Message, item.Line)).ToArray();
@@ -63,7 +64,8 @@ internal static partial class ServiceApi
                 {
                     var (part, total, next) = Slice(text, request.Offset, size);
                     return new PageResponse(target.Vault.Name, page.Slug, page.Path, target.Commit, frontmatter, errors,
-                        part, request.Offset, total, next, dates.Created, dates.Updated);
+                        part, request.Offset, total, next, dates.Created, dates.Updated,
+                        history.Attribution.IsReviewed);
                 });
             }), "read_page", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
             StatusCodes.Status503ServiceUnavailable);
@@ -346,6 +348,7 @@ internal static partial class ServiceApi
                 await using var stream = upload?.Open() ?? new MemoryStream(Encoding.UTF8.GetBytes(request.ContentText!));
                 var key = request.RequestId is null ? null
                     : new VaultSyncRequest(RequestKey("register_source", token, request.RequestId));
+                var lint = installation.Lint.Status;
                 SourceRegistrationResult result;
                 try
                 {
@@ -374,6 +377,7 @@ internal static partial class ServiceApi
                 return Results.Ok(new OperationResponse("committed", commit, commit,
                     await PublishedAsync(writer, commit, cancellationToken), null, null, null)
                 {
+                    Findings = await NewFindingsAsync(installation, repository, lint, commit),
                     CiteKey = source.CiteKey, Path = source.Path, Size = source.Size, Sha256 = source.Sha256
                 });
             }), "register_source", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
@@ -508,7 +512,7 @@ internal static partial class ServiceApi
     private sealed record FrontmatterError(string Field, string Code, string Message, int? Line);
     private sealed record PageResponse(string Vault, string Slug, string Path, string Version, FrontmatterView? Frontmatter,
         IReadOnlyList<FrontmatterError>? FrontmatterErrors, string Body, int Offset, int TotalChars, int? NextOffset,
-        string Created, string Updated);
+        string Created, string Updated, bool Reviewed);
     private sealed record OutgoingLink(string Kind, string Target, string? Section, bool Resolved);
     private sealed record IncomingLink(string Vault, string Slug, string Kind);
     private sealed record LinksResponse(IReadOnlyList<OutgoingLink> Outgoing, IReadOnlyList<IncomingLink> Incoming,

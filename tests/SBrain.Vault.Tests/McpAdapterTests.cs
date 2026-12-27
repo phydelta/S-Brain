@@ -20,7 +20,8 @@ public sealed partial class VaultInstallationTests
     private static readonly string[] Herramientas =
     [
         "list_vaults", "get_instructions", "search", "read_page", "list_index", "get_links", "get_log", "list_sources",
-        "read_source_text", "get_source_file", "get_lint_findings", "register_source", "write_page", "submit_ingest",
+        "read_source_text", "get_source_file", "get_lint_findings", "get_semantic_lint_scope", "report_lint_findings", "close_semantic_lint",
+        "resolve_lint_finding", "register_source", "write_page", "submit_ingest",
         "archive_answer", "run_lint", "list_proposals", "get_proposal", "propose_rules_change",
         "rename_page", "delete_page", "retire_source"
     ];
@@ -62,7 +63,7 @@ public sealed partial class VaultInstallationTests
             {
                 var cliente = mcp.Cliente;
                 Assert.AreEqual("s-brain", cliente.ServerInfo.Name);
-                Assert.Contains("0.3", cliente.ServerInstructions!);
+                Assert.Contains("1.0", cliente.ServerInstructions!);
                 Assert.Contains("get_instructions", cliente.ServerInstructions!);
                 var herramientas = (await cliente.ListToolsAsync(cancellationToken: montaje.Token))
                     .Select(tool => tool.ProtocolTool).ToArray();
@@ -71,7 +72,8 @@ public sealed partial class VaultInstallationTests
                 {
                     var escritura = tool.Name is "register_source" or "write_page" or "submit_ingest" or "archive_answer"
                         or "propose_rules_change" or "rename_page" or "delete_page" or "retire_source";
-                    Assert.AreEqual(!escritura && tool.Name != "run_lint", tool.Annotations!.ReadOnlyHint, tool.Name);
+                    var esLint = tool.Name is "run_lint" or "report_lint_findings" or "close_semantic_lint" or "resolve_lint_finding";
+                    Assert.AreEqual(!escritura && !esLint, tool.Annotations!.ReadOnlyHint, tool.Name);
                     Assert.AreEqual(tool.Name is "delete_page" or "retire_source", tool.Annotations.DestructiveHint, tool.Name);
                     Assert.AreEqual(!escritura, tool.Annotations.IdempotentHint, tool.Name);
                     Assert.AreEqual(escritura, tool.InputSchema.GetProperty("properties").TryGetProperty("request_id", out _),
@@ -80,7 +82,7 @@ public sealed partial class VaultInstallationTests
                         tool.InputSchema.GetProperty("properties").TryGetProperty("propose", out _), tool.Name);
                     Assert.AreEqual(JsonValueKind.Object, tool.OutputSchema!.Value.ValueKind, tool.Name);
                 }
-                CollectionAssert.AreEquivalent(new[] { "ingest", "query" },
+                CollectionAssert.AreEquivalent(new[] { "ingest", "query", "lint" },
                     (await cliente.ListPromptsAsync(cancellationToken: montaje.Token)).Select(prompt => prompt.Name).ToArray());
                 var ingest = await cliente.GetPromptAsync("ingest", Args(("vault", "alfa")), cancellationToken: montaje.Token);
                 Assert.Contains("get_instructions", Texto(ingest.Messages.Single().Content));
@@ -89,7 +91,7 @@ public sealed partial class VaultInstallationTests
                 Assert.Contains("¿Qué es un albaricoque?", Texto(query.Messages.Single().Content));
 
                 var vaults = await OkAsync(cliente, "list_vaults", montaje.Token);
-                Assert.AreEqual("0.3", vaults.GetProperty("contract_version").GetString());
+                Assert.AreEqual("1.0", vaults.GetProperty("contract_version").GetString());
                 CollectionAssert.AreEquivalent(new[] { "alfa", "beta" },
                     vaults.GetProperty("vaults").EnumerateArray().Select(item => item.GetProperty("name").GetString()).ToArray());
                 var instrucciones = await OkAsync(cliente, "get_instructions", montaje.Token, ("vault", "alfa"));
@@ -159,6 +161,81 @@ public sealed partial class VaultInstallationTests
             var caido = new StringWriter();
             Assert.AreEqual(1, await AdapterProgram.CheckAsync(local.Configuracion(url), caido, _ => null, montaje.Token));
             Assert.Contains("[FALLO] Conexión", caido.ToString());
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    [Description("AC1-04, MCP-029, MCP-030, LINT-024: el recorrido del prompt lint, del alcance al cierre, y el hallazgo que se desactualiza y se resuelve")]
+    public async Task Mcp_LintSemantico_RegistraResuelveYDesactualizaHallazgos()
+    {
+        await using var montaje = new Montaje();
+        await montaje.SembrarAsync();
+        await montaje.AbrirAsync();
+        await montaje.EsperarSanosAsync(montaje.ShaA);
+        using var local = new CarpetaLocal();
+        var app = await ApiAsync(montaje);
+        try
+        {
+            await using var mcp = await ClienteMcp.AbrirAsync(local.Opciones(Url(app)), montaje.Token);
+            var cliente = mcp.Cliente;
+            var prompt = await cliente.GetPromptAsync("lint", Args(("vault", "alfa")), cancellationToken: montaje.Token);
+            var texto = Texto(prompt.Messages.Single().Content);
+            Assert.Contains("get_semantic_lint_scope", texto);
+            Assert.Contains("close_semantic_lint", texto);
+            var reglas = await OkAsync(cliente, "get_instructions", montaje.Token, ("vault", "alfa"));
+            Assert.Contains("citation-mismatch", reglas.GetRawText(), "Las instrucciones llevan el catálogo semántico.");
+
+            var creada = await OkAsync(cliente, "write_page", montaje.Token, ("vault", "alfa"), ("base", montaje.ShaA),
+                ("content", Derivada("Hecho", "Texto del agente.")));
+            await montaje.EsperarSanosAsync(creada.GetProperty("commit").GetString()!);
+            var alcance = await OkAsync(cliente, "get_semantic_lint_scope", montaje.Token, ("vault", "alfa"));
+            Assert.IsTrue(alcance.GetProperty("full_vault").GetBoolean());
+            var version = alcance.GetProperty("commit").GetString()!;
+            object Hallazgo(string regla, string? severidad = null) => new
+            {
+                rule = regla, severity = severidad, pages = new[] { "hecho" }, message = "No coincide con la fuente.",
+                evidence = new[] { new { @ref = "hecho", text = "Un fragmento." } }
+            };
+            var registro = await OkAsync(cliente, "report_lint_findings", montaje.Token, ("vault", "alfa"), ("commit", version),
+                ("findings", new[] { Hallazgo("citation-mismatch"), Hallazgo("inventada"), Hallazgo("contradiction", "error") }));
+            var id = registro.GetProperty("stored").EnumerateArray().Single().GetProperty("id").GetString()!;
+            CollectionAssert.AreEqual(new[] { 1, 2 }, registro.GetProperty("rejected").EnumerateArray()
+                .Select(item => item.GetProperty("position").GetInt32()).ToArray());
+            Assert.IsTrue((await OkAsync(cliente, "close_semantic_lint", montaje.Token, ("vault", "alfa"), ("commit", version),
+                ("scope", "default"))).GetProperty("reference_updated").GetBoolean());
+            Assert.AreEqual("invalid-arguments", await FalloAsync(cliente, "close_semantic_lint", montaje.Token, ("vault", "alfa"),
+                ("commit", new string('0', 40)), ("scope", "default")));
+
+            Assert.AreEqual("invalid-arguments", await FalloAsync(cliente, "report_lint_findings", montaje.Token, ("vault", "alfa"),
+                ("commit", version), ("findings", new object[] { new { rule = "contradiction", pages = new string?[] { null }, message = "x", evidence = Array.Empty<object>() } })));
+
+            async Task<JsonElement> SemanticoAsync() => (await OkAsync(cliente, "get_lint_findings", montaje.Token, ("kind", "semantic")))
+                .GetProperty("findings").EnumerateArray().Single();
+            var hallazgo = await SemanticoAsync();
+            Assert.AreEqual((id, "open", false), (hallazgo.GetProperty("id").GetString(), hallazgo.GetProperty("state").GetString(),
+                hallazgo.GetProperty("outdated").GetBoolean()));
+
+            var escrita = await OkAsync(cliente, "write_page", montaje.Token, ("vault", "alfa"), ("base", version), ("slug", "hecho"),
+                ("content", Derivada("Hecho", "Texto corregido.")));
+            await montaje.EsperarSanosAsync(escrita.GetProperty("commit").GetString()!);
+            Assert.IsTrue((await SemanticoAsync()).GetProperty("outdated").GetBoolean());
+            var leida = await OkAsync(cliente, "read_page", montaje.Token, ("vault", "alfa"), ("slug", "hecho"));
+            Assert.IsFalse(leida.GetProperty("reviewed").GetBoolean(), "Lo que escribe un agente queda sin revisar (FM-021).");
+            alcance = await OkAsync(cliente, "get_semantic_lint_scope", montaje.Token, ("vault", "alfa"));
+            Assert.AreEqual(version, alcance.GetProperty("since_commit").GetString());
+            Assert.AreEqual("hecho", alcance.GetProperty("pages").EnumerateArray()
+                .Single(page => page.GetProperty("reason").GetString() == "changed").GetProperty("ref").GetString());
+
+            for (var vez = 0; vez < 2; vez++)
+            {
+                Assert.AreEqual("resolved", (await OkAsync(cliente, "resolve_lint_finding", montaje.Token, ("id", id))).GetProperty("state").GetString());
+            }
+            Assert.AreEqual(0, (await OkAsync(cliente, "get_lint_findings", montaje.Token, ("kind", "semantic"))).GetProperty("findings").GetArrayLength());
+            Assert.AreEqual("not-found", await FalloAsync(cliente, "resolve_lint_finding", montaje.Token, ("id", "no-existe")));
         }
         finally
         {

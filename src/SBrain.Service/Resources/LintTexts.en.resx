@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subtitle" xml:space="preserve"><value>Deterministic and semantic findings, and accepted exceptions.</value></data>
+  <data name="Run" xml:space="preserve"><value>Run lint</value></data>
+  <data name="LastClose" xml:space="preserve"><value>Last semantic lint</value></data>
+  <data name="LastClose_Never" xml:space="preserve"><value>None</value></data>
+  <data name="ComputedAt" xml:space="preserve"><value>Deterministic lint computed on {0}.</value></data>
+  <data name="NotComputed" xml:space="preserve"><value>The deterministic lint has not produced results yet.</value></data>
+  <data name="Filters" xml:space="preserve"><value>Finding filters</value></data>
+  <data name="Filter_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Filter_Kind" xml:space="preserve"><value>Kind</value></data>
+  <data name="Filter_Severity" xml:space="preserve"><value>Severity</value></data>
+  <data name="Filter_State" xml:space="preserve"><value>State</value></data>
+  <data name="Filter_Rule" xml:space="preserve"><value>Rule</value></data>
+  <data name="Filter_Page" xml:space="preserve"><value>Page</value></data>
+  <data name="Filter_Page_Help" xml:space="preserve"><value>Page slug or vault:slug.</value></data>
+  <data name="All" xml:space="preserve"><value>All</value></data>
+  <data name="Kind_deterministic" xml:space="preserve"><value>Deterministic</value></data>
+  <data name="Kind_semantic" xml:space="preserve"><value>Semantic</value></data>
+  <data name="State_Current" xml:space="preserve"><value>Current</value></data>
+  <data name="State_open" xml:space="preserve"><value>Open</value></data>
+  <data name="State_resolved" xml:space="preserve"><value>Resolved</value></data>
+  <data name="State_discarded" xml:space="preserve"><value>Discarded</value></data>
+  <data name="SetState_open" xml:space="preserve"><value>Reopen</value></data>
+  <data name="SetState_resolved" xml:space="preserve"><value>Mark as resolved</value></data>
+  <data name="SetState_discarded" xml:space="preserve"><value>Discard</value></data>
+  <data name="Show_Accepted" xml:space="preserve"><value>Show accepted</value></data>
+  <data name="Show_Outdated" xml:space="preserve"><value>Show outdated</value></data>
+  <data name="Outdated" xml:space="preserve"><value>Outdated</value></data>
+  <data name="Outdated_Help" xml:space="preserve"><value>One of its pages has changed since it was reported.</value></data>
+  <data name="Accepted" xml:space="preserve"><value>Accepted</value></data>
+  <data name="Accepted_Reason" xml:space="preserve"><value>Reason for the exception:</value></data>
+  <data name="Suggestion" xml:space="preserve"><value>Suggestion:</value></data>
+  <data name="Count" xml:space="preserve"><value>{0} findings</value></data>
+  <data name="Empty_Title" xml:space="preserve"><value>No findings</value></data>
+  <data name="Empty_Text" xml:space="preserve"><value>No finding matches the filters.</value></data>
+  <data name="Detail_element" xml:space="preserve"><value>Element</value></data>
+  <data name="Detail_field" xml:space="preserve"><value>Field</value></data>
+  <data name="Detail_item" xml:space="preserve"><value>Item</value></data>
+  <data name="Detail_path" xml:space="preserve"><value>Path</value></data>
+  <data name="Detail_reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Detail_repos" xml:space="preserve"><value>Repositories</value></data>
+  <data name="Detail_rule" xml:space="preserve"><value>Rule</value></data>
+  <data name="Detail_vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Accept" xml:space="preserve"><value>Accept as exception</value></data>
+  <data name="Accept_Title" xml:space="preserve"><value>Accept as exception</value></data>
+  <data name="Accept_Reason" xml:space="preserve"><value>Reason</value></data>
+  <data name="Accept_Reason_Help" xml:space="preserve"><value>Required, up to {0} characters. It is saved in vault.yaml.</value></data>
+  <data name="Accept_OnlyItem" xml:space="preserve"><value>Only for “{0}”</value></data>
+  <data name="Accept_Confirm" xml:space="preserve"><value>Accept the exception</value></data>
+  <data name="Accept_Done" xml:space="preserve"><value>Exception accepted. The finding will stop counting once lint is computed again.</value></data>
+  <data name="Accept_Manual" xml:space="preserve"><value>vault.yaml has a format that cannot be extended automatically. Add the exception in the vault rules.</value></data>
+  <data name="Stale" xml:space="preserve"><value>The vault has changed in the meantime. Try again.</value></data>
+  <data name="Failed" xml:space="preserve"><value>The operation could not be completed.</value></data>
+</root>

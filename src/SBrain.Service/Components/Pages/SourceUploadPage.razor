@@ -27,7 +27,7 @@ else
                     }
                 </FormSelect>
             </FormField>
-            <FileDropZone @ref="_zone" Multiple="true" AutoUpload="false" MaxFileSize="Registrar.MaxFileBytes"
+            <FileDropZone @ref="_zone" Multiple="true" AutoUpload="false" ShowPreviews="false" MaxFileSize="Registrar.MaxFileBytes"
                           Message="@Text["Upload_Drop"].Value" OnFilesAdded="Added" OnFileRemoved="Removed" OnUpload="UploadAsync"
                           Disabled="_busy" />
             <p class="form-text">@string.Format(Text["Upload_Limit"].Value, SourceRows.Size(Registrar.MaxFileBytes))</p>

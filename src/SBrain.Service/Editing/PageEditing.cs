@@ -54,6 +54,19 @@ internal sealed class PageEditing(ServiceContent content, VaultInstallation inst
             : new(PageOpenStatus.New, target.Commit, "", "wiki");
     }
 
+    /// <summary>Texto de la página en una versión de su historial (UI-025); <c>null</c> si no es una de ellas.</summary>
+    public (string Text, DateTimeOffset Date)? OpenVersion(string vault, string slug, string commit)
+    {
+        var snapshot = content.Read();
+        if (snapshot.Find(vault) is not { } target || snapshot.Catalog(target).Find(slug) is not { } page ||
+            VaultPageHistory.List(target.Vault, page.Path, target.Commit).FirstOrDefault(item => item.Commit == commit) is not { } version ||
+            VaultPageHistory.ReadText(target.Vault, version) is not { } text)
+        {
+            return null;
+        }
+        return (text, DateTimeOffset.Parse(version.Date, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
     /// <summary>Etiquetas, fuentes y páginas existentes para los selectores del formulario (UI-034). La página que se
     /// edita no se ofrece como <c>based_on</c> de sí misma.</summary>
     public EditorOptions Options(string vault, string slug)
@@ -159,7 +172,8 @@ internal sealed class PageEditing(ServiceContent content, VaultInstallation inst
             {
                 return new(EditorSaveOutcome.Failed, validation.Issues, Errors: ["El repositorio no está disponible."]);
             }
-            var set = VaultOperationChanges.WritePage(repository.Root, target.Vault.Name, writer.Revision, request.Base,
+            var set = VaultOperationChanges.WritePage(repository.Root, target.Vault.Name, writer.Revision,
+                CurrentBase(repository.Root, target.Vault.Name, request, writer.Revision),
                 validation.Canonical!, request.Slug, request.Creating ? NewPagePlan.NormalizeFolder(request.Folder) : null,
                 "owner", out _, owner: true);
             if (Description(request.Description) is { } description)
@@ -214,6 +228,23 @@ internal sealed class PageEditing(ServiceContent content, VaultInstallation inst
             ? new(null, null, "La descripción del cambio contiene caracteres de control.", "description_invalid",
                 EditorIssueSeverity.Error, "description")
             : null;
+    }
+
+    /// <summary>La revisión actual, si la página sigue igual que en la base: no hay choque que detectar, y así vale lo que el vault ha
+    /// ganado después, como una imagen recién añadida (UI-047) o una fuente. Si ha cambiado, la base con la que se abrió.</summary>
+    private static string CurrentBase(string root, string vault, EditorRequest request, string revision)
+    {
+        var git = new SourceGit(root);
+        string Pages(string commit) => string.Join('\0', git.Text("ls-tree", "-r", "-z", commit, "--", $"{vault}/wiki").Split('\0')
+            .Where(entry => entry.EndsWith($"/{request.Slug}.md", StringComparison.Ordinal)));
+        try
+        {
+            return SearchRevision.IsCommit(request.Base) && request.Base != revision && Pages(request.Base) == Pages(revision) ? revision : request.Base;
+        }
+        catch (IOException)
+        {
+            return request.Base; // Una base que ya no está en el clon la resuelve la escritura.
+        }
     }
 
     private static string ExistingPath(ContentSnapshot snapshot, VaultRevision target, string slug) =>

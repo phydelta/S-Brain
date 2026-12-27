@@ -1,0 +1,129 @@
+@inject LintDesk Desk
+@inject LintLauncher Launcher
+@inject ToastService Toasts
+@inject IStringLocalizer<LintTexts> Text
+@inject IStringLocalizer<ReadingTexts> ReadingText
+
+@* Un hallazgo del lint (LINT-034) con lo que el propietario puede hacer con él: aceptarlo como excepción si es determinista
+   (UI-050) o cambiar su estado si es semántico (LINT-028). *@
+<Card Class="mb-3" data-sb="finding" data-rule="@Finding.Rule" data-kind="@Finding.Kind" data-state="@Finding.State">
+    <CardBody>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            <Badge Color="@Severity.ColorOf(Finding.Severity)" Variant="BadgeVariant.Soft">@ReadingText["Reading_Severity_One_" + Finding.Severity]</Badge>
+            <Badge Color="Color.Secondary" Variant="BadgeVariant.Soft">@Text["Kind_" + Finding.Kind]</Badge>
+            @if (Finding.State is { } state)
+            {
+                <Badge Color="Color.Secondary" Variant="BadgeVariant.Soft">@Text["State_" + state]</Badge>
+            }
+            @if (Finding.Outdated == true)
+            {
+                <Badge Color="Color.Warning" Variant="BadgeVariant.Soft" title="@Text["Outdated_Help"]" data-sb="outdated">@Text["Outdated"]</Badge>
+            }
+            @if (Finding.Accepted is not null)
+            {
+                <Badge Color="Color.Info" Variant="BadgeVariant.Soft" data-sb="accepted">@Text["Accepted"]</Badge>
+            }
+            <code class="ms-auto">@Finding.Rule</code>
+        </div>
+        <p class="mb-1 sb-prewrap">@LintDesk.Message(Finding)</p>
+        @if (Finding.Kind == LintFinding.Semantic)
+        {
+            <p class="small text-body-secondary mb-2">@LintDesk.Describe(Finding.Rule)</p>
+        }
+        <ul class="list-inline small mb-2">
+            @if (ShowVault && Finding.Vault is { } vault)
+            {
+                <li class="list-inline-item sb-vault">@vault</li>
+            }
+            @foreach (var page in LintListing.PagesOf(Finding))
+            {
+                <li class="list-inline-item"><a href="@Href(page)">@Short(page)</a>@(Finding.Line is { } line ? $":{line}" : "")</li>
+            }
+            @if (Finding.Path is { } path && !path.StartsWith("wiki/", StringComparison.Ordinal))
+            {
+                <li class="list-inline-item"><code>@path</code></li>
+            }
+            @foreach (var source in Finding.Sources ?? [])
+            {
+                <li class="list-inline-item"><a href="@SourceHref(source)">@@@source</a></li>
+            }
+        </ul>
+        @if (Finding.Details is { Count: > 0 } details)
+        {
+            <ul class="list-unstyled small mb-2">
+                @foreach (var detail in details.OrderBy(item => item.Key, StringComparer.Ordinal))
+                {
+                    <li>@(Text["Detail_" + detail.Key] is { ResourceNotFound: false } label ? label.Value : detail.Key): <span class="sb-prewrap">@detail.Value</span></li>
+                }
+            </ul>
+        }
+        @foreach (var evidence in Finding.Evidence ?? [])
+        {
+            <blockquote class="small border-start ps-3 mb-2">
+                <p class="mb-0 sb-prewrap">@evidence.Text</p>
+                <footer class="text-body-secondary">@evidence.Ref@(evidence.Locator is { } locator ? $", {locator}" : "")</footer>
+            </blockquote>
+        }
+        @if (Finding.Suggestion is { } suggestion)
+        {
+            <p class="small mb-2"><strong>@Text["Suggestion"]</strong> <span class="sb-prewrap">@suggestion</span></p>
+        }
+        @if (Finding.Accepted is { } accepted)
+        {
+            <p class="small mb-2"><strong>@Text["Accepted_Reason"]</strong> @accepted.Reason</p>
+        }
+        <div class="d-flex flex-wrap gap-2">
+            @if (LintDesk.CanAccept(Finding))
+            {
+                <Button Size="Size.Small" Variant="ButtonVariant.Outline" OnClick="AcceptAsync" data-sb="accept">@Text["Accept"]</Button>
+            }
+            @if (Finding.Kind == LintFinding.Semantic)
+            {
+                @foreach (var target in States.Where(item => item != Finding.State))
+                {
+                    <Button @key="target" Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" OnClick="() => SetStateAsync(target)"
+                            data-sb="@("state-" + target)">@Text["SetState_" + target]</Button>
+                }
+            }
+        </div>
+    </CardBody>
+</Card>
+
+@code {
+    private static readonly string[] States = [SemanticLintState.Resolved, SemanticLintState.Discarded, SemanticLintState.Open];
+
+    [Parameter, EditorRequired] public LintFinding Finding { get; set; } = null!;
+    [Parameter] public bool ShowVault { get; set; }
+
+    /// <summary>El hallazgo ha cambiado: hay que volver a leer la lista.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string Short(string page) => page.StartsWith(Finding.Vault + ":", StringComparison.Ordinal) ? page[(page.IndexOf(':') + 1)..] : page;
+
+    private static string Href(string page) => page.Split(':', 2) is [var vault, var slug] ? ShellRoutes.VaultPage(vault, slug) : "#";
+
+    private string SourceHref(string source) => source.Split(':', 2) is [var vault, var key]
+        ? ShellRoutes.Source(vault, key) : ShellRoutes.Source(Finding.Vault ?? "", source);
+
+    private async Task AcceptAsync()
+    {
+        if (await Launcher.AcceptAsync(Finding))
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+
+    private async Task SetStateAsync(string state)
+    {
+        try
+        {
+            Desk.SetState(Finding.Id, state);
+        }
+        catch (Exception error) when (error is IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Toasts.Show(Text["Failed"].Value, new ToastOptions { Color = Color.Danger });
+            return;
+        }
+        await OnChanged.InvokeAsync();
+    }
+}

@@ -8,7 +8,7 @@ policy:
     source: direct
 lint:
   exceptions:
-    - rule: sin-enlace
+    - rule: orphan-page
       path: wiki
       item: mapa.md
       reason: La fuente externa no permite inferir un enlace local.

@@ -45,7 +45,28 @@ internal sealed class LintEvaluation(LintClone[] clones, IReadOnlyList<LintFindi
             InspectPages(graph);
             InspectSources(graph);
         }
+        ApplyExceptions();
         return _findings.Ordered();
+    }
+
+    private void ApplyExceptions()
+    {
+        foreach (var scope in _vaults.Values)
+        {
+            foreach (var exception in _findings.Accept(scope.Vault.Name, scope.Vault.Config.Lint?.Exceptions ?? []))
+            {
+                var details = new Dictionary<string, string>
+                {
+                    ["rule"] = exception.Rule, ["path"] = exception.Path, ["reason"] = exception.Reason
+                };
+                if (exception.Item is { } item)
+                {
+                    details["item"] = item;
+                }
+                scope.Add(_findings, "unused-exception", "vault.yaml",
+                    string.Join('\n', exception.Rule, exception.Path, exception.Item), details: details);
+            }
+        }
     }
 
     private IEnumerable<Scope> InspectStructure(LintClone clone)

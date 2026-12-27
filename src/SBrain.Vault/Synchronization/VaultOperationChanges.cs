@@ -89,6 +89,31 @@ public static class VaultOperationChanges
         return new(new(request.Base, commit, [new($"{request.Vault}/{path}", content)], []), errors.AsReadOnly());
     }
 
+    /// <summary>Cambio de las reglas por el propietario en la web (UI-049).</summary>
+    /// <param name="path"><c>schema/AGENTS.md</c> o <c>vault.yaml</c>.</param>
+    public static VaultSyncWrite OwnerRules(string vault, string @base, string path, string content, string? description) =>
+        path is VaultFiles.Rules or VaultFiles.Marker
+            ? new(@base, new(VaultSyncOperation.EditRules, vault, Body: description, Path: path),
+                [new($"{vault}/{path}", PageDocument.Utf8.GetBytes(content.ReplaceLineEndings("\n")))])
+            : throw new ArgumentException("Solo se editan las reglas y la configuración del vault.", nameof(path));
+
+    /// <summary>Añade una excepción de lint a <c>vault.yaml</c> (UI-050).</summary>
+    /// <returns><c>null</c> si hay que editar <c>vault.yaml</c> a mano.</returns>
+    public static VaultSyncWrite? AcceptException(string vault, string @base, string marker, VaultLintException exception) =>
+        LintExceptionText.Add(marker, exception) is { } content
+            ? new(@base, new(VaultSyncOperation.AcceptLintException, vault, Body: exception.Reason, Path: exception.Path,
+                Rule: exception.Rule), [new($"{vault}/{VaultFiles.Marker}", PageDocument.Utf8.GetBytes(content))])
+            : null;
+
+    /// <summary>Añade una imagen a <c>raw/assets/</c> en un commit propio (UI-047).</summary>
+    public static VaultChangeSet Asset(string vault, string @base, string path, byte[] content) =>
+        new(new(@base, new(VaultSyncOperation.AddAsset, vault, Path: path), [new($"{vault}/{path}", content)]),
+            IsAssetPath(path) ? [] : [$"{Single(path)}: un recurso debe ir en raw/assets/ con carpetas y nombre en minúsculas, guiones y una extensión."]);
+
+    /// <summary>Marca una página como revisada, en un commit sin cambios (FM-021, SYNC-043).</summary>
+    public static VaultSyncWrite Review(string vault, string @base, string slug) =>
+        new(@base, new(VaultSyncOperation.Review, vault, Page: slug), []);
+
     /// <param name="current">Commit con el que se distinguen páginas creadas y modificadas para el log.</param>
     public static VaultChangeSet Ingest(string repositoryPath, string vault, string current, string @base,
         string source, string? summary, IReadOnlyList<VaultChange> changes, string token, DateOnly date)

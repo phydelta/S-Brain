@@ -1,0 +1,60 @@
+@inject LintDesk Desk
+@inject ToastService Toasts
+@inject IStringLocalizer<LintTexts> Text
+@inject IStringLocalizer<OperationsTexts> OperationText
+
+@* Aceptar un hallazgo como excepción (UI-050): el motivo es obligatorio y va a vault.yaml con el commit. *@
+<EditForm Model="this" OnSubmit="AcceptAsync" FormName="aceptar-excepcion">
+    <ModalBody>
+        <OperationProblem Problem="@_problem" Errors="_errors" />
+        <p class="mb-1"><strong>@LintDesk.Message(Finding)</strong></p>
+        <p><code>@Finding.Path</code></p>
+        <FormField Label="@Text["Accept_Reason"]" Help="@string.Format(Text["Accept_Reason_Help"].Value, LintDesk.MaxReason)" InputId="excepcion-motivo">
+            <textarea id="excepcion-motivo" class="form-control" rows="3" maxlength="@LintDesk.MaxReason" disabled="@_busy"
+                      @bind="_reason" @bind:event="oninput"></textarea>
+        </FormField>
+        @if (Finding.Item is { } item)
+        {
+            <FormCheck @bind-Value="_onlyItem" Label="@string.Format(Text["Accept_OnlyItem"].Value, item)" data-sb="only-item" />
+        }
+    </ModalBody>
+    <ModalFooter>
+        <Button Variant="ButtonVariant.Outline" Color="Color.Secondary" Disabled="_busy" OnClick="@(() => Modal?.Cancel())">@OperationText["Cancel"]</Button>
+        <Button Type="ButtonType.Submit" Disabled="@(_busy || string.IsNullOrWhiteSpace(_reason))" data-sb="accept-exception">@Text["Accept_Confirm"]</Button>
+    </ModalFooter>
+</EditForm>
+
+@code {
+    private string _reason = "";
+    private bool _onlyItem = true;
+    private bool _busy;
+    private string? _problem;
+    private IReadOnlyList<string> _errors = [];
+
+    [CascadingParameter] private ModalReference? Modal { get; set; }
+    [Parameter, EditorRequired] public LintFinding Finding { get; set; } = null!;
+
+    private async Task AcceptAsync()
+    {
+        if (_busy || string.IsNullOrWhiteSpace(_reason))
+        {
+            return;
+        }
+        (_busy, _problem, _errors) = (true, null, []);
+        try
+        {
+            var result = await Desk.AcceptAsync(Finding, _onlyItem, _reason.ReplaceLineEndings(" "));
+            if (result is { Done: true })
+            {
+                Toasts.Show(Text["Accept_Done"].Value, new ToastOptions { Color = Color.Success });
+                Modal?.Close(ModalResult.Ok(true));
+                return;
+            }
+            (_problem, _errors) = (Text[result switch { null => "Accept_Manual", { Stale: true } => "Stale", _ => "Failed" }].Value, result?.Errors ?? []);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

@@ -1,0 +1,112 @@
+@page "/vault/{vaultName}/paginas"
+@attribute [Authorize]
+@inject PageReview Review
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Vistas por tipo (UI-014): las páginas de un tipo, las que no tienen un tipo válido (FM-006) y las que llevan bloques Mermaid,
+   que se filtran por el tipo de diagrama que devuelve el parser (DIAG-021). *@
+<ViewHeader Title="@Text["Pages_Title"].Value" Crumbs="@([new BreadcrumbItemModel(vaultName ?? "", ShellRoutes.Vault(vaultName ?? ""))])" />
+@if (_all is null)
+{
+    if (_loading)
+    {
+        <Spinner AriaLabel="@Text["Pages_Loading"].Value" />
+    }
+    else
+    {
+        <VaultMissing />
+    }
+}
+else
+{
+    <nav aria-label="@Text["Pages_Title"]" class="mb-3">
+        <ul class="nav nav-pills flex-wrap" data-sb="page-views">
+            @foreach (var view in Views)
+            {
+                <li class="nav-item" @key="view">
+                    <a class="nav-link @(view == _view ? "active" : "")" aria-current="@(view == _view ? "page" : null)"
+                       href="@ShellRoutes.VaultPages(vaultName!, view)">@Label(view) (@_all.Count(row => Belongs(row, view)))</a>
+                </li>
+            }
+        </ul>
+    </nav>
+    @if (_view == Diagrams)
+    {
+        <FormField Label="@Text["Pages_DiagramType"]" InputId="tipo-diagrama">
+            <select id="tipo-diagrama" class="form-select w-auto" @bind="_diagram">
+                <option value="">@Text["Pages_AllDiagrams"]</option>
+                @foreach (var type in _all.SelectMany(row => row.Diagrams).Where(type => type.Length > 0).Distinct().Order(StringComparer.Ordinal))
+                {
+                    <option value="@type">@type</option>
+                }
+            </select>
+        </FormField>
+    }
+    <DataTable TItem="PageRow" Items="@Rows" PageSize="25" ShowSearch="true" Striped="true" Hover="true"
+               AriaLabel="@Label(_view)" ItemKey="row => row.Slug" data-sb="typed-pages">
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Index_Col_Title"].Value"
+                        SortBy="@(DataTableSort<PageRow>.By(row => row.Title))" SearchValue="row => row.Title">
+            <a href="@context.Href">@context.Title</a>
+        </TemplateColumn>
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Meta_Updated"].Value" SortBy="@(DataTableSort<PageRow>.By(row => row.Updated))">
+            @(context.Updated is { } updated ? SourceRows.Date(updated) : "")
+        </TemplateColumn>
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Index_Col_Folder"].Value"
+                        SortBy="@(DataTableSort<PageRow>.By(row => row.Folder))" SearchValue="row => row.Folder">
+            @(context.Folder.Length == 0 ? "/" : context.Folder)
+        </TemplateColumn>
+        <TemplateColumn TItem="PageRow" Title="@Text["Reading_Meta_Reviewed"].Value">
+            @(context.Change is { } change ? Text[change.IsReviewed ? "Reading_Yes" : "Reading_No"].Value : "")
+        </TemplateColumn>
+        @if (_view == Diagrams)
+        {
+            <TemplateColumn TItem="PageRow" Title="@Text["Pages_DiagramType"].Value">
+                @string.Join(", ", context.Diagrams.Select(type => type.Length > 0 ? type : Text["Pages_UnknownDiagram"].Value))
+            </TemplateColumn>
+        }
+    </DataTable>
+}
+
+@code {
+    private const string Untyped = "sin-tipo", Diagrams = "diagramas";
+    private static readonly string[] Views = [.. Enum.GetNames<PageType>().Select(name => name.ToLowerInvariant()), Untyped, Diagrams];
+
+    [Parameter] public string? vaultName { get; set; }
+    [SupplyParameterFromQuery(Name = "vista")] private string? View { get; set; }
+
+    private string _view = Views[0], _diagram = "";
+    private IReadOnlyList<PageRow>? _all;
+    private bool _loading = true;
+
+    private IReadOnlyList<PageRow> Rows => _all!.Where(row => Belongs(row, _view) &&
+        (_view != Diagrams || _diagram.Length == 0 || row.Diagrams.Contains(_diagram))).ToArray();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _view = View is not null && Views.Contains(View) ? View : Views[0];
+        var vault = vaultName ?? "";
+        (_all, _loading) = (null, true);
+        // El tipo de los diagramas sale del parser de Mermaid, que la primera vez tarda: no se espera en el circuito.
+        var pages = await Task.Run(() => Review.Pages(vault, diagrams: true));
+        if (vault != (vaultName ?? ""))
+        {
+            return; // Mientras tanto se ha cambiado de vault, que tiene su propia carga.
+        }
+        _all = pages;
+        _loading = false;
+    }
+
+    private static bool Belongs(PageRow row, string view) => view switch
+    {
+        Untyped => row.Type is null,
+        Diagrams => row.Diagrams.Count > 0,
+        _ => row.Type is { } type && type.ToString().Equals(view, StringComparison.OrdinalIgnoreCase)
+    };
+
+    private string Label(string view) => view switch
+    {
+        Untyped => Text["Pages_Untyped"].Value,
+        Diagrams => Text["Pages_Diagrams"].Value,
+        _ => Text["Reading_Type_" + Enum.Parse<PageType>(view, ignoreCase: true)].Value
+    };
+}

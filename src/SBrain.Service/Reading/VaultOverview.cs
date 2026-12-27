@@ -27,9 +27,10 @@ public sealed record TimelineEntry(DateOnly Date, string Operation, string Title
 
 /// <summary>Resumen del vault para su inicio (UI-013).</summary>
 /// <param name="PendingSources">Fuentes registradas todavía sin página de resumen (ING-019).</param>
-/// <param name="Findings">Hallazgos del lint por severidad; <c>null</c> si el lint aún no tiene resultados.</param>
+/// <param name="Findings">Hallazgos vigentes del lint por severidad; <c>null</c> si el lint aún no tiene resultados.</param>
+/// <param name="Unreviewed">Páginas no revisadas (FM-021).</param>
 public sealed record VaultHomeData(string Name, string Title, string Language, int PageCount, int PendingSources,
-    IReadOnlyDictionary<string, int>? Findings, IReadOnlyList<TimelineEntry> LastEntries);
+    IReadOnlyDictionary<string, int>? Findings, IReadOnlyList<TimelineEntry> LastEntries, int Unreviewed = 0);
 
 /// <summary>Datos de lectura de un vault (inicio, catálogo y cronología) calculados con el modelo del núcleo.</summary>
 internal static class VaultOverview
@@ -119,16 +120,18 @@ internal static class VaultOverview
             (since is null || entry.Date >= since) && (until is null || entry.Date <= until));
 
     /// <summary>Resumen del inicio del vault; los pendientes se cuentan como en <c>list_vaults</c>.</summary>
-    internal static VaultHomeData Home(ContentSnapshot snapshot, VaultRevision target, LintRunResult? lint)
+    /// <param name="semantic">Hallazgos semánticos, que se cuentan junto a los deterministas (LINT-035).</param>
+    internal static VaultHomeData Home(ContentSnapshot snapshot, VaultRevision target, LintRunResult? lint,
+        IReadOnlyList<LintFinding>? semantic = null)
     {
         var catalog = snapshot.Catalog(target);
         var sources = snapshot.Catalogs.GetValueOrDefault(target.Vault.Name);
         var pending = sources is null ? 0 : sources.Sources.Count(source =>
             sources.Find(source.CiteKey) is not null && snapshot.SummaryOf(target.Vault.Name, source.CiteKey) is null);
-        var findings = lint?.Snapshot?.Findings.Where(finding => finding.Vault == target.Vault.Name)
-            .GroupBy(finding => finding.Severity, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+        var findings = lint?.Snapshot is { } done ? LintListing.Counts([.. done.Findings, .. semantic ?? []], target.Vault.Name) : null;
         return new(target.Vault.Name, target.Vault.Config.Title ?? target.Vault.Name, target.Vault.Config.Language,
-            catalog.Pages.Count, pending, findings, Timeline(snapshot, target, HomeEntries).Take(HomeEntries).ToArray());
+            catalog.Pages.Count, pending, findings, Timeline(snapshot, target, HomeEntries).Take(HomeEntries).ToArray(),
+            // El historial también tiene las rutas de páginas borradas o renombradas.
+            catalog.Pages.Count(page => snapshot.States(target).GetValueOrDefault(page.Path) is { Attribution.IsReviewed: false }));
     }
 }

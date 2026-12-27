@@ -57,6 +57,7 @@ internal sealed class ContentSnapshot
 {
     private readonly ConcurrentDictionary<string, VaultPageCatalog> _pages = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _images = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, VaultPageState>> _states = new(StringComparer.Ordinal);
     private readonly Lazy<IReadOnlyDictionary<string, SourceCatalog>> _catalogs;
     private readonly Lazy<Dictionary<SourceReference, SourcePageEvidence>> _summaries;
     private readonly Lazy<ReferenceGraph?> _graph;
@@ -95,6 +96,20 @@ internal sealed class ContentSnapshot
 
     internal SourcePageEvidence? SummaryOf(string vault, string citeKey) =>
         _summaries.Value.GetValueOrDefault(new SourceReference(vault, citeKey));
+
+    /// <summary>Último cambio y revisión de cada página del vault, por ruta. Vacío si no se puede leer el historial.</summary>
+    internal IReadOnlyDictionary<string, VaultPageState> States(VaultRevision target) =>
+        _states.GetOrAdd(target.Vault.Name, _ =>
+        {
+            try
+            {
+                return VaultPageHistory.ReadAll(target.Vault, target.Commit);
+            }
+            catch (IOException)
+            {
+                return new Dictionary<string, VaultPageState>();
+            }
+        });
 
     /// <summary>Imágenes de <c>raw/assets/</c> del vault en esta instantánea, relativas a esa carpeta.</summary>
     internal IReadOnlyList<string> Images(VaultRevision target) =>
