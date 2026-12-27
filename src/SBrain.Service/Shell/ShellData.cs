@@ -21,7 +21,7 @@ internal sealed class ShellData(VaultInstallation installation, ServiceContent c
         return vaults;
     }
 
-    public ShellCounters Counters() => new(PendingProposals: 0, OpenConflicts: installation.Repositories
+    public ShellCounters Counters() => new(PendingProposals: installation.Proposals.CountPending(), OpenConflicts: installation.Repositories
         .Sum(repository => repository.Writer?.ListConflicts(true).Count ?? 0));
 }
 

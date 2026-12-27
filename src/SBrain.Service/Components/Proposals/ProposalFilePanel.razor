@@ -1,0 +1,74 @@
+@inject ProposalDesk Desk
+@inject IStringLocalizer<ProposalsTexts> Text
+@inject IStringLocalizer<ReadingTexts> ReadingText
+
+@* Un fichero de una propuesta (UI-052): sus diferencias frente al contenido actual, unificadas o lado a lado; la página
+   resultante renderizada; y de un fichero de raw/, su nombre, su tamaño y su previsualización. No se puede editar. *@
+<Card Class="mb-4" data-sb="proposal-file" data-path="@File.Path">
+    <CardHeader>
+        <code>@File.Path</code>
+        @if (Compared && File.Current is null)
+        {
+            <Badge Color="Color.Success" Variant="BadgeVariant.Soft" Class="ms-2">@Text["File_New"]</Badge>
+        }
+        @if (File.Changed)
+        {
+            <Badge Color="Color.Warning" Variant="BadgeVariant.Soft" Class="ms-2" data-sb="file-changed">@Text["File_Changed"]</Badge>
+        }
+    </CardHeader>
+    <CardBody>
+        @if (Raw)
+        {
+            <p><a href="@ShellRoutes.ProposalFile(Proposal.Id, Index)" download data-sb="proposal-download">@string.Format(Text["Download"].Value, SourceRows.Size(File.Proposed?.LongLength ?? 0))</a></p>
+        }
+        @if (ProposalTexts.IsImage(File.Path))
+        {
+            <img src="@ShellRoutes.ProposalFile(Proposal.Id, Index)" alt="@string.Format(Text["Image_Alt"].Value, File.Path)" class="img-fluid" />
+        }
+        else if (_proposed is not null)
+        {
+            @if (Compared)
+            {
+                <DiffView OldText="@(ProposalTexts.Text(File.Current) ?? "")" NewText="@_proposed" ShowModeSwitch="true"
+                          OldVersion="@(new DiffVersion { Title = Text["Version_Current"].Value })"
+                          NewVersion="@(new DiffVersion { Title = Text["Version_Proposed"].Value })" />
+            }
+            else
+            {
+                <pre class="border rounded p-3 mb-0" data-sb="proposed-text">@_proposed</pre>
+            }
+        }
+        @if (ProposalTexts.IsPage(File.Path) && _proposed is not null)
+        {
+            <Button Variant="ButtonVariant.Outline" Size="Size.Small" Class="mt-3" OnClick="TogglePreview" data-sb="toggle-preview">
+                @Text[_preview is null ? "Preview" : "Preview_Hide"]
+            </Button>
+            @if (_preview is not null)
+            {
+                <p class="small text-body-secondary mt-3">@Text["Preview_Help"]</p>
+                <div class="border rounded p-3" data-sb="proposal-preview"><PageBody Body="_preview" /></div>
+            }
+        }
+    </CardBody>
+</Card>
+
+@code {
+    private string? _proposed;
+    private RenderedPage? _preview;
+
+    [Parameter, EditorRequired] public VaultProposal Proposal { get; set; } = null!;
+    [Parameter, EditorRequired] public VaultProposalFile File { get; set; } = null!;
+
+    /// <summary>Posición del fichero en la propuesta, para descargarlo.</summary>
+    [Parameter] public int Index { get; set; }
+
+    /// <summary>Si se ha podido leer el contenido actual; si no, solo se enseña lo propuesto.</summary>
+    [Parameter] public bool Compared { get; set; }
+
+    private bool Raw => File.Path.StartsWith("raw/", StringComparison.Ordinal);
+
+    protected override void OnParametersSet() => _proposed = ProposalTexts.Text(File.Proposed);
+
+    private void TogglePreview() =>
+        _preview = _preview is null ? Desk.Preview(Proposal, File, key => ReadingText[key].Value) : null;
+}

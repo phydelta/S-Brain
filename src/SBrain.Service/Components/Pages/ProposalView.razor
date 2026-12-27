@@ -1,0 +1,118 @@
+@page "/propuestas/{Id}"
+@attribute [Authorize]
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<ProposalsTexts> Text
+
+@* Una propuesta (UI-052, PERM-019): qué se propone y por qué, sus diferencias y si se podría aprobar ahora. Se aprueba o
+   se rechaza tal cual, sin editarla (PERM-020). *@
+<ViewHeader Title="@(_opened?.Proposal.Summary ?? (_loaded ? Text["NotFound_Title"].Value : Shell["View_Proposals"].Value))"
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Proposals"].Value, ShellRoutes.Proposals)])" />
+
+@if (_problem is not null)
+{
+    <Alert Color="Color.Warning" data-sb="proposal-problem" role="alert">
+        <p class="mb-0">@_problem</p>
+        @if (_errors.Count > 0)
+        {
+            <ul class="mb-0 mt-2">@foreach (var error in _errors) { <li>@error</li> }</ul>
+        }
+    </Alert>
+}
+@if (!_loaded)
+{
+    <Spinner AriaLabel="@Text["Loading"].Value" data-sb="proposal-loading" />
+}
+else if (_opened is not { Proposal: var proposal })
+{
+    <EmptyState Title="@Text["NotFound_Title"].Value" Description="@Text["NotFound_Text"].Value">
+        <Actions>
+            <Button Href="@ShellRoutes.Proposals">@Text["Back"]</Button>
+        </Actions>
+    </EmptyState>
+}
+else
+{
+    <dl class="row small mb-3" data-sb="proposal-meta">
+        <dt class="col-sm-3 col-lg-2">@Text["Col_State"]</dt>
+        <dd class="col-sm-9 col-lg-10"><ProposalStateBadge State="proposal.State" /></dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Col_Operation"]</dt>
+        <dd class="col-sm-9 col-lg-10">@ProposalTexts.Operation(Text, proposal.Operation)</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Col_Vault"]</dt>
+        <dd class="col-sm-9 col-lg-10">@proposal.Vault</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Why"]</dt>
+        <dd class="col-sm-9 col-lg-10">@Text["Reason_" + proposal.Reason]</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Author"]</dt>
+        <dd class="col-sm-9 col-lg-10">@string.Format(Text["Author"].Value, proposal.Token)</dd>
+        <dt class="col-sm-3 col-lg-2">@Text["Meta_Created"]</dt>
+        <dd class="col-sm-9 col-lg-10">@SourceRows.Date(proposal.CreatedAt)</dd>
+        @foreach (var (key, value) in Details(_opened.Request))
+        {
+            <dt class="col-sm-3 col-lg-2">@Text[key]</dt>
+            <dd class="col-sm-9 col-lg-10">@value</dd>
+        }
+    </dl>
+
+    @switch (proposal.State)
+    {
+        case VaultProposalState.Approved:
+            <Alert Color="Color.Success" data-sb="decision">@string.Format(Text["Approved_Text"].Value, SourceRows.Date(proposal.DecidedAt!.Value), Short(proposal.Commit!))</Alert>
+            break;
+        case VaultProposalState.Rejected:
+            <Alert Color="Color.Secondary" data-sb="decision">
+                <p class="mb-0">@string.Format(Text["Rejected_Text"].Value, SourceRows.Date(proposal.DecidedAt!.Value))</p>
+                @if (proposal.RejectionReason is { } rejection)
+                {
+                    <p class="mb-0 mt-2">@string.Format(Text["Rejected_Reason"].Value, rejection)</p>
+                }
+            </Alert>
+            break;
+        case VaultProposalState.Conflict:
+            <Alert Color="Color.Danger" data-sb="in-conflict">
+                @Text["InConflict"] <a href="@ShellRoutes.Conflict(proposal.Repository, proposal.Conflict!)">@Text["OpenConflict"]</a>
+            </Alert>
+            break;
+        default:
+            @if (_opened.Review is not { } review)
+            {
+                <Alert Color="Color.Warning" data-sb="unavailable">@Text["Unavailable"]</Alert>
+            }
+            else if (review.Errors.Count > 0)
+            {
+                <Alert Color="Color.Danger" data-sb="invalid">
+                    <p class="mb-2">@Text["Invalid"]</p>
+                    <ul class="mb-0">@foreach (var error in review.Errors) { <li>@error</li> }</ul>
+                </Alert>
+            }
+            else
+            {
+                <Alert Color="@(review.Changed ? Color.Warning : Color.Success)" data-sb="@(review.Changed ? "changed" : "valid")">
+                    @Text[review.Changed ? "Changed_Warning" : "Valid"]
+                </Alert>
+            }
+            break;
+    }
+
+    @for (var i = 0; i < _opened.Files.Count; i++)
+    {
+        var index = i;
+        var file = _opened.Files[index];
+        <ProposalFilePanel @key="file.Path" Proposal="proposal" File="file" Index="index" Compared="@(_opened.Review is not null)" />
+    }
+
+    @if (proposal.IsOpen)
+    {
+        <section aria-labelledby="decision">
+            <h2 id="decision" class="h4">@Text["Decide"]</h2>
+            <FormField Label="@Text["RejectReason"]" Help="@Text["RejectReason_Help"]">
+                <FormTextArea Rows="2" @bind-Value="_reason" maxlength="@VaultProposal.MaxRejectionReason" disabled="@_busy" />
+            </FormField>
+            <div class="d-flex flex-wrap gap-2">
+                @if (proposal.State == VaultProposalState.Pending)
+                {
+                    <Button Disabled="@(_busy || !_opened.CanApprove)" OnClick="ApproveAsync" data-sb="approve">@Text["Approve"]</Button>
+                }
+                <Button Color="Color.Danger" Variant="ButtonVariant.Outline" Disabled="_busy" OnClick="RejectAsync" data-sb="reject">@Text["Reject"]</Button>
+            </div>
+        </section>
+    }
+}

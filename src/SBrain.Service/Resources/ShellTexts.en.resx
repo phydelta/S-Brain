@@ -11,6 +11,7 @@
   <data name="Nav_Vaults" xml:space="preserve"><value>Vaults</value></data>
   <data name="Nav_VaultHome" xml:space="preserve"><value>Vault home</value></data>
   <data name="Nav_Sources" xml:space="preserve"><value>Sources</value></data>
+  <data name="Nav_Proposals" xml:space="preserve"><value>Proposals</value></data>
   <data name="Nav_Conflicts" xml:space="preserve"><value>Conflicts</value></data>
   <data name="Nav_Sync" xml:space="preserve"><value>Synchronization</value></data>
   <data name="Nav_Search" xml:space="preserve"><value>Search</value></data>
@@ -61,6 +62,7 @@
   <data name="View_Home_Subtitle" xml:space="preserve"><value>Every vault and its status.</value></data>
   <data name="View_Search" xml:space="preserve"><value>Search</value></data>
   <data name="View_Sources" xml:space="preserve"><value>Sources</value></data>
+  <data name="View_Proposals" xml:space="preserve"><value>Proposals</value></data>
   <data name="View_Conflicts" xml:space="preserve"><value>Open conflicts</value></data>
   <data name="View_Sync" xml:space="preserve"><value>Synchronization</value></data>
   <data name="View_Editor" xml:space="preserve"><value>Edit {0}</value></data>

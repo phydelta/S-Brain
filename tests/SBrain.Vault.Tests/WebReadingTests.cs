@@ -713,7 +713,8 @@ public sealed class WebReadingTests : BunitContext
             Assert.IsNotEmpty(cut.FindAll(".card").Single(card => card.QuerySelector("h2")!.TextContent == Textos["Reading_Home_Findings"].Value).QuerySelectorAll(".badge")
                 .Concat(cut.FindAll(".card p").Where(p => p.TextContent == Textos["Reading_Home_NoFindings"].Value)));
         }
-        StringAssert.Contains(Tarjeta("Reading_Home_Proposals"), Textos["Reading_Home_ProposalsV1"].Value);
+        Assert.AreEqual("0", cut.Find("[data-sb=home-proposals]").TextContent);
+        Assert.AreEqual(ShellRoutes.Proposals, cut.Find("a[href='/propuestas']").GetAttribute("href"));
         Assert.AreEqual(VaultOverview.HomeEntries, cut.FindAll(".p4b-timeline-item").Count);
         Assert.AreEqual("/vault/demo/indice", cut.Find("a[href$='/indice']").GetAttribute("href"));
         Assert.AreEqual("/vault/demo/cronologia", cut.Find("a[href$='/cronologia']").GetAttribute("href"));

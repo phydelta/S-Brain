@@ -234,43 +234,37 @@ internal static partial class ServiceApi
             StatusCodes.Status503ServiceUnavailable);
 
         Describe<OperationResponse>(routes.MapPost("/ops/submit_ingest", (IngestRequest request,
-                HttpContext context, VaultInstallation installation, TimeProvider clock, CancellationToken cancellationToken) =>
-            SubmitAsync("submit_ingest", request.Vault, request.Base, request.Changes, request.RequestId, context,
-                installation, cancellationToken,
-                (root, current, changes, token) => Answer(VaultOperationChanges.Ingest(root, request.Vault, current,
-                    request.Base, request.Source, request.Summary, changes, token, Today(clock))), WithAnswer)),
+                HttpContext context, VaultInstallation installation, CancellationToken cancellationToken) =>
+            SubmitAsync("submit_ingest", new(VaultWritePolicies.Ingest, request.Vault, request.Base, Token(context))
+                {
+                    Source = request.Source, Summary = request.Summary, Propose = request.Propose
+                }, request.Changes, request.RequestId, context, installation, cancellationToken)),
             "submit_ingest", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
             StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
 
         Describe<OperationResponse>(routes.MapPost("/ops/archive_answer", (ArchiveRequest request,
-                HttpContext context, VaultInstallation installation, TimeProvider clock, CancellationToken cancellationToken) =>
-            SubmitAsync("archive_answer", request.Vault, request.Base, request.Changes, request.RequestId, context,
-                installation, cancellationToken,
-                (root, current, changes, token) => Answer(VaultOperationChanges.Query(root, request.Vault, current,
-                    request.Base, request.Question, changes, token, Today(clock))), WithAnswer)),
+                HttpContext context, VaultInstallation installation, CancellationToken cancellationToken) =>
+            SubmitAsync("archive_answer", new(VaultWritePolicies.Archive, request.Vault, request.Base, Token(context))
+                {
+                    Question = request.Question, Propose = request.Propose
+                }, request.Changes, request.RequestId, context, installation, cancellationToken,
+                (answer, response) => response.Outcome == "conflict" ? response : response with { Answer = answer })),
             "archive_answer", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
             StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
 
         MapContent(routes, contractVersion);
+        MapProposals(routes);
     }
-
-    private static (VaultChangeSet, string?) Answer(VaultChangeSet set) => (set, set.Answer);
-
-    private static OperationResponse WithAnswer(string? answer, OperationResponse response) =>
-        response.Outcome == "committed" ? response with { Answer = answer } : response;
-
-    private static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
     /// <summary>Envía un conjunto atómico por el escritor único del repositorio del vault (MCP-020, MCP-021). Con
     /// <c>request_id</c>, el servicio guarda el resultado en SQLite junto a la activación del commit y lo repite sin
-    /// volver a escribir (MCP-018); <paramref name="prepare"/> devuelve el dato propio de la herramienta que se
-    /// conserva para el reintento.</summary>
-    private static async Task<IResult> SubmitAsync(string tool, string vault, string @base,
+    /// volver a escribir (MCP-018). Que la política exija propuesta no es un error (MCP-022).</summary>
+    /// <param name="complete">Añade a la respuesta el dato propio de la herramienta.</param>
+    private static async Task<IResult> SubmitAsync(string tool, VaultOperationRequest operation,
         IReadOnlyList<ChangeRequest>? requested, string? requestId, HttpContext context, VaultInstallation installation,
-        CancellationToken cancellationToken,
-        Func<string, string, IReadOnlyList<VaultChange>, string, (VaultChangeSet Set, string? Payload)> prepare,
-        Func<string?, OperationResponse, OperationResponse>? complete = null)
+        CancellationToken cancellationToken, Func<string?, OperationResponse, OperationResponse>? complete = null)
     {
+        var (vault, @base) = (operation.Vault, operation.Base);
         var candidates = installation.Repositories.SelectMany(repository => repository.ReadRevision()?.Vaults
                 .Where(item => item.Vault.Name == vault).Select(_ => repository) ?? [])
             .Take(2).ToArray();
@@ -282,7 +276,7 @@ internal static partial class ServiceApi
         {
             return ApiErrors.Result("invalid-arguments", "request_id debe tener de 1 a 64 caracteres.");
         }
-        var token = Token(context);
+        var token = operation.Token;
         var transfers = context.RequestServices.GetRequiredService<ServiceTransfers>();
         var changes = new List<VaultChange>(requested?.Count ?? 0);
         foreach (var change in requested ?? [])
@@ -304,19 +298,17 @@ internal static partial class ServiceApi
         {
             return ApiErrors.Result("vault-unavailable", "El repositorio del vault todavía no está disponible.");
         }
-        var (set, payload) = prepare(repository.Root, writer.Revision, changes, token);
-        var request = requestId is null ? null : new VaultSyncRequest(RequestKey(tool, token, requestId), payload);
-        var result = await installation.WriteAsync(repository.Id, set, request, cancellationToken);
-        if (result.Replayed)
-        {
-            payload = result.Payload;
-        }
+        var result = await installation.SubmitAsync(repository.Id, operation with { Changes = changes },
+            requestId is null ? null : new(RequestKey(tool, token, requestId)), cancellationToken);
+        var payload = result.Payload;
         complete ??= (_, response) => response;
         switch (result.Outcome)
         {
             case VaultSyncWriteOutcome.Confirmed:
                 return Results.Ok(complete(payload, new OperationResponse("committed", result.Revision, result.Revision,
                     await PublishedAsync(writer, result.Revision, cancellationToken), null, null, null)));
+            case VaultSyncWriteOutcome.Proposed:
+                return Results.Ok(complete(payload, OperationResponse.Proposed(result.ProposalId!)));
             case VaultSyncWriteOutcome.Conflict:
                 return Results.Ok(complete(payload, new OperationResponse("conflict", result.Revision, result.Revision,
                     false, result.ConflictId, result.Files?.Select(file => file.Path).ToArray(), null)));
@@ -427,12 +419,19 @@ internal static partial class ServiceApi
     private sealed record ChangeRequest(string Action, string Path, string? Content = null, string? ContentBase64 = null,
         string? UploadId = null);
     private sealed record IngestRequest(string Vault, string Base, string Source, IReadOnlyList<ChangeRequest> Changes,
-        string? Summary = null, string? RequestId = null);
+        string? Summary = null, string? RequestId = null, bool Propose = false);
     private sealed record ArchiveRequest(string Vault, string Base, string Question, IReadOnlyList<ChangeRequest> Changes,
-        string? RequestId = null);
-    private sealed record OperationResponse(string Outcome, string Commit, string Version, bool Published,
+        string? RequestId = null, bool Propose = false);
+    private sealed record OperationResponse(string Outcome, string? Commit, string? Version, bool? Published,
         string? Conflict, IReadOnlyList<string>? ConflictFiles, string? Answer)
     {
+        /// <summary>Guardada como propuesta: todavía no hay commit (MCP-021).</summary>
+        internal static OperationResponse Proposed(string id) => new("proposed", null, null, null, null, null, null)
+        {
+            Proposal = id
+        };
+
+        public string? Proposal { get; init; }
         public string? Slug { get; init; }
         public string? Path { get; init; }
         public string? CiteKey { get; init; }

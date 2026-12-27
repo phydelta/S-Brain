@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subtitle" xml:space="preserve"><value>Agent changes awaiting your decision. They are not in the vault until you approve them.</value></data>
+  <data name="ShowDecided" xml:space="preserve"><value>Also show decided proposals</value></data>
+  <data name="Empty_Title" xml:space="preserve"><value>No proposals to decide</value></data>
+  <data name="Empty_Text" xml:space="preserve"><value>When a vault's policy requires review, or an agent asks for it, the change will appear here.</value></data>
+  <data name="Loading" xml:space="preserve"><value>Reading proposals…</value></data>
+  <data name="Col_Summary" xml:space="preserve"><value>Proposal</value></data>
+  <data name="Col_Vault" xml:space="preserve"><value>Vault</value></data>
+  <data name="Col_Operation" xml:space="preserve"><value>Operation</value></data>
+  <data name="Col_State" xml:space="preserve"><value>State</value></data>
+  <data name="Col_Age" xml:space="preserve"><value>Age</value></data>
+  <data name="Col_Changed" xml:space="preserve"><value>Files</value></data>
+  <data name="Age_Days" xml:space="preserve"><value>{0} d</value></data>
+  <data name="Age_Hours" xml:space="preserve"><value>{0} h</value></data>
+  <data name="Age_Minutes" xml:space="preserve"><value>{0} min</value></data>
+  <data name="Changed_Yes" xml:space="preserve"><value>Changed</value></data>
+  <data name="Changed_No" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="Changed_Unknown" xml:space="preserve"><value>—</value></data>
+  <data name="State_Pending" xml:space="preserve"><value>Pending</value></data>
+  <data name="State_Conflict" xml:space="preserve"><value>In conflict</value></data>
+  <data name="State_Approved" xml:space="preserve"><value>Approved</value></data>
+  <data name="State_Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Operation_write_page" xml:space="preserve"><value>Write a page</value></data>
+  <data name="Operation_ingest" xml:space="preserve"><value>Ingest</value></data>
+  <data name="Operation_archive" xml:space="preserve"><value>Archive an answer</value></data>
+  <data name="Operation_register_source" xml:space="preserve"><value>Register a source</value></data>
+  <data name="Operation_propose_rules_change" xml:space="preserve"><value>Change the vault rules</value></data>
+  <data name="Reason_Requested" xml:space="preserve"><value>Requested by the agent</value></data>
+  <data name="Reason_Operation" xml:space="preserve"><value>The policy requires review for this operation</value></data>
+  <data name="Reason_PageType" xml:space="preserve"><value>The policy requires review for a page type it touches</value></data>
+  <data name="Reason_Rules" xml:space="preserve"><value>Rule changes are always reviewed</value></data>
+  <data name="NotFound_Title" xml:space="preserve"><value>Proposal not found</value></data>
+  <data name="NotFound_Text" xml:space="preserve"><value>There is no proposal with that identifier.</value></data>
+  <data name="Back" xml:space="preserve"><value>Back to proposals</value></data>
+  <data name="Meta_Why" xml:space="preserve"><value>Reason</value></data>
+  <data name="Meta_Author" xml:space="preserve"><value>Author</value></data>
+  <data name="Meta_Created" xml:space="preserve"><value>Created</value></data>
+  <data name="Meta_Source" xml:space="preserve"><value>Source</value></data>
+  <data name="Meta_Question" xml:space="preserve"><value>Question</value></data>
+  <data name="Meta_Note" xml:space="preserve"><value>Agent's note</value></data>
+  <data name="Author" xml:space="preserve"><value>Agent “{0}”</value></data>
+  <data name="Unavailable" xml:space="preserve"><value>This vault's repository is not available: the proposal is shown without comparison and cannot be approved. It can still be rejected.</value></data>
+  <data name="Changed_Warning" xml:space="preserve"><value>Some files have changed since the proposal was made. Approving it may turn it into a conflict for you to resolve; no version is lost.</value></data>
+  <data name="Invalid" xml:space="preserve"><value>The proposal is not valid against the current vault state, so it cannot be approved:</value></data>
+  <data name="Valid" xml:space="preserve"><value>The proposal is valid against the current vault state.</value></data>
+  <data name="InConflict" xml:space="preserve"><value>Its files had changed when it was approved.</value></data>
+  <data name="OpenConflict" xml:space="preserve"><value>Resolve the conflict</value></data>
+  <data name="Approved_Text" xml:space="preserve"><value>Approved on {0} in commit {1}.</value></data>
+  <data name="Rejected_Text" xml:space="preserve"><value>Rejected on {0}.</value></data>
+  <data name="Rejected_Reason" xml:space="preserve"><value>Reason: {0}</value></data>
+  <data name="File_New" xml:space="preserve"><value>New</value></data>
+  <data name="File_Changed" xml:space="preserve"><value>Changed since the proposal</value></data>
+  <data name="Version_Current" xml:space="preserve"><value>Current</value></data>
+  <data name="Version_Proposed" xml:space="preserve"><value>Proposed</value></data>
+  <data name="Preview" xml:space="preserve"><value>Show the rendered page</value></data>
+  <data name="Preview_Hide" xml:space="preserve"><value>Hide the rendered page</value></data>
+  <data name="Preview_Help" xml:space="preserve"><value>Links to other new pages in this same proposal look unresolved until it is approved.</value></data>
+  <data name="Download" xml:space="preserve"><value>Download ({0})</value></data>
+  <data name="Image_Alt" xml:space="preserve"><value>Proposed image: {0}</value></data>
+  <data name="Decide" xml:space="preserve"><value>Decision</value></data>
+  <data name="Approve" xml:space="preserve"><value>Approve</value></data>
+  <data name="Reject" xml:space="preserve"><value>Reject</value></data>
+  <data name="RejectReason" xml:space="preserve"><value>Rejection reason (optional)</value></data>
+  <data name="RejectReason_Help" xml:space="preserve"><value>The agent will be able to read it. Up to 1000 characters.</value></data>
+  <data name="RejectConfirm_Title" xml:space="preserve"><value>Reject the proposal</value></data>
+  <data name="RejectConfirm_Text" xml:space="preserve"><value>A rejected proposal cannot be reopened. The vault does not change.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Approved_Ok" xml:space="preserve"><value>Proposal approved in commit {0}.</value></data>
+  <data name="Rejected_Ok" xml:space="preserve"><value>Proposal rejected.</value></data>
+  <data name="Approve_Conflict" xml:space="preserve"><value>The files have changed: the proposal is now in conflict.</value></data>
+  <data name="Approve_Unchanged" xml:space="preserve"><value>The vault already contains this change: there is nothing to commit. You can reject the proposal.</value></data>
+  <data name="Approve_Invalid" xml:space="preserve"><value>The proposal is no longer valid and was not approved.</value></data>
+  <data name="AlreadyDecided" xml:space="preserve"><value>The proposal had already been decided.</value></data>
+  <data name="Failed" xml:space="preserve"><value>The operation could not be completed: {0}</value></data>
+</root>

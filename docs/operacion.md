@@ -129,8 +129,8 @@ las lecturas y las búsquedas, pero no escribe en los repositorios ni en la base
 del estado:
 
 - La web, la API y MCP rechazan con `storage-full` (HTTP 507) guardar páginas,
-  registrar fuentes, resolver conflictos, crear vaults, ejecutar
-  el lint, emitir tokens y crear bundles a petición. Repetir una escritura ya
+  registrar fuentes, enviar, aprobar o rechazar propuestas, resolver conflictos,
+  crear vaults, ejecutar el lint, emitir tokens y crear bundles a petición. Repetir una escritura ya
   confirmada con el mismo `request_id` devuelve su resultado.
 - La sincronización se detiene: no llegan cambios del remoto ni se publican los
   commits pendientes, que se conservan. Tampoco se clona un repositorio nuevo.
@@ -142,6 +142,32 @@ del estado:
 Libere espacio o amplíe el volumen. No hace falta reiniciar: las escrituras se
 admiten en cuanto hay espacio, y la sincronización se reanuda en el siguiente
 intento, como mucho `sync.interval_seconds` después (60 segundos por defecto).
+
+## Propuestas de los agentes
+
+La sección `policy` de `vault.yaml` decide qué escrituras de los agentes se
+confirman (`direct`) y cuáles esperan una decisión del propietario (`propose`),
+por operación y por tipo de página:
+
+```yaml
+policy:
+  operations:
+    ingest: propose
+  page_types:
+    synthesis: propose
+```
+
+Un cambio de la política vale para las peticiones siguientes, no para las
+propuestas que ya existen. Los cambios de `vault.yaml` y `schema/AGENTS.md` que
+pide un agente siempre son propuestas. Las escrituras del propietario en la web
+no pasan por la política.
+
+Las propuestas se deciden en la web, en **Propuestas**. Están en la base del
+estado, no en el repositorio, y no caducan. Al aprobar una se vuelve a validar
+sobre la versión actual; si alguno de sus ficheros ha cambiado, pasa a
+**Conflictos**, donde resolverla la aprueba y descartarla la rechaza. Si el
+repositorio de una propuesta no está disponible o se ha retirado, solo se puede
+consultar y rechazar.
 
 ## Copias y restauración
 
@@ -164,6 +190,11 @@ commits que no se habían publicado en el remoto se pierden; si uno de ellos
 resolvía un conflicto, el conflicto vuelve a quedar abierto. También aparecen
 abiertos los que se resolvieron después de hacer la copia: compruebe la versión
 actual antes de volver a resolverlos.
+
+Con las propuestas pasa lo mismo: una propuesta aprobada cuyo commit no se había
+publicado vuelve a estar pendiente, y las que se decidieron después de hacer la
+copia aparecen sin decidir. Aprobar otra vez una que ya está en el remoto no la
+duplica: pasa a conflicto o se avisa de que ya no es válida, y se puede rechazar.
 
 Si la historia del remoto se reescribió después de la copia, el servicio parte de
 la historia actual del remoto y no detiene la sincronización.

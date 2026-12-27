@@ -357,6 +357,13 @@ internal static partial class ServiceApi
                 {
                     return ApiErrors.Result("invalid-arguments", error.Message);
                 }
+                if (result is { ProposalId: { } proposal, Source: { } proposed })
+                {
+                    return Results.Ok(OperationResponse.Proposed(proposal) with
+                    {
+                        CiteKey = proposed.CiteKey, Path = proposed.Path, Size = proposed.Size, Sha256 = proposed.Sha256
+                    });
+                }
                 if (result.Commit is not { } commit || result.Source is not { } source)
                 {
                     return result.Errors.Any(error => error.Code == "too-large")
@@ -374,13 +381,10 @@ internal static partial class ServiceApi
 
         Describe<OperationResponse>(routes.MapPost("/ops/write_page", (WritePageRequest request, HttpContext context,
                 VaultInstallation installation, CancellationToken cancellationToken) =>
-            SubmitAsync("write_page", request.Vault, request.Base, null, request.RequestId, context, installation,
-                cancellationToken, (root, current, _, token) =>
+            SubmitAsync("write_page", new(VaultWritePolicies.WritePage, request.Vault, request.Base, Token(context))
                 {
-                    var set = VaultOperationChanges.WritePage(root, request.Vault, current, request.Base, request.Content,
-                        request.Slug, request.Folder, token, out var path);
-                    return (set, path is null ? null : $"{Path.GetFileNameWithoutExtension(path)}\n{path}");
-                }, (payload, response) => payload?.Split('\n') is [var slug, var path]
+                    Content = request.Content, Slug = request.Slug, Folder = request.Folder, Propose = request.Propose
+                }, null, request.RequestId, context, installation, cancellationToken, (payload, response) => payload?.Split('\n') is [var slug, var path]
                     ? response with { Slug = slug, Path = path } : response)),
             "write_page", StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound,
             StatusCodes.Status503ServiceUnavailable, StatusCodes.Status507InsufficientStorage);
@@ -530,7 +534,7 @@ internal static partial class ServiceApi
         string? ContentText = null, string? Folder = null, string? Name = null, string? Note = null,
         string? RequestId = null);
     private sealed record WritePageRequest(string Vault, string Base, string Content, string? Slug = null,
-        string? Folder = null, string? RequestId = null);
+        string? Folder = null, string? RequestId = null, bool Propose = false);
     private sealed record IngestPromptRequest(string Vault, string? Source = null);
     private sealed record QueryPromptRequest(string Question, string? Vault = null);
     private sealed record PromptResponse(string Description, string Text);

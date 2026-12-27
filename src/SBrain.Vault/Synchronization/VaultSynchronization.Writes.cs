@@ -28,6 +28,11 @@ public sealed partial class VaultSynchronization
             var sources = new SourceRepository(_git.Root, maxBytes);
             if (idempotency is not null && _store.Receipt(idempotency.Key, ReceiptCutoff()) is { } receipt)
             {
+                if (receipt.Proposal is { } proposal)
+                {
+                    return ReplayProposedSource(proposal);
+                }
+
                 var commit = _store.ResolveRemap(receipt.Revision);
                 var source = sources.ReadCatalog(vault).Find(receipt.Payload!);
                 return new SourceRegistrationResult(source, commit, null, source is null
@@ -36,6 +41,12 @@ public sealed partial class VaultSynchronization
             }
 
             CheckStorage();
+            if (request.AgentToken is not null && VaultWritePolicies.Decide(ConfigAt(Revision, vault.Name),
+                    VaultWritePolicies.RegisterSource, [], requested: false) is { } reason)
+            {
+                return ProposeSource(vault, request, reason, idempotency, sources);
+            }
+
             _git.CheckClean();
             _pending = idempotency;
             try
@@ -63,7 +74,8 @@ public sealed partial class VaultSynchronization
             ? Receipt(pending with { Payload = VaultCommitMessage.Trailer(VaultCommitMessage.Trailers(_git.Git, message), "Source") },
                 VaultSyncWriteOutcome.Confirmed, commit, null)
             : null;
-        Activate(parent, commit, State(), worktreePrepared: true, receipt: receipt);
+        Activate(parent, commit, State(), worktreePrepared: true, receipt: receipt,
+            decision: _pendingDecision is { } decision ? decision with { Commit = commit } : null);
         Wake();
         return commit;
     }
@@ -88,6 +100,11 @@ public sealed partial class VaultSynchronization
             return null;
         }
 
+        if (receipt.Proposal is { } proposal)
+        {
+            return new(VaultSyncWriteOutcome.Proposed, Revision, Replayed: true, Payload: receipt.Payload, ProposalId: proposal);
+        }
+
         return receipt.Outcome == VaultSyncWriteOutcome.Conflict
             ? new(VaultSyncWriteOutcome.Conflict, Revision, receipt.Conflict, _store.Conflict(receipt.Conflict!)?.Files,
                 Replayed: true, Payload: receipt.Payload)
@@ -97,7 +114,8 @@ public sealed partial class VaultSynchronization
     private DateTimeOffset ReceiptCutoff() => _time.GetUtcNow() - VaultSyncRequest.Retention;
 
     private VaultSyncReceipt Receipt(VaultSyncRequest request, VaultSyncWriteOutcome outcome, string revision,
-        string? conflict) => new(request.Key, outcome, revision, conflict, request.Payload, _time.GetUtcNow());
+        string? conflict, string? proposal = null) =>
+        new(request.Key, outcome, revision, conflict, request.Payload, _time.GetUtcNow(), proposal);
 
     public Task<VaultSyncWriteResult> ResolveAsync(string id, string openedAt, IReadOnlyList<VaultSyncChoice> choices,
         VaultSyncValidator validate, bool confirmDiscard = false, CancellationToken cancellationToken = default)
@@ -107,7 +125,10 @@ public sealed partial class VaultSynchronization
         return InTurn(() => Resolve(id, openedAt, choices, validate, confirmDiscard), cancellationToken);
     }
 
-    private VaultSyncWriteResult Write(VaultSyncWrite write, VaultSyncValidator validate, VaultSyncRequest? idempotency = null)
+    /// <param name="propose">Propuesta en la que queda la escritura si es válida, en lugar de confirmarse. No comprueba
+    /// la base: un choque se descubre al aprobarla (SYNC-006, SYNC-033).</param>
+    private VaultSyncWriteResult Write(VaultSyncWrite write, VaultSyncValidator validate, VaultSyncRequest? idempotency = null,
+        (VaultProposal Proposal, VaultOperationRequest Request)? propose = null)
     {
         CheckStorage();
         var head = Revision;
@@ -127,18 +148,7 @@ public sealed partial class VaultSynchronization
         var current = _git.Tree(head);
         var baseRevision = Translate(write.Base, head);
         var basis = baseRevision is null ? null : _git.Tree(baseRevision);
-        var incoming = new Dictionary<string, SyncBlob?>(StringComparer.Ordinal);
-        foreach (var edit in write.Files)
-        {
-            CheckPath(edit.Path);
-            if (Generated(edit.Path) || !InScope(write.Commit, edit.Path) ||
-                !incoming.TryAdd(edit.Path, edit.Content is null ? null
-                    : _git.Blob(edit.Content, basis?.GetValueOrDefault(edit.Path)?.Mode is "100755" ? "100755" : "100644",
-                        VaultSyncGit.Raw(edit.Path))))
-            {
-                throw new ArgumentException($"Ruta duplicada, generada o fuera del ámbito: '{edit.Path}'.", nameof(write));
-            }
-        }
+        var incoming = Incoming(write, basis);
 
         var logs = write.Log ?? [];
         if (logs.Any(log => !InScope(write.Commit, $"{log.Vault}/{VaultFiles.Log}")))
@@ -155,7 +165,7 @@ public sealed partial class VaultSynchronization
         }
 
         var collisions = Collisions(basis, current, incoming);
-        if (collisions.Count > 0)
+        if (collisions.Count > 0 && propose is null)
         {
             var origin = write.Commit.Proposal is not null ? VaultSyncConflictOrigin.Proposal : VaultSyncConflictOrigin.AgentWrite;
             var conflict = MakeConflict(write.Commit.Vault, write.Base, origin, write.Commit, null, message, author,
@@ -170,7 +180,7 @@ public sealed partial class VaultSynchronization
             return new(VaultSyncWriteOutcome.Conflict, head, conflict.Id, conflict.Files, Payload: idempotency?.Payload);
         }
 
-        if (candidateBase != head)
+        if (candidateBase != head && collisions.Count == 0)
         {
             errors = ValidateCandidate(head, PreserveModes(incoming, basis!, current), vaults, logs, write.Commit, validate,
                 out candidate);
@@ -180,9 +190,17 @@ public sealed partial class VaultSynchronization
             }
         }
 
-        if (write.Commit.Operation != VaultSyncOperation.Review && VaultSyncGit.Changed(current, _git.Tree(candidate)).Length == 0)
+        if (write.Commit.Operation != VaultSyncOperation.Review && collisions.Count == 0 &&
+            VaultSyncGit.Changed(current, _git.Tree(candidate)).Length == 0)
         {
             return new(VaultSyncWriteOutcome.Unchanged, head);
+        }
+
+        if (propose is var (proposal, request))
+        {
+            _store.Save(proposal, request, idempotency is null ? null
+                : Receipt(idempotency, VaultSyncWriteOutcome.Proposed, head, null, proposal.Id));
+            return new(VaultSyncWriteOutcome.Proposed, head, Payload: idempotency?.Payload, ProposalId: proposal.Id);
         }
 
         var commit = _git.Commit(candidate, head, message, author, now);
@@ -240,7 +258,8 @@ public sealed partial class VaultSynchronization
                 return new(VaultSyncWriteOutcome.ConfirmationRequired, head, id, Choices: choices);
             }
 
-            _store.Save(conflict with { Resolution = new(now, null, choices) });
+            _store.Save(conflict with { Resolution = new(now, null, choices) },
+                decision: Decided(conflict, VaultProposalState.Rejected, now));
             return new(VaultSyncWriteOutcome.Discarded, head, id);
         }
 
@@ -280,9 +299,33 @@ public sealed partial class VaultSynchronization
 
         var author = new GitAuthor(conflict.AuthorName, conflict.AuthorEmail, conflict.AuthorDate);
         var commit = _git.Commit(tree, head, VaultCommitMessage.Resolved(conflict.Message, id), author, now);
-        Activate(head, commit, State(), conflicts: [conflict with { Resolution = new(now, commit, choices) }]);
+        Activate(head, commit, State(), conflicts: [conflict with { Resolution = new(now, commit, choices) }],
+            decision: Decided(conflict, VaultProposalState.Approved, now, commit));
         Wake();
         return new(VaultSyncWriteOutcome.Confirmed, commit, id);
+    }
+
+    /// <summary>Resolver el conflicto de una propuesta la decide (SYNC-033). Uno de sincronización no: ya estaba aprobada.</summary>
+    private static VaultProposalDecision? Decided(VaultSyncConflict conflict, VaultProposalState state, DateTimeOffset at,
+        string? commit = null) =>
+        conflict is { Origin: VaultSyncConflictOrigin.Proposal, Proposal: { } id } ? new(id, state, at, commit) : null;
+
+    private Dictionary<string, SyncBlob?> Incoming(VaultSyncWrite write, IReadOnlyDictionary<string, SyncBlob>? basis)
+    {
+        var incoming = new Dictionary<string, SyncBlob?>(StringComparer.Ordinal);
+        foreach (var edit in write.Files)
+        {
+            CheckPath(edit.Path);
+            if (Generated(edit.Path) || !InScope(write.Commit, edit.Path) ||
+                !incoming.TryAdd(edit.Path, edit.Content is null ? null
+                    : _git.Blob(edit.Content, basis?.GetValueOrDefault(edit.Path)?.Mode is "100755" ? "100755" : "100644",
+                        VaultSyncGit.Raw(edit.Path))))
+            {
+                throw new ArgumentException($"Ruta duplicada, generada o fuera del ámbito: '{edit.Path}'.", nameof(write));
+            }
+        }
+
+        return incoming;
     }
 
     private IReadOnlyList<string> ValidateCandidate(string parent, IReadOnlyDictionary<string, SyncBlob?> edits,

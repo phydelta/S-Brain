@@ -20,8 +20,6 @@ public sealed record SourceOutcome(SourceOutcomeKind Kind, RegisteredSource? Sou
 /// </summary>
 internal sealed class SourceRegistrar(VaultInstallation installation, InstallationOptions options)
 {
-    public const string Author = "owner";
-
     public long MaxFileBytes => options.RawFileBytes;
     public long MaxInlineBytes => options.SourceInlineBytes;
 
@@ -48,7 +46,7 @@ internal sealed class SourceRegistrar(VaultInstallation installation, Installati
         {
             result = await installation.RegisterSourceAsync(repository.Id, discovered,
                 new SourceRegistration(originalName, content, string.IsNullOrWhiteSpace(folder) ? null : folder.Trim('/'),
-                    string.IsNullOrWhiteSpace(citeKey) ? null : citeKey, cleanNote, Author),
+                    string.IsNullOrWhiteSpace(citeKey) ? null : citeKey, cleanNote),
                 null, options.RawFileBytes, cancellationToken);
         }
         catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException)

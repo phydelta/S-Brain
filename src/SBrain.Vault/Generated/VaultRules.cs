@@ -60,13 +60,12 @@ public static class VaultRules
         text.Append(spanish ? "\n### Política efectiva\n\n" : "\n### Effective policy\n\n");
         foreach (var operation in Operations)
         {
-            var fallback = operation is "delete_page" or "retire_source" ? VaultWritePolicy.Propose : VaultWritePolicy.Direct;
-            AddPolicy("operations", operation, vault.Config.Policy?.Operations.GetValueOrDefault(operation, fallback) ?? fallback);
+            AddPolicy("operations", operation, VaultWritePolicies.ForOperation(vault.Config, operation));
         }
 
-        foreach (var type in Enum.GetNames<PageType>().Select(type => type.ToLowerInvariant()))
+        foreach (var type in Enum.GetValues<PageType>())
         {
-            AddPolicy("page_types", type, vault.Config.Policy?.PageTypes.GetValueOrDefault(type) ?? VaultWritePolicy.Direct);
+            AddPolicy("page_types", VaultWritePolicies.Key(type), VaultWritePolicies.ForPageType(vault.Config, type));
         }
 
         text.Append(spanish

@@ -268,14 +268,12 @@ public sealed class WebShellTests : BunitContext
     }
 
     [TestMethod]
-    public void Ui002_ElContadorDePropuestasNoEnlazaAUnaRutaInexistente()
+    public void Ui002_ElContadorDePropuestasEnlazaALaLista()
     {
         Preparar();
         var barra = Render<ShellCountersBar>(p => p.Add(c => c.Counters, new ShellCounters(0, 0)));
         var propuestas = barra.Find("[data-counter=proposals]");
-        var href = propuestas.GetAttribute("href");
-        // UI-051 es de v1: sin lista de propuestas no puede haber enlace roto.
-        Assert.IsTrue(string.IsNullOrEmpty(href) || href == ShellRoutes.Proposals, $"Enlace inesperado: {href}");
+        Assert.AreEqual(ShellRoutes.Proposals, propuestas.GetAttribute("href"));
     }
 
     [TestMethod]

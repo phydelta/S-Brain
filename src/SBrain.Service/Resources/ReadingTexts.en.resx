@@ -78,7 +78,7 @@
   <data name="Reading_Home_NoLint" xml:space="preserve"><value>Lint has not produced results yet.</value></data>
   <data name="Reading_Home_NoFindings" xml:space="preserve"><value>No findings.</value></data>
   <data name="Reading_Home_Proposals" xml:space="preserve"><value>Pending proposals</value></data>
-  <data name="Reading_Home_ProposalsV1" xml:space="preserve"><value>Proposals arrive in version 1.</value></data>
+  <data name="Reading_Home_OpenProposals" xml:space="preserve"><value>View proposals</value></data>
   <data name="Reading_Home_Latest" xml:space="preserve"><value>Latest timeline entries</value></data>
   <data name="Reading_Home_OpenTimeline" xml:space="preserve"><value>View the full timeline</value></data>
   <data name="Reading_Severity_error" xml:space="preserve"><value>Errors</value></data>
