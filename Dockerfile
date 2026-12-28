@@ -39,7 +39,7 @@ ENV SBRAIN_Docker=1 \
     SBrain__DataDirectory=/data \
     SBrain__MermaidDirectory=/app/mermaid
 LABEL org.opencontainers.image.title="S-Brain" \
-      org.opencontainers.image.version="0.1.0"
+      org.opencontainers.image.version="1.0.0-rc.1"
 EXPOSE 8443 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -kf https://127.0.0.1:8443/api/v1/status || curl -f http://127.0.0.1:8080/api/v1/status

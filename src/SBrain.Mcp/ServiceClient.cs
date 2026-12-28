@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Security;
+using System.Reflection;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -163,7 +164,10 @@ internal sealed class ServiceClient(HttpClient http)
 
 internal static class AdapterVersion
 {
-    internal static string System { get; } = typeof(AdapterVersion).Assembly.GetName().Version!.ToString(3);
+    /// <summary>Versión del sistema (DEP-045), con el sufijo de una versión preliminar y sin el commit de la compilación.</summary>
+    internal static string System { get; } =
+        typeof(AdapterVersion).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+            .InformationalVersion.Split('+')[0];
 }
 
 internal static class McpJson
