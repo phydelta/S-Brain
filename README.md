@@ -10,7 +10,7 @@ Este repositorio es público y contiene la especificación aprobada del sistema,
 - Versión del sistema: 1.0.0-rc.1, preliminar de la 1.0.0.
 - v0 (`v0 — primera entrega usable`): entregado. Núcleo del vault, servicio ASP.NET con API HTTP, adaptador MCP, web mínima en Blazor y despliegue con Docker.
 - `v0.1 — web con Ph4Blazor y vault de ejemplo`: entregado. La web usa la librería de componentes Ph4Blazor y hay un vault de ejemplo completo desplegable con Docker.
-- En curso: `v1 — producto completo`. Ya incluye las propuestas y la política de escritura, renombrar, borrar y retirar, el lint semántico y la web completa. Lo que falta para la 1.0.0 está en las issues de su milestone.
+- `v1 — producto completo`: funcionalidad entregada en la 1.0.0-rc.1. Añade las propuestas y la política de escritura, renombrar, borrar y retirar, el lint semántico y la web completa. Lo que falta para la 1.0.0 está en las issues de su milestone.
 - Proveedor de colaboración y remotos del producto: GitHub, según [ADR-0116](docs/adr/0116-github-como-remoto-de-contenido.md).
 - Idioma de colaboración: castellano.
 
@@ -80,4 +80,4 @@ Abre `http://localhost:8080` e inicia sesión con la contraseña de `deploy/dock
 
 Para usar otro puerto, define `SBRAIN_DEMO_PORT` (por ejemplo, `SBRAIN_DEMO_PORT=8081`). El reinicio, el borrado y la prueba de humo están en [la sección de la demo del manual de operación](docs/operacion.md#demostración-local).
 
-Para una instalación real, parte de [`deploy/docker-compose.yml`](deploy/docker-compose.yml) y sigue [el manual de operación](docs/operacion.md): HTTPS, secretos, copias, restauración y bundles.
+Para una instalación real, parte de [`deploy/docker-compose.yml`](deploy/docker-compose.yml) y sigue [el manual de operación](docs/operacion.md): instalación, HTTPS, secretos, copias, restauración y bundles.

@@ -1,15 +1,17 @@
-# Adaptador MCP local `sbrain-mcp` (v0)
+# Adaptador MCP local `sbrain-mcp`
 
-Proceso local que el cliente de IA lanza por stdio. Implementa el contrato MCP `0.1` con el SDK oficial de C# (`ModelContextProtocol.Core`) y traduce cada herramienta y cada prompt a la API HTTP `/api/v1/` del servicio. No clona ni lee el repositorio, y no valida, escribe, indexa ni ejecuta lint por su cuenta. Tampoco guarda en caché resultados ni recibos de idempotencia: el `request_id` viaja al servicio, que es quien lo resuelve.
+Proceso local que el cliente de IA lanza por stdio. Implementa el contrato MCP `1.0` con el SDK oficial de C# (`ModelContextProtocol.Core`) y traduce cada herramienta y cada prompt a la API HTTP `/api/v1/` del servicio. No clona ni lee el repositorio, y no valida, escribe, indexa ni ejecuta lint por su cuenta. Tampoco guarda en caché resultados ni recibos de idempotencia: el `request_id` viaja al servicio, que es quien lo resuelve.
 
 ## Catálogo
 
-- Herramientas (exactamente 16):
-  - Lectura (`readOnlyHint`): `list_vaults`, `get_instructions`, `search`, `read_page`, `list_index`, `get_links`, `get_log`, `list_sources`, `read_source_text`, `get_source_file`, `get_lint_findings`.
-  - Escritura (admiten `request_id` opcional de 1 a 64 caracteres): `register_source`, `write_page`, `submit_ingest`, `archive_answer`.
-  - Lint: `run_lint`.
-  - Ninguna herramienta es destructiva ni de mundo abierto. Todas devuelven contenido estructurado y su texto JSON equivalente.
-- Prompts: `ingest` (`vault` y `source` opcional) y `query` (`question` y `vault` opcional).
+- Herramientas (26):
+  - Lectura (`readOnlyHint`): `list_vaults`, `get_instructions`, `search`, `read_page`, `list_index`, `get_links`, `get_log`, `list_sources`, `read_source_text`, `get_source_file`, `get_lint_findings`, `get_semantic_lint_scope`, `list_proposals`, `get_proposal`.
+  - Escritura (admiten `request_id` opcional de 1 a 64 caracteres): `register_source`, `write_page`, `submit_ingest`, `archive_answer`, `rename_page`, `propose_rules_change`.
+  - Destructivas (`destructiveHint`, también con `request_id`): `delete_page` y `retire_source`. La primera llamada devuelve el impacto y un `confirmation_token`; solo la segunda, con ese token, hace el cambio.
+  - Lint: `run_lint`, `report_lint_findings`, `close_semantic_lint`, `resolve_lint_finding`.
+  - Ninguna es de mundo abierto. Todas devuelven contenido estructurado y su texto JSON equivalente.
+  - Según la política del vault, una escritura se confirma o queda como propuesta para que la decida el propietario.
+- Prompts (3): `ingest` (`vault` y `source` opcional), `query` (`question` y `vault` opcional) y `lint` (`vault` y `scope` opcional).
 - Instrucciones de sesión: indican la versión del contrato y remiten a `get_instructions`.
 - Errores: se devuelven como resultado con `isError` y `{"error": {"code", "message", "details"?}}` con los códigos del catálogo del servicio. El adaptador añade `service-unavailable` (no hay conexión con el servicio), `unauthorized`, `local-file-error` y `too-large`.
 
