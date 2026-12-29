@@ -1,8 +1,9 @@
-/* Solo lo propio de S-Brain: la base (reset, tipografía, colores) y el marco los dan el tema y Ph4Layout. */
+/* Solo lo propio de S-Brain: la base y el marco los dan el tema y Ph4Layout; los colores y las fuentes, theme/tinta.css y
+   theme/tipografia.css. Aquí no se escribe ningún color: solo variables (UI-074). */
 .skip-link { position: absolute; z-index: 2000; margin: 0.5rem; padding: 0.5rem 0.75rem; background: var(--bs-body-bg); }
 #contenido:focus { outline: none; }
-textarea { width: 100%; box-sizing: border-box; font-family: Consolas, monospace; }
-pre { max-width: 100%; overflow: auto; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); padding: 0.75rem; }
+textarea { width: 100%; box-sizing: border-box; font-family: var(--bs-font-monospace); }
+pre { max-width: 100%; overflow: auto; background: var(--bs-tertiary-bg); border: 1px solid var(--bs-border-color); padding: 0.75rem; }
 figure img { max-width: 100%; }
 section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); padding: 1rem; margin: 1rem 0; }
 
@@ -11,10 +12,9 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-broken { color: var(--bs-danger-text-emphasis, var(--bs-danger)); text-decoration: underline wavy var(--bs-danger); text-underline-offset: 0.25em; cursor: help; }
 .sb-unavailable { color: var(--bs-warning-text-emphasis, var(--bs-warning)); text-decoration: underline dotted var(--bs-warning); text-underline-offset: 0.25em; cursor: help; }
 .sb-mark { margin-inline-start: 0.2em; font-size: 0.8em; vertical-align: super; text-decoration: none; display: inline-block; }
-.sb-vault { font-size: 0.85em; color: var(--bs-secondary-color); }
+.sb-vault { font-size: max(0.85em, 0.75rem); color: var(--bs-secondary-color); }
 .sb-cite, .sb-embed { white-space: normal; }
 .sb-locator { font-style: italic; }
-.sb-reading :focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
 .sb-preview { max-width: 22rem; }
 .sb-preview-reason { color: var(--bs-secondary-color); }
 .sb-meta { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
@@ -33,7 +33,17 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-editor-pane { padding: 0.5rem 0.75rem; }
 /* Con las dos clases iguala la especificidad del CSS aislado de CodeEditor, que declara estas mismas variables, y gana por
    ir después (App.razor). */
-.p4b-code-editor.sb-code-editor { --p4b-code-editor-min-height: 22rem; --p4b-code-editor-max-height: 60vh; }
+.p4b-code-editor.sb-code-editor {
+  --p4b-code-editor-min-height: 22rem; --p4b-code-editor-max-height: 60vh;
+  --p4b-code-editor-border-color: var(--bs-secondary-color);
+  --p4b-code-editor-focus-border-color: var(--bs-primary); --p4b-code-editor-focus-shadow: 0 0 0 1px var(--bs-primary);
+}
+/* Rojo, ocre y verde solo indican estado: el resaltado de sintaxis usa tinta y ultramar, y las coincidencias, marcador. */
+.p4b-code-editor.sb-code-editor :is(.tok-monospace, .tok-string, .tok-typeName) { color: var(--bs-body-color); }
+.p4b-code-editor.sb-code-editor :is(.cm-searchMatch, .cm-searchMatch-selected) { background-color: var(--sb-mark); color: var(--sb-on-mark); }
+.p4b-code-editor.sb-code-editor .cm-searchMatch * { color: inherit; }
+.p4b-code-editor.sb-code-editor .cm-panel.cm-search :is(label, .cm-textfield, .cm-button) { font-size: 0.8125rem; }
+.p4b-code-editor.sb-code-editor .cm-searchMatch-selected { outline: 2px solid var(--bs-primary); }
 .sb-merge { margin: 1rem 0; }
 .sb-source-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; }
 
@@ -58,5 +68,51 @@ img.sb-embed { max-width: 100%; height: auto; }
 .sb-vault-label { display: inline-block; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 @media (max-width: 575.98px) { .sb-vault-label { display: none; } }
 
-/* El botón del menú no marca el foco del teclado con el tema de Bootstrap (UI-011). */
-.p4b-navbar-toggler:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+/* Foco del teclado (UI-011, UI-075): el mismo contorno en todos los controles, en lugar del halo tenue de Bootstrap. Las dos
+   clases de :root e :is igualan o superan la especificidad de las reglas del tema. */
+:root :is(a, button, input, select, textarea, summary, [tabindex], [role], .btn, .nav-link, .form-control):focus-visible,
+.theme-control-toggle .theme-control-toggle-label:focus-visible,
+.p4b-dropzone-message:has(.p4b-dropzone-input:focus-visible) { outline: 2px solid var(--bs-primary); outline-offset: 2px; box-shadow: none; }
+/* El editor marca el foco en su recuadro, no en el texto. */
+:root .p4b-code-editor .cm-content:focus-visible { outline: none; }
+
+/* El borde es lo que permite reconocer un campo: tinta suave, no la línea decorativa (UI-075). */
+.form-control, .form-select, .form-check-input, .input-group-text, .p4b-dropzone-message { border-color: var(--bs-secondary-color); }
+
+/* Nada por debajo de 12 px, y las fechas de la cronología en tinta suave; en ventanas estrechas pasan a otra línea (UI-005). */
+.badge { font-size: max(var(--bs-badge-font-size), 0.75rem); }
+code { font-size: max(0.875em, 0.75rem); }
+.fs-10 { font-size: 0.75rem !important; }
+.btn:not(.btn-sm, .btn-lg, .btn-group-sm > .btn) { --bs-btn-font-size: 0.9375rem; }
+.text-body-quaternary { color: var(--bs-secondary-color) !important; }
+.p4b-timeline-item .justify-content-between { flex-wrap: wrap; }
+
+/* El pomo del interruptor apagado, que Bootstrap dibuja casi transparente. */
+.form-switch .form-check-input:not(:checked) { --bs-form-switch-bg: var(--sb-switch-off-image) !important; }
+
+/* Marcador: posición actual, sección visible y coincidencias. Nunca solo el color: también negrita (y aria-current). */
+.navbar-vertical { background: var(--bs-tertiary-bg); }
+.navbar-vertical .navbar-nav .nav-link:hover { background: var(--bs-secondary-bg); }
+.navbar-vertical .navbar-nav .nav-link { font-weight: 500; }
+.navbar-vertical .navbar-nav .nav-link.active, .p4b-toc-link.active { background: var(--sb-mark); color: var(--sb-on-mark); font-weight: 700; }
+.p4b-toc-link.active { border-inline-start-color: var(--sb-on-mark); }
+mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.active .p4b-command-palette-mark { background: var(--sb-mark); color: var(--sb-on-mark); }
+
+/* El ocre es para los avisos: el conmutador del tema es un control neutro. */
+.theme-control-toggle, [data-bs-theme="dark"] .theme-control-toggle {
+  --p4b-theme-toggle-bg: var(--bs-secondary-bg); --p4b-theme-toggle-color: var(--bs-body-color);
+  --p4b-theme-toggle-hover-bg: var(--bs-primary); --p4b-theme-toggle-hover-color: var(--sb-on-primary);
+}
+
+/* Contenido del vault en Literata (UI-074); tablas, citas y pies, en Inter. */
+.p4b-prose { font-family: var(--sb-font-content); font-size: 1.125rem; line-height: 1.72; }
+.p4b-prose :is(h1, h2, h3, h4, h5, h6) { font-family: inherit; font-weight: 600; line-height: 1.25; }
+.p4b-prose h2 { font-size: 1.5625rem; }
+.p4b-prose h3 { font-size: 1.25rem; }
+.p4b-prose :is(table, blockquote, figcaption, .footnotes) { font-family: var(--bs-body-font-family); font-size: 0.9375rem; line-height: 1.5; }
+.p4b-prose pre { font-size: 0.875rem; line-height: 1.6; }
+.sb-content-header h1 { font-family: var(--sb-font-content); font-size: clamp(2rem, 1.4rem + 1.9vw, 2.875rem); font-weight: 600; line-height: 1.08; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

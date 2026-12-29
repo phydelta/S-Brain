@@ -6,7 +6,8 @@
             Subtitle="@Subtitle"
             BreadcrumbItems="@_crumbs"
             DocumentTitle="@($"{Title} — {Text["PageTitleSuffix"]}")"
-            HeadingLevel="1">
+            HeadingLevel="1"
+            Class="@(IsContent ? "sb-content-header" : null)">
     <Actions>@Actions</Actions>
 </PageHeader>
 
@@ -15,6 +16,9 @@
 
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter] public string? Subtitle { get; set; }
+
+    /// <summary>El título es contenido del vault, no texto de la aplicación: va en su tipografía (UI-074).</summary>
+    [Parameter] public bool IsContent { get; set; }
 
     /// <summary>Migas intermedias, entre el inicio y la vista actual (que es el título).</summary>
     [Parameter] public IReadOnlyList<BreadcrumbItemModel> Crumbs { get; set; } = [];

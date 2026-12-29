@@ -1,0 +1,240 @@
+/*
+ * Paleta «tinta y marcador» (UI-073 a UI-075), con los valores de docs/estilo-web.md. Es una variante de tema de Ph4Blazor:
+ * su hoja ph4blazor-variants.css pasa las variables --p4b-theme-* a las --bs-* de Bootstrap. Aquí, y solo aquí, se escriben
+ * colores. Los fondos y bordes suaves (-subtle) mezclan cada color con el papel.
+ */
+[data-p4b-palette="tinta"],
+:where([data-p4b-palette="tinta"]) [data-bs-theme="light"] {
+  /* Papel y tinta */
+  --p4b-theme-body-bg: #ffffff;
+  --p4b-theme-body-bg-rgb: 255, 255, 255;
+  --p4b-theme-tertiary-bg: #f6f6f3;
+  --p4b-theme-tertiary-bg-rgb: 246, 246, 243;
+  --p4b-theme-secondary-bg: #ebebe6;
+  --p4b-theme-secondary-bg-rgb: 235, 235, 230;
+  --p4b-theme-body-color: #1c1d29;
+  --p4b-theme-body-color-rgb: 28, 29, 41;
+  --p4b-theme-emphasis-color: #0d0e16;
+  --p4b-theme-emphasis-color-rgb: 13, 14, 22;
+  --p4b-theme-secondary-color: #5a5c69;
+  --p4b-theme-secondary-color-rgb: 90, 92, 105;
+  --p4b-theme-tertiary-color: #5a5c69;
+  --p4b-theme-tertiary-color-rgb: 90, 92, 105;
+  --p4b-theme-border-color: #dededa;
+  --p4b-theme-border-color-translucent: #dededa;
+  /* Ultramar: enlaces, acción principal y foco. La información usa el mismo, porque no hay más colores. */
+  --p4b-theme-primary: #2a3bcf;
+  --p4b-theme-primary-rgb: 42, 59, 207;
+  --p4b-theme-primary-contrast: #ffffff;
+  --p4b-theme-primary-hover: #1b2896;
+  --p4b-theme-primary-active: #1b2896;
+  --p4b-theme-primary-text-emphasis: #2a3bcf;
+  --p4b-theme-primary-bg-subtle: #ecedfb;
+  --p4b-theme-primary-border-subtle: #aab1ec;
+  --p4b-theme-link-color: #2a3bcf;
+  --p4b-theme-link-color-rgb: 42, 59, 207;
+  --p4b-theme-link-hover-color: #1b2896;
+  --p4b-theme-link-hover-color-rgb: 27, 40, 150;
+  --p4b-theme-focus-border-color: #2a3bcf;
+  --p4b-theme-focus-ring-color: transparent;
+  --p4b-theme-info: #2a3bcf;
+  --p4b-theme-info-rgb: 42, 59, 207;
+  --p4b-theme-info-contrast: #ffffff;
+  --p4b-theme-info-hover: #1b2896;
+  --p4b-theme-info-active: #1b2896;
+  --p4b-theme-info-text-emphasis: #2a3bcf;
+  --p4b-theme-info-bg-subtle: #ecedfb;
+  --p4b-theme-info-border-subtle: #aab1ec;
+  /* Neutros */
+  --p4b-theme-secondary: #5a5c69;
+  --p4b-theme-secondary-rgb: 90, 92, 105;
+  --p4b-theme-secondary-contrast: #ffffff;
+  --p4b-theme-secondary-hover: #484a54;
+  --p4b-theme-secondary-active: #484a54;
+  --p4b-theme-secondary-text-emphasis: #5a5c69;
+  --p4b-theme-secondary-bg-subtle: #f0f0f2;
+  --p4b-theme-secondary-border-subtle: #bdbec3;
+  --p4b-theme-light: #f6f6f3;
+  --p4b-theme-light-rgb: 246, 246, 243;
+  --p4b-theme-light-contrast: #1c1d29;
+  --p4b-theme-light-hover: #dfdfde;
+  --p4b-theme-light-active: #d7d7d7;
+  --p4b-theme-light-text-emphasis: #1c1d29;
+  --p4b-theme-light-bg-subtle: #f6f6f3;
+  --p4b-theme-light-border-subtle: #dededa;
+  --p4b-theme-dark: #1c1d29;
+  --p4b-theme-dark-rgb: 28, 29, 41;
+  --p4b-theme-dark-contrast: #ffffff;
+  --p4b-theme-dark-hover: #252633;
+  --p4b-theme-dark-active: #282a36;
+  --p4b-theme-dark-text-emphasis: #1c1d29;
+  --p4b-theme-dark-bg-subtle: #ebebe6;
+  --p4b-theme-dark-border-subtle: #dededa;
+  --p4b-theme-code-color: #1c1d29;
+  /* Estado */
+  --p4b-theme-success: #1d6540;
+  --p4b-theme-success-rgb: 29, 101, 64;
+  --p4b-theme-success-contrast: #ffffff;
+  --p4b-theme-success-hover: #185334;
+  --p4b-theme-success-active: #185334;
+  --p4b-theme-success-text-emphasis: #1d6540;
+  --p4b-theme-success-bg-subtle: #ebf1ee;
+  --p4b-theme-success-border-subtle: #a5c1b3;
+  --p4b-theme-warning: #7a4f00;
+  --p4b-theme-warning-rgb: 122, 79, 0;
+  --p4b-theme-warning-contrast: #ffffff;
+  --p4b-theme-warning-hover: #644100;
+  --p4b-theme-warning-active: #644100;
+  --p4b-theme-warning-text-emphasis: #7a4f00;
+  --p4b-theme-warning-bg-subtle: #f3efe8;
+  --p4b-theme-warning-border-subtle: #cab999;
+  --p4b-theme-danger: #a01f18;
+  --p4b-theme-danger-rgb: 160, 31, 24;
+  --p4b-theme-danger-contrast: #ffffff;
+  --p4b-theme-danger-hover: #831914;
+  --p4b-theme-danger-active: #831914;
+  --p4b-theme-danger-text-emphasis: #a01f18;
+  --p4b-theme-danger-bg-subtle: #f6ebea;
+  --p4b-theme-danger-border-subtle: #d9a5a3;
+  --p4b-theme-form-valid-color: #1d6540;
+  --p4b-theme-form-valid-border-color: #1d6540;
+  --p4b-theme-form-invalid-color: #a01f18;
+  --p4b-theme-form-invalid-border-color: #a01f18;
+  /* Marcador y portada: Bootstrap no los tiene */
+  --sb-mark: #ffe24d;
+  --sb-on-mark: #1c1d29;
+  --sb-on-primary: #ffffff;
+  --sb-cover: #2a3bcf;
+  --sb-on-cover: #ffffff;
+  --sb-cover-soft: #d5daff;
+  --p4b-theme-highlight-bg: var(--sb-mark);
+  --p4b-theme-highlight-color: var(--sb-on-mark);
+  /* Diagramas: las notas son margen, no avisos */
+  --p4b-mermaid-note-bkg-color: var(--bs-tertiary-bg);
+  --p4b-mermaid-note-border-color: var(--bs-secondary-color);
+  /* Dibujos de los controles de Bootstrap, que no admiten variables */
+  --p4b-theme-check-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+  --p4b-theme-radio-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23ffffff'/%3e%3c/svg%3e");
+  --p4b-theme-indeterminate-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
+  --p4b-theme-switch-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23ffffff'/%3e%3c/svg%3e");
+  --sb-switch-off-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%235a5c69'/%3e%3c/svg%3e");
+  --p4b-theme-accordion-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%232a3bcf' stroke-linecap='round' stroke-linejoin='round' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+:where([data-p4b-palette="tinta"])[data-bs-theme="dark"],
+:where([data-p4b-palette="tinta"]) [data-bs-theme="dark"] {
+  /* Papel y tinta */
+  --p4b-theme-body-bg: #14151c;
+  --p4b-theme-body-bg-rgb: 20, 21, 28;
+  --p4b-theme-tertiary-bg: #1c1d27;
+  --p4b-theme-tertiary-bg-rgb: 28, 29, 39;
+  --p4b-theme-secondary-bg: #282a37;
+  --p4b-theme-secondary-bg-rgb: 40, 42, 55;
+  --p4b-theme-body-color: #e4e4e8;
+  --p4b-theme-body-color-rgb: 228, 228, 232;
+  --p4b-theme-emphasis-color: #ffffff;
+  --p4b-theme-emphasis-color-rgb: 255, 255, 255;
+  --p4b-theme-secondary-color: #a4a6b4;
+  --p4b-theme-secondary-color-rgb: 164, 166, 180;
+  --p4b-theme-tertiary-color: #a4a6b4;
+  --p4b-theme-tertiary-color-rgb: 164, 166, 180;
+  --p4b-theme-border-color: #333543;
+  --p4b-theme-border-color-translucent: #333543;
+  /* Ultramar: enlaces, acción principal y foco. La información usa el mismo, porque no hay más colores. */
+  --p4b-theme-primary: #aab4ff;
+  --p4b-theme-primary-rgb: 170, 180, 255;
+  --p4b-theme-primary-contrast: #14151c;
+  --p4b-theme-primary-hover: #cdd3ff;
+  --p4b-theme-primary-active: #cdd3ff;
+  --p4b-theme-primary-text-emphasis: #aab4ff;
+  --p4b-theme-primary-bg-subtle: #282a3a;
+  --p4b-theme-primary-border-subtle: #53587b;
+  --p4b-theme-link-color: #aab4ff;
+  --p4b-theme-link-color-rgb: 170, 180, 255;
+  --p4b-theme-link-hover-color: #cdd3ff;
+  --p4b-theme-link-hover-color-rgb: 205, 211, 255;
+  --p4b-theme-focus-border-color: #aab4ff;
+  --p4b-theme-focus-ring-color: transparent;
+  --p4b-theme-info: #aab4ff;
+  --p4b-theme-info-rgb: 170, 180, 255;
+  --p4b-theme-info-contrast: #14151c;
+  --p4b-theme-info-hover: #cdd3ff;
+  --p4b-theme-info-active: #cdd3ff;
+  --p4b-theme-info-text-emphasis: #aab4ff;
+  --p4b-theme-info-bg-subtle: #282a3a;
+  --p4b-theme-info-border-subtle: #53587b;
+  /* Neutros */
+  --p4b-theme-secondary: #a4a6b4;
+  --p4b-theme-secondary-rgb: 164, 166, 180;
+  --p4b-theme-secondary-contrast: #14151c;
+  --p4b-theme-secondary-hover: #b6b8c3;
+  --p4b-theme-secondary-active: #b6b8c3;
+  --p4b-theme-secondary-text-emphasis: #a4a6b4;
+  --p4b-theme-secondary-bg-subtle: #272830;
+  --p4b-theme-secondary-border-subtle: #50525c;
+  --p4b-theme-light: #f6f6f3;
+  --p4b-theme-light-rgb: 246, 246, 243;
+  --p4b-theme-light-contrast: #1c1d29;
+  --p4b-theme-light-hover: #dfdfde;
+  --p4b-theme-light-active: #d7d7d7;
+  --p4b-theme-light-text-emphasis: #e4e4e8;
+  --p4b-theme-light-bg-subtle: #1c1d27;
+  --p4b-theme-light-border-subtle: #333543;
+  --p4b-theme-dark: #1c1d29;
+  --p4b-theme-dark-rgb: 28, 29, 41;
+  --p4b-theme-dark-contrast: #ffffff;
+  --p4b-theme-dark-hover: #252633;
+  --p4b-theme-dark-active: #282a36;
+  --p4b-theme-dark-text-emphasis: #e4e4e8;
+  --p4b-theme-dark-bg-subtle: #282a37;
+  --p4b-theme-dark-border-subtle: #333543;
+  --p4b-theme-code-color: #e4e4e8;
+  /* Estado */
+  --p4b-theme-success: #8fd6ae;
+  --p4b-theme-success-rgb: 143, 214, 174;
+  --p4b-theme-success-contrast: #14151c;
+  --p4b-theme-success-hover: #a3ddbd;
+  --p4b-theme-success-active: #a3ddbd;
+  --p4b-theme-success-text-emphasis: #8fd6ae;
+  --p4b-theme-success-bg-subtle: #242e2f;
+  --p4b-theme-success-border-subtle: #486659;
+  --p4b-theme-warning: #f2c766;
+  --p4b-theme-warning-rgb: 242, 199, 102;
+  --p4b-theme-warning-contrast: #14151c;
+  --p4b-theme-warning-hover: #f4d182;
+  --p4b-theme-warning-active: #f4d182;
+  --p4b-theme-warning-text-emphasis: #f2c766;
+  --p4b-theme-warning-bg-subtle: #312c26;
+  --p4b-theme-warning-border-subtle: #71603b;
+  --p4b-theme-danger: #ffada6;
+  --p4b-theme-danger-rgb: 255, 173, 166;
+  --p4b-theme-danger-contrast: #14151c;
+  --p4b-theme-danger-hover: #ffbcb6;
+  --p4b-theme-danger-active: #ffbcb6;
+  --p4b-theme-danger-text-emphasis: #ffada6;
+  --p4b-theme-danger-bg-subtle: #33292e;
+  --p4b-theme-danger-border-subtle: #775556;
+  --p4b-theme-form-valid-color: #8fd6ae;
+  --p4b-theme-form-valid-border-color: #8fd6ae;
+  --p4b-theme-form-invalid-color: #ffada6;
+  --p4b-theme-form-invalid-border-color: #ffada6;
+  /* Marcador y portada: Bootstrap no los tiene */
+  --sb-mark: #ffe24d;
+  --sb-on-mark: #1c1d29;
+  --sb-on-primary: #14151c;
+  --sb-cover: #1f2b99;
+  --sb-on-cover: #ffffff;
+  --sb-cover-soft: #c9d0ff;
+  --p4b-theme-highlight-bg: var(--sb-mark);
+  --p4b-theme-highlight-color: var(--sb-on-mark);
+  /* Diagramas: las notas son margen, no avisos */
+  --p4b-mermaid-note-bkg-color: var(--bs-tertiary-bg);
+  --p4b-mermaid-note-border-color: var(--bs-secondary-color);
+  /* Dibujos de los controles de Bootstrap, que no admiten variables */
+  --p4b-theme-check-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%2314151c' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+  --p4b-theme-radio-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%2314151c'/%3e%3c/svg%3e");
+  --p4b-theme-indeterminate-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%2314151c' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
+  --p4b-theme-switch-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%2314151c'/%3e%3c/svg%3e");
+  --sb-switch-off-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23a4a6b4'/%3e%3c/svg%3e");
+  --p4b-theme-accordion-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23aab4ff' stroke-linecap='round' stroke-linejoin='round' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
