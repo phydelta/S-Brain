@@ -25,6 +25,11 @@ public sealed class PasswordCommandTests
         Assert.AreNotEqual(sesion, servicio.PasswordEpoch());
         Assert.IsTrue(servicio.AuthenticateOwner(Clave, "127.0.0.1", DateTimeOffset.UtcNow));
         Assert.DoesNotContain(Clave, salida);
+        using var conexion = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={servicio.Database};Pooling=False");
+        conexion.Open();
+        using var consulta = conexion.CreateCommand();
+        consulta.CommandText = "SELECT COUNT(*) FROM owner_login_events WHERE address = 'system' AND outcome = 'ok';";
+        Assert.AreEqual(2L, consulta.ExecuteScalar(), "SEC-044: un evento por cada cambio.");
     }
 
     [TestMethod]

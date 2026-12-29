@@ -10,7 +10,8 @@ using Microsoft.AspNetCore.Server.Kestrel.Https;
 using System.Net.Security;
 using System.Security.Claims;
 
-var builder = WebApplication.CreateBuilder(args);
+// Los argumentos de la orden no son configuración: leerlos como tal podría fallar y mostrar una contraseña.
+var builder = WebApplication.CreateBuilder(PasswordCommand.Matches(args) ? [] : args);
 var paths = builder.Configuration.GetSection("SBrain");
 if (PasswordCommand.Matches(args))
 {

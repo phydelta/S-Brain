@@ -86,9 +86,12 @@ if printf '%s\n%s\n' "$new" "otra-$new" | "${compose[@]}" exec -T s-brain sbrain
 fi
 grep -q 'no coinciden' "$work/mismatch.txt" || fail "mensaje inesperado: $(cat "$work/mismatch.txt")"
 if grep -qE 'Exception|^ +at ' "$work/mismatch.txt"; then fail "sbrain password set muestra la traza de la excepción"; fi
-if "${compose[@]}" exec -T s-brain sbrain password set "$new" < /dev/null 2> /dev/null; then
-  fail "sbrain password set admite la contraseña como argumento"
-fi
+for argument in "$new" "-p=$new"; do
+  if "${compose[@]}" exec -T s-brain sbrain password set "$argument" < /dev/null > "$work/argument.txt" 2>&1; then
+    fail "sbrain password set admite la contraseña como argumento"
+  fi
+  if grep -qF "$new" "$work/argument.txt"; then fail "sbrain password set muestra la contraseña del argumento"; fi
+done
 if can_sign_in "$new"; then fail "la contraseña ha cambiado sin deber hacerlo"; fi
 printf '%s\n%s\n' "$new" "$new" | "${compose[@]}" exec -T s-brain sbrain password set ||
   fail "sbrain password set falla con el servicio en marcha"
