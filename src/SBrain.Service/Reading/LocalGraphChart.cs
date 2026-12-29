@@ -8,15 +8,17 @@ namespace SBrain.Service;
 /// el componente resuelve de nuevo al cambiar entre claro y oscuro.</summary>
 internal static class LocalGraphChart
 {
-    private static readonly (bool IsSource, PageType? Type, string Color)[] Categories =
+    // Rojo, ocre y verde solo indican estado y el marcador, la posición actual (UI-074): los tipos se distinguen por la forma y
+    // tres tintas.
+    private static readonly (bool IsSource, PageType? Type, string Color, string Symbol)[] Categories =
     [
-        (false, PageType.Entity, ChartColors.Success),
-        (false, PageType.Concept, ChartColors.Primary),
-        (false, PageType.Source, ChartColors.Info),
-        (false, PageType.Synthesis, ChartColors.Warning),
-        (false, PageType.Diagram, ChartColors.Danger),
-        (false, null, ChartColors.Secondary),
-        (true, null, ChartColors.SecondaryColor)
+        (false, PageType.Entity, ChartColors.Primary, "circle"),
+        (false, PageType.Concept, ChartColors.BodyColor, "circle"),
+        (false, PageType.Source, ChartColors.Primary, "triangle"),
+        (false, PageType.Synthesis, ChartColors.BodyColor, "diamond"),
+        (false, PageType.Diagram, ChartColors.Primary, "roundRect"),
+        (false, null, ChartColors.SecondaryColor, "circle"),
+        (true, null, ChartColors.SecondaryColor, "rect")
     ];
 
     /// <summary>Clave del texto localizado del tipo de un nodo.</summary>
@@ -30,7 +32,7 @@ internal static class LocalGraphChart
         return Draw(graph, text, [.. used.Select(category => new EChartGraphCategory
             {
                 Name = text(TypeKey(category.IsSource, category.Type)),
-                Symbol = category.IsSource ? "rect" : "circle",
+                Symbol = category.Symbol,
                 ItemStyle = new() { ["color"] = category.Color }
             })],
             node => Array.FindIndex(used, category => category.IsSource == node.IsSource && category.Type == node.Type),
@@ -55,7 +57,7 @@ internal static class LocalGraphChart
 
     private static readonly string[] FolderColors =
     [
-        ChartColors.Primary, ChartColors.Success, ChartColors.Warning, ChartColors.Info, ChartColors.Danger, ChartColors.Secondary
+        ChartColors.Primary, ChartColors.BodyColor, ChartColors.SecondaryColor
     ];
 
     private static readonly string[] FolderSymbols = ["circle", "rect", "triangle", "diamond"];
@@ -69,7 +71,18 @@ internal static class LocalGraphChart
             // Sin animación: el grafo aparece ya colocado y respeta a quien prefiere menos movimiento.
             Animation = false,
             Tooltip = new() { Trigger = "item", Formatter = ChartFunctions.TooltipItem },
-            Legend = new() { Data = [.. categories.Select(category => category.Name!)], Top = "0", Type = "scroll" },
+            Legend = new()
+            {
+                Top = "0",
+                Type = "scroll",
+                Extra = new()
+                {
+                    // Cada entrada con la forma de su categoría: varias comparten color.
+                    ["data"] = new JsonArray([.. categories.Select(category => new JsonObject { ["name"] = category.Name, ["icon"] = category.Symbol })]),
+                    ["pageIconColor"] = ChartColors.Primary,
+                    ["pageIconInactiveColor"] = ChartColors.BorderColor
+                }
+            },
             Series =
             [
                 new()

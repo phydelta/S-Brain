@@ -18,7 +18,7 @@
            mantiene montado para que, al corregir el texto en la vista previa del editor, vuelva a dibujar. *@
         <div hidden="@(_error is not null && !_hasDiagram)">
             <MermaidDiagram Definition="@_definition" Title="@Title" Description="@Description" Zoomable="true" ShowToolbar="true"
-                            ShowErrors="true" OnRendered="OnRendered" OnError="OnError" />
+                            ShowErrors="true" ThemeVariables="GanttColors" OnRendered="OnRendered" OnError="OnError" />
         </div>
         @if (_error is not null && !_hasDiagram)
         {
@@ -30,6 +30,16 @@
 </figure>
 
 @code {
+    // Mermaid fija estos colores del Gantt en lugar de derivarlos del tema (UI-073).
+    private static readonly Dictionary<string, string> GanttColors = new()
+    {
+        ["gridColor"] = "var(--bs-border-color)",
+        ["todayLineColor"] = "var(--bs-primary)",
+        ["sectionBkgColor"] = "var(--bs-tertiary-bg)",
+        ["sectionBkgColor2"] = "var(--bs-tertiary-bg)",
+        ["altSectionBkgColor"] = "var(--bs-body-bg)"
+    };
+
     private string _definition = "";
     private string? _filteredFrom;
     private string? _error;

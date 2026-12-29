@@ -1,12 +1,12 @@
 # Estilo de la web: tinta y marcador
 
-Paleta, tipografía y reglas de uso del rediseño de la web (ADR-0124, UI-074). Es la referencia para implementarlo; la web actual todavía no lo aplica.
+Paleta, tipografía y reglas de uso del rediseño de la web (ADR-0124, UI-074). La web lo aplica con una paleta y una tipografía, que son variantes de tema de Ph4Blazor (`wwwroot/theme/` en `src/SBrain.Service`); las medidas y la disposición llegan con las demás issues de la v1.1.
 
 La idea: la página es papel, lo escrito es tinta y lo que pide atención se subraya con marcador. No hay más colores, salvo rojo, ocre y verde para el estado.
 
 ## Color
 
-Los colores se definen como variables de Bootstrap en una variante de tema. Las que Bootstrap no tiene llevan el prefijo `--sb-`. Ningún componente escribe un color directamente.
+Los colores se definen como variables de Bootstrap en una variante de tema. Las que Bootstrap no tiene llevan el prefijo `--sb-`. Ningún componente escribe un color directamente. Una prueba compara esta tabla con la paleta.
 
 | Nombre | Variable | Claro | Oscuro | Uso |
 |---|---|---|---|---|
@@ -54,6 +54,8 @@ Hay dos parejas que no llegan a 3:1 y limitan su uso:
 
 - El marcador solo se usa para la página actual, la sección visible, las coincidencias de búsqueda y lo pendiente. En la portada, cuyo fondo es ultramar, se usa además en el botón de seguir leyendo y en el foco.
 - Rojo, ocre y verde solo indican estado, siempre con texto o icono.
+- La información usa ultramar. Los fondos y bordes suaves de avisos y etiquetas mezclan su color con el papel.
+- En los grafos, los tipos y las carpetas se distinguen por la forma y tres colores: ultramar, tinta y tinta suave.
 - El foco del teclado es un contorno de 2 px en ultramar, separado 2 px; en la portada, en marcador.
 - Los diagramas usan los colores del tema activo.
 

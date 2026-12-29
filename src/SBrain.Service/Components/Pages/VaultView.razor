@@ -12,7 +12,7 @@
 
 @* Lectura de una página (UI-015 a UI-020). Las piezas del cuerpo vienen en el orden del documento: HTML ya saneado
    (PageRenderer) y diagramas Mermaid en el sitio de su bloque. *@
-<ViewHeader Title="@(_reading?.Page.Frontmatter.Title ?? slug ?? _vaultName)" Crumbs="_crumbs">
+<ViewHeader Title="@(_reading?.Page.Frontmatter.Title ?? slug ?? _vaultName)" IsContent="@(_reading is not null)" Crumbs="_crumbs">
     <Actions>
         @if (_reading is not null)
         {

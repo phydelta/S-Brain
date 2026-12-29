@@ -72,9 +72,9 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddLocalization(localization => localization.ResourcesPath = "Resources");
-// Ph4Blazor con el tema Bootstrap; la cookie del tema se lee en el servidor para que el primer HTML ya salga
-// en claro u oscuro sin parpadeo.
-builder.Services.AddPh4Blazor()
+// Ph4Blazor con el tema Bootstrap y el estilo «tinta y marcador» (UI-073, UI-074); la cookie del tema se lee en el servidor
+// para que el primer HTML ya salga en claro u oscuro sin parpadeo.
+builder.Services.AddPh4Blazor(WebTheme.Configure)
     .AddBootstrapTheme()
     .UseThemeCookie((provider, name) =>
         provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Cookies[name]);
@@ -111,6 +111,7 @@ builder.Services.AddAuthentication("OwnerCookie")
             if (!long.TryParse(epoch, out var sessionEpoch) || sessionEpoch != state.PasswordEpoch())
             {
                 context.RejectPrincipal();
+                RecentPages.Forget(context.HttpContext);
             }
             return Task.CompletedTask;
         };
@@ -129,6 +130,7 @@ builder.Services.AddSingleton(_ => new McpDownloads(paths["McpDirectory"]));
 builder.Services.AddSingleton<PageReview>();
 builder.Services.AddSingleton<VaultRulesEditing>();
 builder.Services.AddSingleton<ImageIntake>();
+builder.Services.AddScoped<RecentPages>();
 builder.Services.AddScoped<LintLauncher>();
 builder.Services.AddScoped<NewPageLauncher>();
 builder.Services.AddScoped<OperationLauncher>();
@@ -190,12 +192,13 @@ app.UseAuthorization();
 app.UseAntiforgery();
 ServiceApi.Map(app, ServiceVersion.ApiPath, ServiceVersion.Api, ServiceVersion.McpContract);
 
+// Sin exigir sesión: si ya ha caducado, también hay que borrar lo que guarda el navegador (UI-076).
 app.MapPost("/logout", async (HttpContext context) =>
 {
     await context.SignOutAsync("OwnerCookie");
+    RecentPages.Forget(context);
     return Results.Redirect("/login");
-}).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
-    .AddAuthenticationSchemes("OwnerCookie"));
+}).AllowAnonymous();
 
 app.MapGet("/owner/agents", (InstallationState state) =>
     Results.Ok(state.ListAgents())).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
@@ -243,6 +246,7 @@ app.MapPost("/owner/password", async (HttpContext context, InstallationState sta
     {
         state.SetOwnerPassword(replacement, clock.GetUtcNow());
         await context.SignOutAsync("OwnerCookie");
+        RecentPages.Forget(context);
         return Results.Redirect("/login");
     }
     catch (ArgumentException)
