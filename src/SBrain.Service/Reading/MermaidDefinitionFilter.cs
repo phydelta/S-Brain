@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using SBrain.Vault;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -123,8 +124,7 @@ public static class MermaidDefinitionFilter
     {
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(yaml));
+            var stream = GuardedYaml.Load(new StringReader(yaml));
             if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode map)
             {
                 return null;

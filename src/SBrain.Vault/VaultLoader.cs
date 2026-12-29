@@ -45,8 +45,7 @@ public sealed class VaultLoader
         try
         {
             using var reader = open();
-            var yaml = new YamlStream();
-            yaml.Load(reader);
+            var yaml = GuardedYaml.Load(reader);
 
             if (yaml.Documents.Count != 1)
             {

@@ -37,8 +37,7 @@ internal static partial class LintExceptionText
 
     private static string? Insert(string text, VaultLintException exception)
     {
-        var stream = new YamlStream();
-        stream.Load(new StringReader(text));
+        var stream = GuardedYaml.Load(new StringReader(text));
         var root = (YamlMappingNode)stream.Documents[0].RootNode;
         if (root.Style == MappingStyle.Flow)
         {

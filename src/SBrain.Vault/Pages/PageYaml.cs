@@ -189,7 +189,7 @@ internal static partial class PageYaml
         try
         {
             using var events = ExtraEvents(nodes).GetEnumerator();
-            new YamlStream().Load(new EventParser(events));
+            new YamlStream { MaxDepth = MaxExtraNesting }.Load(new EventParser(events));
             return true;
         }
         catch (YamlException ex)
