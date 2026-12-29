@@ -49,7 +49,7 @@ La especificación 1.0.0 está aprobada. A partir de ahora, MAYOR cambia requisi
 - Un ADR aceptado no se edita salvo para corregir la redacción o marcar su sustitución.
 - Para cambiar una decisión, crea un ADR sucesor con `Sustituye a: ADR-NNNN`; no reescribas la decisión antigua para ocultar el cambio.
 - Actualiza siempre `docs/adr/README.md`.
-- ADR-0116 establece GitHub como proveedor de repositorios de contenido en v1. Conserva las decisiones mecánicas de sincronización, credenciales, LFS y copias, sustituyendo las partes específicas de Gitea de los ADR 0007, 0010, 0074, 0099 y 0108.
+- ADR-0123 admite GitHub y Gitea como proveedores de repositorios de contenido. ADR-0116 sigue vigente en lo demás: conserva las decisiones mecánicas de sincronización, credenciales, LFS y copias, sustituyendo las partes específicas de Gitea de los ADR 0007, 0010, 0074, 0099 y 0108.
 
 ## Convenciones normativas
 

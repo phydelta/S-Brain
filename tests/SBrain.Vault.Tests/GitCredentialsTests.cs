@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -112,7 +114,79 @@ public sealed class GitCredentialsTests
         return salida.ReplaceLineEndings("\n");
     }
 
+    [TestMethod]
+    [DataRow(Https, "git-default.token")]
+    [DataRow(Ssh, "git-default.key")]
+    public void Sec005_LaAutoridadPropiaSeUsaConLosDosProtocolosYSeValida(string remoto, string credencial)
+    {
+        Fichero(credencial, $"{Usuario}:{Secreto}");
+        IEnumerable<string> Claves() => GitCredentials.Access(new("kb", remoto, "main"), Opciones(remoto))!.Configuration.Select(item => item.Key);
+        Assert.DoesNotContain("http.sslCAInfo", Claves());
+
+        Fichero("git-default.crt", "no es PEM");
+        Assert.Contains("http.sslCAInfo", Claves());
+        Assert.AreEqual("Credencial «default»: su fichero .crt no contiene ningún certificado PEM.",
+            GitCredentials.Problem(new("kb", remoto, "main"), Secretos));
+        Fichero("git-default.crt", "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n");
+        Assert.AreEqual("Credencial «default»: su fichero .crt no es un certificado PEM válido.",
+            GitCredentials.Problem(new("kb", remoto, "main"), Secretos));
+        Fichero("git-default.crt", Certificados().Autoridad);
+        Assert.IsNull(GitCredentials.Problem(new("kb", remoto, "main"), Secretos));
+
+        // El entorno del servicio no puede anular la verificación.
+        var entorno = new Dictionary<string, string?> { ["GIT_SSL_NO_VERIFY"] = "1", ["GIT_SSL_CAINFO"] = "/otra.crt" };
+        GitCredentials.Access(new("kb", remoto, "main"), Opciones(remoto))!.Apply(entorno);
+        Assert.IsFalse(entorno.ContainsKey("GIT_SSL_NO_VERIFY") || entorno.ContainsKey("GIT_SSL_CAINFO"));
+    }
+
+    [TestMethod]
+    [DataRow("fatal: unable to access 'https://x.invalid/': SSL certificate problem: unable to get local issuer certificate", true)]
+    [DataRow("SSL certificate verification failed: certificate signer not trusted. (CAfile: /x CRLfile: none)", true)]
+    [DataRow("batch response: Post \"https://x.invalid/\": tls: failed to verify certificate: x509: certificate signed by unknown authority", true)]
+    [DataRow("fatal: unable to access 'https://x.invalid/': Could not resolve host: x.invalid", false)]
+    [DataRow(null, false)]
+    public void Sec005_UnCertificadoSinVerificarSeExplica(string? error, bool esperado) =>
+        Assert.AreEqual(esperado, GitCredentials.CertificateProblem(error) is not null);
+
+    internal static (string Autoridad, X509Certificate2 Servidor) Certificados()
+    {
+        var (desde, hasta) = (DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(7));
+        using var claveAutoridad = RSA.Create(2048);
+        var raiz = new CertificateRequest("CN=Autoridad de prueba", claveAutoridad, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        raiz.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, false, 0, true));
+        raiz.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+        using var autoridad = raiz.CreateSelfSigned(desde, hasta);
+        using var claveServidor = RSA.Create(2048);
+        var solicitud = new CertificateRequest("CN=127.0.0.1", claveServidor, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var nombres = new SubjectAlternativeNameBuilder();
+        nombres.AddIpAddress(IPAddress.Loopback);
+        solicitud.CertificateExtensions.Add(nombres.Build());
+        using var firmado = solicitud.Create(autoridad, desde, hasta, [1, 2, 3, 4]);
+        using var conClave = firmado.CopyWithPrivateKey(claveServidor);
+        return (autoridad.ExportCertificatePem(), X509CertificateLoader.LoadPkcs12(conClave.Export(X509ContentType.Pkcs12), null));
+    }
+
     // ---------- HTTP(S) ----------
+
+    [TestMethod]
+    [Timeout(180_000, CooperativeCancellation = true)]
+    // Git para Windows usa el almacén del sistema (schannel) y no lee http.sslCAInfo; el servicio se despliega en Linux.
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task Sec005_ConUnaAutoridadPropiaClonaPublicaYDescargaLfsPorHttps()
+    {
+        var (autoridad, certificado) = Certificados();
+        using (certificado)
+        {
+            await using var servidor = await ServidorGit.IniciarAsync(_raiz.FullName, certificado);
+            Fichero("git-default.token", $"{Usuario}:{Secreto}");
+            var sinAutoridad = Assert.Throws<IOException>(() => Abrir("x", servidor.Url));
+            Assert.IsNotNull(GitCredentials.CertificateProblem(sinAutoridad.Message), sinAutoridad.Message);
+            Assert.AreEqual(0, servidor.Peticiones, "La credencial no se envía sin verificar el certificado.");
+
+            Fichero("git-default.crt", autoridad);
+            await ComprobarIdaYVueltaAsync(servidor, servidor.Url);
+        }
+    }
 
     [TestMethod]
     [Timeout(180_000, CooperativeCancellation = true)]
@@ -317,7 +391,7 @@ public sealed class GitCredentialsTests
         internal string Cabeza() => ReadingInstallation.Git(Repositorio, "rev-parse", "refs/heads/main").Trim();
         internal byte[] Objeto(string oid) => File.ReadAllBytes(Path.Combine(_raiz, "lfs", oid));
 
-        private ServidorGit(string raiz)
+        private ServidorGit(string raiz, X509Certificate2? certificado)
         {
             _raiz = Directory.CreateDirectory(Path.Combine(raiz, "servidor")).FullName;
             Directory.CreateDirectory(Path.Combine(_raiz, "lfs"));
@@ -329,17 +403,24 @@ public sealed class GitCredentialsTests
             new VaultRepository(semilla).Create("personal", "es");
             ReadingInstallation.Git(semilla, "push", "--quiet", Repositorio, "HEAD:refs/heads/main");
 
-            Origen = $"http://127.0.0.1:{PuertoLibre()}";
+            var puerto = PuertoLibre();
+            Origen = $"{(certificado is null ? "http" : "https")}://127.0.0.1:{puerto}";
             var builder = WebApplication.CreateSlimBuilder();
             builder.Logging.ClearProviders();
-            builder.WebHost.UseUrls(Origen);
+            builder.WebHost.UseKestrelHttpsConfiguration().ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, puerto, escucha =>
+            {
+                if (certificado is not null)
+                {
+                    escucha.UseHttps(certificado);
+                }
+            }));
             _app = builder.Build();
             _app.Run(AtenderAsync);
         }
 
-        internal static async Task<ServidorGit> IniciarAsync(string raiz)
+        internal static async Task<ServidorGit> IniciarAsync(string raiz, X509Certificate2? certificado = null)
         {
-            var servidor = new ServidorGit(raiz);
+            var servidor = new ServidorGit(raiz, certificado);
             await servidor._app.StartAsync();
             return servidor;
         }

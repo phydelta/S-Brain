@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using SBrain.Vault;
 
@@ -9,14 +11,23 @@ internal static class GitCredentials
     private const string Default = "default";
 
     // Respuestas de git, ssh, curl y git-lfs cuando el remoto no acepta la credencial o git no tiene ninguna. Un
-    // «Repository not found» no está: GitHub lo devuelve también si el repositorio no existe.
+    // «Repository not found» no está: GitHub y Gitea lo devuelven también si el repositorio no existe.
     private static readonly string[] Rejections =
     [
         "Authentication failed", "Authentication required", "Authorization error", "Invalid username or password",
         "Invalid username or token", "could not read Username", "could not read Password", "Permission denied (",
         "returned error: 401", "returned error: 403",
         // Clave SSH aceptada pero sin permiso de escritura: solo falla la publicación.
-        "marked as read only", "ERROR: Permission to "
+        "marked as read only", "ERROR: Permission to ",
+        // Lo mismo en Gitea, que también responde así a un token sin permiso, y su rechazo de una clave de otro repositorio.
+        "User permission denied for writing", "has no \"write\" permission for", "has no \"read\" permission for"
+    ];
+
+    // Respuestas de git (OpenSSL y GnuTLS) y de git-lfs.
+    private static readonly string[] CertificateErrors =
+    [
+        "SSL certificate problem", "certificate verification failed", "failed to verify certificate",
+        "certificate subject name"
     ];
 
     /// <summary>Acceso al remoto con el fichero de su credencial, que git lee en cada conexión; <c>null</c> si el remoto no
@@ -41,6 +52,12 @@ internal static class GitCredentials
             var origin = new Uri(repository.Remote).GetLeftPart(UriPartial.Authority);
             configuration.Add(new($"credential.{origin}.helper", TokenHelper(file)));
         }
+        // También con SSH: los objetos LFS viajan por HTTPS al servidor que indica el remoto.
+        var authority = Path.Combine(secrets, AuthorityFileName(repository.Credential ?? Default));
+        if (File.Exists(authority))
+        {
+            configuration.Add(new("http.sslCAInfo", ShellPath(authority)));
+        }
         return new(configuration, () => Problem(repository, secrets), text => Redact(text, file, protocol));
     }
 
@@ -56,6 +73,10 @@ internal static class GitCredentials
         if (name.AsSpan().ContainsAny('/', '\\') || name.Any(char.IsControl))
         {
             return $"Credencial «{name}»: el nombre no es válido.";
+        }
+        if (AuthorityProblem(Read(Path.Combine(secretsDirectory, AuthorityFileName(name)))) is { } authority)
+        {
+            return $"Credencial «{name}»: {authority}";
         }
         var key = Read(Path.Combine(secretsDirectory, FileName(name, RemoteProtocol.Ssh)));
         var token = Read(Path.Combine(secretsDirectory, FileName(name, RemoteProtocol.Http)));
@@ -92,6 +113,37 @@ internal static class GitCredentials
             ? "La clave del servidor SSH no figura en known_hosts o no coincide."
             : null;
 
+    /// <summary>Motivo si no se pudo verificar el certificado del servidor HTTPS (SEC-005), o <c>null</c>.</summary>
+    internal static string? CertificateProblem(string? gitError) => gitError is not null &&
+        CertificateErrors.Any(text => gitError.Contains(text, StringComparison.OrdinalIgnoreCase))
+            ? "No se puede verificar el certificado HTTPS del servidor git. Si usa una autoridad propia, falta su fichero .crt o no es el correcto."
+            : null;
+
+    private static string? AuthorityProblem((FileState State, string? Text) file)
+    {
+        if (file.State != FileState.Readable)
+        {
+            return file.State == FileState.Missing ? null : "no se puede leer su fichero .crt.";
+        }
+        var certificates = new X509Certificate2Collection();
+        try
+        {
+            certificates.ImportFromPem(file.Text);
+            return certificates.Count != 0 ? null : "su fichero .crt no contiene ningún certificado PEM.";
+        }
+        catch (CryptographicException)
+        {
+            return "su fichero .crt no es un certificado PEM válido.";
+        }
+        finally
+        {
+            foreach (var certificate in certificates)
+            {
+                certificate.Dispose();
+            }
+        }
+    }
+
     private static RemoteProtocol? Protocol(string remote)
     {
         if (Uri.TryCreate(remote, UriKind.Absolute, out var uri))
@@ -108,6 +160,8 @@ internal static class GitCredentials
 
     private static string FileName(string name, RemoteProtocol protocol) =>
         $"git-{name}.{(protocol == RemoteProtocol.Ssh ? "key" : "token")}";
+
+    private static string AuthorityFileName(string name) => $"git-{name}.crt";
 
     private static string SshCommand(string key, string knownHosts) =>
         $"ssh -F none -i {Quote(ShellPath(key))} -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes " +

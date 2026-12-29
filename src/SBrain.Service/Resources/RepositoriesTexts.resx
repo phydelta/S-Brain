@@ -37,7 +37,6 @@
   <data name="Value_None" xml:space="preserve"><value>Ninguno</value></data>
   <data name="Value_Unpublished" xml:space="preserve"><value>{0}, el más antiguo desde hace {1} min</value></data>
   <data name="Transport_Encrypted" xml:space="preserve"><value>Transporte cifrado</value></data>
-  <data name="Transport_Plain" xml:space="preserve"><value>La credencial y el contenido viajan sin cifrar (http://).</value></data>
   <data name="Warn_Pending" xml:space="preserve"><value>Hay cambios sin publicar desde hace más de 10 minutos.</value></data>
   <data name="Warn_Stopped" xml:space="preserve"><value>La sincronización está detenida.</value></data>
   <data name="Create_Title" xml:space="preserve"><value>Crear un vault</value></data>

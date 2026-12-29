@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 2.3.1 |
+| Versión | 3.0.0 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -55,6 +55,7 @@
 | 2.2.1 | 2026-12-19 | Las ramas de cambio de la especificación se llaman `spec/issue-<nº>-<tema>`, igual que el resto de ramas del repositorio (§0.3). | #65 |
 | 2.3.0 | 2026-12-27 | La web avisa también cuando todavía no se ha hecho ninguna copia del estado (UI-003, NFR-032). | #58 |
 | 2.3.1 | 2026-12-27 | El grafo local de una página y el autocompletado de enlaces y citas del editor se adelantan a v0.1. Su compromiso sigue siendo v1 y ningún requisito cambia de significado (notas en UI-027, UI-035 y UI-036, y en el Anexo B). | #47 |
+| 3.0.0 | 2026-12-29 | Gitea se admite, junto a GitHub, como proveedor de los repositorios de contenido (ALC-015, ALC-016, REPO-006, BIN-010, SEC-007, SEC-025, NFR-030, DEP-012, DEP-013, DEP-051). Cambio incompatible: los remotos `http://` dejan de admitirse, como ya hacía el código, y con ellos su aviso (REPO-007, SEC-005, UI-055). El servicio verifica el certificado de los remotos HTTPS y admite una autoridad de certificación propia por credencial (SEC-005, DEP-023). ADR-0123 sustituye a ADR-0116 en lo relativo al proveedor. | #92 |
 
 ### 0.2 Versionado
 
@@ -91,7 +92,7 @@ Decisiones que acotan el alcance:
 [ADR-0004](adr/0004-acceso-solo-lan-vpn.md) (acceso solo por LAN/VPN),
 [ADR-0005](adr/0005-llm-solo-desde-claude-code.md) (operaciones con LLM solo desde Claude Code),
 [ADR-0006](adr/0006-sistema-mono-usuario.md) (mono-usuario),
-[ADR-0116](adr/0116-github-como-remoto-de-contenido.md) (repositorios de contenido en GitHub),
+[ADR-0123](adr/0123-gitea-como-proveedor-de-contenido.md) (repositorios de contenido en GitHub o Gitea),
 [ADR-0012](adr/0012-gestion-de-repos-y-vaults.md) (gestión de repos y vaults).
 
 Esta sección no presupone ninguna arquitectura de componentes. Habla de "el sistema" en su conjunto; el reparto entre componentes se define en §5.1.
@@ -228,21 +229,21 @@ El sistema **NO DEBE** ofrecer gestión de varios usuarios humanos (cuentas, rol
 
 *Notas:* el acceso del único propietario se protege con una contraseña y una sesión en la web (§10.3).
 
-#### ALC-015 — Repositorios de contenido en GitHub
+#### ALC-015 — Repositorios de contenido en GitHub o Gitea
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0116; migración a GitHub | Inspección | Aprobado |
+| DEBE | v0 | ADR-0116; migración a GitHub; ADR-0123 | Inspección | Aprobado |
 
-En v1, todos los repositorios de contenido **DEBEN** estar alojados en GitHub. El sistema **DEBE** respetar la visibilidad configurada en cada repositorio y **NO DEBE** asumir que un repositorio es público.
+En v1, cada repositorio de contenido **DEBE** estar alojado en GitHub o en un servidor Gitea. Una instalación **PUEDE** tener repositorios en los dos. El sistema **DEBE** respetar la visibilidad configurada en cada repositorio y **NO DEBE** asumir que un repositorio es público.
 
 #### ALC-016 — Otros proveedores no bloqueados
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBERÍA | v0 | ADR-0116; Gitea \#2 (histórico) | Análisis | Aprobado |
+| DEBERÍA | v0 | ADR-0116; Gitea \#2 (histórico); ADR-0123 | Análisis | Aprobado |
 
-El modelo de configuración de repositorios **DEBERÍA** admitir otros proveedores git en el futuro sin cambiar el formato de la configuración.
+El modelo de configuración de repositorios **DEBERÍA** admitir más proveedores git en el futuro sin cambiar el formato de la configuración.
 
 #### ALC-017 — Crear un vault
 
@@ -304,7 +305,7 @@ Lo siguiente queda fuera de v1, pero la arquitectura **no debe impedirlo** más 
 |---|---|
 | Agentes distintos de Claude Code local; conectores remotos (claude.ai, otros LLM, API pública) | ADR-0003 |
 | Acceso desde internet | ADR-0004 |
-| Repositorios en otros proveedores, repositorios compartidos y agente invitado | ADR-0116 |
+| Repositorios en proveedores distintos de GitHub y Gitea, repositorios compartidos y agente invitado | ADR-0116, ADR-0123 |
 | Mover un vault entre repositorios como función del sistema | ADR-0012 |
 
 ### 1.3 Audiencia
@@ -415,7 +416,7 @@ Muestra el sistema como una caja negra con sus actores (§4.1). Los componentes 
 flowchart LR
     P([Propietario]) -- "web: consulta, edita,<br/>revisa propuestas,<br/>resuelve conflictos" --> S
     C([Claude Code local]) -- "MCP: ingest, query,<br/>lint, escritura o propuesta" --> S
-    S[[S-Brain]] -- "git + LFS: pull / push" --> G[(GitHub:<br/>repos de contenido)]
+    S[[S-Brain]] -- "git + LFS: pull / push" --> G[(GitHub o Gitea:<br/>repos de contenido)]
     T([Procesos automáticos]) -. "lint determinista,<br/>sincronización, reindexado" .-> S
     E([Edición externa:<br/>editor + git]) -- "git push" --> G
 ```
@@ -559,8 +560,8 @@ Los actores y casos de uso no presuponen ninguna arquitectura de componentes (§
 |---|---|---|---|---|
 | **Propietario** | Humano, primario | Web | Único usuario humano (ADR-0006). Consulta, crea y edita contenido, sube fuentes, revisa propuestas y resuelve conflictos. Como **revisor de propuestas** no es un actor distinto, sino un rol del propietario. || v0 |
 | **Claude Code** | Agente de confianza, primario | MCP (stdio, local) | Único agente en v1 (ADR-0003). Es el único actor con LLM (ADR-0005): ejecuta ingest, query y lint semántico. Escribe de forma directa o mediante propuesta según §9. || v0 |
-| **Procesos automáticos** | Sistema, primario | Interno | Procesos deterministas sin intervención humana (ADR-0116): lint determinista periódico, sincronización con GitHub y reindexado. Nunca invocan un LLM. || v0 |
-| **GitHub** | Sistema externo, secundario | git + LFS | Aloja los repositorios de contenido (ADR-0116). No ejecuta lógica de S-Brain. || v0 |
+| **Procesos automáticos** | Sistema, primario | Interno | Procesos deterministas sin intervención humana (ADR-0116): lint determinista periódico, sincronización con el proveedor git y reindexado. Nunca invocan un LLM. || v0 |
+| **Proveedor git** (GitHub o Gitea) | Sistema externo, secundario | git + LFS | Aloja los repositorios de contenido (ADR-0123). No ejecuta lógica de S-Brain. || v0 |
 | **Edición externa** | Humano, secundario | git (fuera del sistema) | El propietario modificando el contenido con un editor y git, sin pasar por el sistema (ALC-012). Sus cambios llegan por sincronización. || v0 |
 | Agente invitado | Agente no confiable | MCP | Agente con acceso limitado a repos compartidos. | Fuera de v1 (ADR-0116) |
 | Conector remoto | Agente | MCP remoto / API | claude.ai, otros LLM, scripts. | Fuera de v1 (ADR-0003) |
@@ -581,7 +582,7 @@ El sistema **DEBE** ejecutar el lint determinista de forma periódica sin interv
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0116; Gitea \#2 (histórico) | Test | Aprobado |
 
-El sistema **DEBE** incorporar sin intervención humana los cambios que aparezcan en los repositorios de GitHub, vengan de donde vengan.
+El sistema **DEBE** incorporar sin intervención humana los cambios que aparezcan en los repositorios remotos, vengan de donde vengan.
 
 *Notas:* mecánica en §11.3 (SYNC-008 a SYNC-023); latencia máxima en NFR-012.
 
@@ -591,7 +592,7 @@ El sistema **DEBE** incorporar sin intervención humana los cambios que aparezca
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0116; Gitea \#2 (histórico) | Test | Aprobado |
 
-Todo cambio confirmado en el sistema **DEBE** publicarse en el repositorio de GitHub correspondiente sin intervención humana.
+Todo cambio confirmado en el sistema **DEBE** publicarse en el repositorio remoto correspondiente sin intervención humana.
 
 #### ALC-036 — Reindexado automático
 
@@ -690,7 +691,7 @@ El propietario **DEBE** poder registrar una fuente nueva en un vault desde la we
 | CU-09 | Proponer un cambio | Claude Code | MCP |
 | CU-10 | Revisar una propuesta | Propietario | Web |
 | CU-11 | Resolver un conflicto | Propietario | Web |
-| CU-12 | Sincronizar con GitHub | Procesos automáticos | git |
+| CU-12 | Sincronizar con el proveedor git | Procesos automáticos | git |
 | CU-13 | Crear un vault | Propietario | Web (ADR-0061) |
 
 Fuera de los casos de uso, como procedimientos de operación (§6.1.6, DEP-042): **añadir un repositorio** (ALC-018) y **mover un vault a otro repositorio** (ALC-019).
@@ -826,7 +827,7 @@ Fuera de los casos de uso, como procedimientos de operación (§6.1.6, DEP-042):
 #### CU-11 — Resolver un conflicto
 
 - **Actor:** propietario.
-- **Precondición:** el sistema ha detectado dos cambios concurrentes sobre la misma página (ALC-041), venidos de la web, de MCP o de GitHub.
+- **Precondición:** el sistema ha detectado dos cambios concurrentes sobre la misma página (ALC-041), venidos de la web, de MCP o del remoto.
 - **Flujo principal:**
   1. El sistema conserva las dos versiones y señala el conflicto en la web.
   2. El propietario ve las versiones enfrentadas.
@@ -834,7 +835,7 @@ Fuera de los casos de uso, como procedimientos de operación (§6.1.6, DEP-042):
   4. El sistema valida, confirma y publica la versión resultante.
 - **Requisitos:** ALC-041, ALC-042, ALC-043. Detalle en §11.4 (SYNC-024 a SYNC-036).
 
-#### CU-12 — Sincronizar con GitHub
+#### CU-12 — Sincronizar con el proveedor git
 
 - **Actor:** procesos automáticos.
 - **Flujo principal:**
@@ -843,7 +844,7 @@ Fuera de los casos de uso, como procedimientos de operación (§6.1.6, DEP-042):
   3. Actualiza el índice de búsqueda (ALC-036).
 - **Alternativos:**
   - 1a. Un cambio remoto choca con uno local: sigue CU-11.
-  - 1b. GitHub no está disponible: el sistema sigue funcionando con el contenido local, reintenta más tarde y muestra al propietario que hay cambios sin publicar (SYNC-017, SYNC-018, SYNC-023).
+  - 1b. El remoto no está disponible: el sistema sigue funcionando con el contenido local, reintenta más tarde y muestra al propietario que hay cambios sin publicar (SYNC-017, SYNC-018, SYNC-023).
 - **Requisitos:** ALC-034, ALC-035, ALC-036.
 
 #### CU-13 — Crear un vault
@@ -885,12 +886,12 @@ flowchart LR
         N --> X["Auxiliares<br/>(p. ej. validador de Mermaid)"]
     end
     N --> D[("Volumen de datos:<br/>clones, .kb/ y SQLite")]
-    N -- "git + LFS" --> G[(GitHub)]
+    N -- "git + LFS" --> G[(GitHub o Gitea)]
 ```
 
 | Componente | Dónde corre | Qué hace | Qué no hace |
 |---|---|---|---|
-| Servicio | Servidor del propietario, en la LAN | Aloja la web, la API, el núcleo y los procesos automáticos; mantiene los clones; guarda el estado del sistema; publica en GitHub | Invocar LLM (ADR-0005) |
+| Servicio | Servidor del propietario, en la LAN | Aloja la web, la API, el núcleo y los procesos automáticos; mantiene los clones; guarda el estado del sistema; publica en el remoto | Invocar LLM (ADR-0005) |
 | Núcleo del vault | Dentro del servicio | Toda la lógica del dominio (DEP-010) | Depender de la web o de la API |
 | Web | Dentro del servicio | Interfaz del propietario (§8.3) | Llamar a la API HTTP: usa el núcleo en proceso |
 | API | Dentro del servicio | Operaciones para el proceso MCP y futuros clientes (§8.1) | Lógica propia: delega en el núcleo |
@@ -1145,7 +1146,7 @@ El ecosistema .NET de MCP e IA cambia rápido (estado a noviembre de 2026 en ADR
 ### 6.1 Repositorios, vaults y `config/repos.yaml`
 
 Decisiones que acotan esta sección:
-[ADR-0116](adr/0116-github-como-remoto-de-contenido.md) (repos de contenido solo en GitHub en v1),
+[ADR-0123](adr/0123-gitea-como-proveedor-de-contenido.md) (repos de contenido en GitHub o Gitea),
 [ADR-0012](adr/0012-gestion-de-repos-y-vaults.md) (gestión de repos y vaults),
 [ADR-0014](adr/0014-vaults-descubiertos-por-marcador.md) (los vaults se descubren por un marcador),
 [ADR-0015](adr/0015-configuracion-de-repos-por-instalacion.md) (la configuración de repositorios es un fichero de la instalación),
@@ -1226,9 +1227,9 @@ Cada repositorio **DEBE** tener un identificador `id` único en la instalación,
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | Borrador §4.1; ADR-0116; ALC-015; ALC-016; Gitea \#4 (histórico) | Test | Aprobado |
+| DEBE | v0 | Borrador §4.1; ADR-0116; ALC-015; ALC-016; Gitea \#4 (histórico); ADR-0123 | Test | Aprobado |
 
-Cada repositorio **DEBE** declarar su proveedor en el campo `provider`. En v1 el único valor admitido es `github`.
+Cada repositorio **DEBE** declarar su proveedor en el campo `provider`. En v1 los valores admitidos son `github` y `gitea`.
 
 *Notas:* añadir otro proveedor (ALC-016) amplía los valores admitidos sin cambiar la estructura del fichero.
 
@@ -1236,11 +1237,11 @@ Cada repositorio **DEBE** declarar su proveedor en el campo `provider`. En v1 el
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | Borrador §4.1; Gitea \#4 (histórico) | Test | Aprobado |
+| DEBE | v0 | Borrador §4.1; Gitea \#4 (histórico); ADR-0123 | Test | Aprobado |
 
-Cada repositorio **DEBE** declarar en el campo `remote` la URL git de su remoto, en forma `ssh://`, `https://`, `http://` o `usuario@servidor:ruta`.
+Cada repositorio **DEBE** declarar en el campo `remote` la URL git de su remoto, en forma `ssh://`, `https://` o `usuario@servidor:ruta`. El sistema **DEBE** rechazar un remoto `http://`, con un error que lo explique.
 
-*Notas:* con un remoto `http://`, el sistema avisa de que la credencial y el contenido viajan sin cifrar (SEC-005). Con SSH, verifica la clave del servidor (SEC-006).
+*Notas:* `http://` enviaría la credencial y el contenido sin cifrar (SEC-005). Con SSH, verifica la clave del servidor (SEC-006).
 
 #### REPO-008 — Rama
 
@@ -1258,7 +1259,7 @@ Cada repositorio **PUEDE** declarar en el campo `branch` la rama con la que trab
 
 Cada repositorio **PUEDE** indicar en el campo `credential` el nombre de la credencial con la que el sistema accede a su remoto. Si no lo indica, el sistema **DEBE** usar la credencial por defecto de la instalación.
 
-*Notas:* la credencial por defecto se llama `default` (SEC-024). Los tipos de credencial están en §10.5 y dónde se guardan, en §10.6. En v1 basta en principio con una credencial de mínimo privilegio para GitHub (ADR-0116).
+*Notas:* la credencial por defecto se llama `default` (SEC-024). Los tipos de credencial están en §10.5 y dónde se guardan, en §10.6. En v1 basta en principio con una credencial de mínimo privilegio por servidor (SEC-025).
 
 #### REPO-010 — Sin secretos en la configuración
 
@@ -1311,8 +1312,9 @@ repos:
     branch: main            # opcional; por defecto main
     credential: github-kb    # opcional; por defecto, la credencial de la instalación
   - id: kb-trabajo
-    remote: https://github.com/phydelta/kb-trabajo.git
-    provider: github
+    remote: https://gitea.example.com/phydelta/kb-trabajo.git
+    provider: gitea
+    credential: gitea-kb
 ```
 
 | Campo | Tipo | Obligatorio | Valores | Requisito |
@@ -1320,8 +1322,8 @@ repos:
 | `version` | entero | Sí | `1` | REPO-004 |
 | `repos` | lista | Sí | Al menos un repositorio | REPO-001 |
 | `repos[].id` | texto | Sí | `^[a-z0-9]+(-[a-z0-9]+)*$`, 1–64 caracteres, único | REPO-005 |
-| `repos[].remote` | texto | Sí | URL git (`ssh://`, `https://`, `http://`, `usuario@servidor:ruta`) | REPO-007, REPO-010 |
-| `repos[].provider` | texto | Sí | `github` | REPO-006 |
+| `repos[].remote` | texto | Sí | URL git (`ssh://`, `https://`, `usuario@servidor:ruta`) | REPO-007, REPO-010 |
+| `repos[].provider` | texto | Sí | `github` o `gitea` | REPO-006 |
 | `repos[].branch` | texto | No | Nombre de rama; por defecto `main` | REPO-008 |
 | `repos[].credential` | texto | No | Nombre de una credencial (§10) | REPO-009 |
 
@@ -1358,9 +1360,9 @@ Esquema formal (JSON Schema 2020-12). La unicidad de `id` y la ausencia de crede
         "id": { "$ref": "#/$defs/id" },
         "remote": {
           "type": "string",
-          "pattern": "^((ssh|https?)://\\S+|[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:\\S+)$"
+          "pattern": "^((ssh|https)://\\S+|[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:\\S+)$"
         },
-        "provider": { "enum": ["github"] },
+        "provider": { "enum": ["github", "gitea"] },
         "branch": { "type": "string", "minLength": 1, "default": "main" },
         "credential": { "type": "string", "minLength": 1 }
       }
@@ -1537,7 +1539,7 @@ Al crear un vault (CU-13), el sistema **DEBE** crear en el repositorio indicado 
 Por el ADR-0012, añadir y retirar repositorios y mover vaults son procedimientos, no funciones del sistema. Aquí se definen sus pasos; el manual de operación los recoge (DEP-042).
 
 **Añadir un repositorio** (ALC-018, REPO-011):
-1. Crear el repositorio en la cuenta de GitHub del propietario (puede estar vacío o tener ya vaults).
+1. Crear el repositorio en GitHub o Gitea, en la cuenta del propietario (puede estar vacío o tener ya vaults).
 2. Dar acceso a la credencial que vaya a usar (SEC-023, SEC-025); por ejemplo, añadir la cuenta de máquina del sistema como colaboradora con escritura.
 3. Añadir su entrada en `repos.yaml` y aplicar el cambio.
 4. El sistema obtiene el repositorio y descubre sus vaults. Si alguno choca con un nombre existente, aplica REPO-020.
@@ -1550,7 +1552,7 @@ Por el ADR-0012, añadir y retirar repositorios y mover vaults son procedimiento
 1. Extraer el historial del vault, conservando la carpeta como carpeta de primer nivel: `git filter-repo --path <vault>/` sobre una copia del repositorio de origen. No se usa `--subdirectory-filter`, que dejaría el vault en la raíz (REPO-014).
 2. Borrar la carpeta del vault en el repositorio de origen, con un commit, y publicarlo. El vault deja de estar disponible.
 3. Publicar la historia extraída en el repositorio de destino:
-   - si el destino es un repositorio nuevo, crearlo en GitHub, publicar en él y añadirlo a `repos.yaml` (como en "Añadir un repositorio");
+   - si el destino es un repositorio nuevo, crearlo en GitHub o Gitea, publicar en él y añadirlo a `repos.yaml` (como en "Añadir un repositorio");
    - si el destino ya está configurado, integrar en él la historia extraída y publicarla.
 4. El vault vuelve a estar disponible con el mismo nombre. Los enlaces y referencias a él siguen siendo válidos (REPO-017).
 
@@ -1575,7 +1577,7 @@ Fuera de alcance en v1 (no descartado), por el ADR-0016:
 | Punto | Comentario |
 |---|---|
 | Vistas por consumidor (qué repos o vaults ve cada uno) | Llegaría con el agente invitado (ADR-0116), como versión 2 del formato. Un consumidor no confiable recibiría una vista filtrada, nunca la configuración global. |
-| Campo `visibility` del borrador | Sin uso en v1: la visibilidad es una propiedad del repositorio en GitHub, no una vista del sistema. Los repositorios privados y públicos pueden coexistir. |
+| Campo `visibility` del borrador | Sin uso en v1: la visibilidad es una propiedad del repositorio en su proveedor, no una vista del sistema. Los repositorios privados y públicos pueden coexistir. |
 | Opciones de clon (sparse checkout, partial clone, LFS sin binarios) | No se declaran en la configuración. Si hacen falta, son detalle interno del clon del servicio (ARQ-005). |
 
 ### 6.2 Estructura de un vault y nombres de página
@@ -2540,7 +2542,7 @@ Al abrir la carpeta de un vault como vault de Obsidian, sin plugins, los wikilin
 ### 6.5 Binarios de `raw/`
 
 Decisiones que acotan esta sección:
-[ADR-0116](adr/0116-github-como-remoto-de-contenido.md) (repositorios de contenido solo en GitHub en v1),
+[ADR-0123](adr/0123-gitea-como-proveedor-de-contenido.md) (repositorios de contenido en GitHub o Gitea),
 [ADR-0024](adr/0024-cite-key-es-el-nombre-de-la-fuente.md) (la cite-key es el nombre de la fuente),
 [ADR-0026](adr/0026-binarios-de-raw-en-git-lfs.md) (`raw/` en Git LFS, salvo formatos de texto),
 [ADR-0027](adr/0027-retirar-fuentes-sin-sustitucion.md) (una fuente se puede retirar con aviso, pero no sustituir).
@@ -2633,7 +2635,7 @@ Todo fichero que el sistema registre en `raw/` **DEBE** tener una extensión de 
 
 *Notas:* la extensión indica el formato de la fuente. El sistema admite cualquier formato; la web previsualiza imágenes, formatos de texto y PDF (UI-031). Al subir un fichero, la extensión se pasa a minúsculas al derivar su nombre (VAULT-021).
 
-#### 6.5.2 Entornos y GitHub
+#### 6.5.2 Entornos y proveedor git
 
 #### BIN-007 — `git-lfs` disponible
 
@@ -2663,15 +2665,15 @@ El sistema **PUEDE** mantener sus clones sin descargar los objetos LFS y obtener
 
 *Notas:* es un detalle interno del clon del servicio (ARQ-005). Las comprobaciones de inmutabilidad (VAULT-024) y de duplicados (BIN-012) no necesitan el objeto: basta con el hash del puntero.
 
-#### BIN-010 — LFS en GitHub
+#### BIN-010 — LFS en el proveedor
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | Borrador §5.1; ADR-0026; Gitea \#8 (histórico) | Test | Aprobado |
+| DEBE | v0 | Borrador §5.1; ADR-0026; Gitea \#8 (histórico); ADR-0123 | Test | Aprobado |
 
-Si GitHub rechaza un objeto LFS al publicar (por ejemplo, porque LFS no está habilitado o se supera su límite), el sistema **DEBE** mostrar el error al propietario y **DEBE** mantener el cambio como pendiente de publicar (ALC-035).
+Si el remoto rechaza un objeto LFS al publicar (por ejemplo, porque LFS no está habilitado o se supera su límite), el sistema **DEBE** mostrar el error al propietario y **DEBE** mantener el cambio como pendiente de publicar (ALC-035).
 
-*Notas:* GitHub ofrece LFS según los límites del plan de la cuenta. El despliegue **DEBE** comprobar el acceso de la credencial a LFS y documentar sus cuotas como requisito operativo (DEP-051).
+*Notas:* GitHub ofrece LFS según los límites del plan de la cuenta; en Gitea lo activa y lo limita quien administra el servidor. El despliegue **DEBE** comprobar el acceso de la credencial a LFS y documentar sus límites como requisito operativo (DEP-051).
 
 #### 6.5.3 Registro de fuentes
 
@@ -2735,14 +2737,14 @@ El sistema **NO DEBE** ofrecer ninguna operación que cambie el contenido de una
 
 El sistema **NO DEBE** reescribir el historial de git para purgar una fuente retirada.
 
-*Notas:* el objeto LFS de una fuente retirada sigue en el servidor. Eliminarlo del todo (reescribir el historial y limpiar el almacenamiento LFS de GitHub) es un procedimiento manual de operación (DEP-042).
+*Notas:* el objeto LFS de una fuente retirada sigue en el servidor. Eliminarlo del todo (reescribir el historial y limpiar el almacenamiento LFS del proveedor) es un procedimiento manual de operación (DEP-042).
 
 #### 6.5.5 Fuera de alcance en v1
 
 | Punto | Comentario |
 |---|---|
 | Almacenamiento de objetos externo (MinIO, S3) | ADR-0026. |
-| Política LFS para otros proveedores | Sin repositorios fuera de GitHub en v1 (ADR-0116). |
+| Política LFS para otros proveedores | Sin repositorios fuera de GitHub y Gitea en v1 (ADR-0123). |
 | Límite de tamaño por vault | Se vigila con las señales de escala (NFR-019). |
 | Purgar una fuente desde el sistema | Procedimiento manual (ADR-0027). |
 | Registrar una fuente a partir de una URL | El sistema no descarga URLs en v1 (ADR-0040, ING-005). |
@@ -4253,7 +4255,7 @@ Antes de confirmar o proponer nada, el sistema **DEBE** validar el conjunto ente
 
 El sistema **NO DEBE** confirmar, proponer ni publicar solo una parte de un conjunto de cambios. Si la confirmación falla a mitad, **DEBE** dejar el repositorio como estaba antes del conjunto.
 
-*Notas:* que falle la publicación en GitHub no es un fallo de la confirmación: el commit queda completo y pendiente de publicar (ALC-035, BIN-010).
+*Notas:* que falle la publicación en el remoto no es un fallo de la confirmación: el commit queda completo y pendiente de publicar (ALC-035, BIN-010).
 
 #### ING-030 — Un commit por ingest
 
@@ -5240,7 +5242,7 @@ La web **DEBERÍA** mostrar, para cada vault, el número de hallazgos por severi
 | Severidad configurable por vault | La severidad es la del catálogo (LINT-001). Las excepciones cubren casos concretos. |
 | Reglas definidas por el propietario | Catálogo cerrado (LINT-001, LINT-002). |
 | Verificación determinista de los localizadores | LNK-003: el sistema no los interpreta. |
-| Comprobar en GitHub que existen los objetos LFS | Se detecta al leer (BIN-008). |
+| Comprobar en el remoto que existen los objetos LFS | Se detecta al leer (BIN-008). |
 | Notificaciones de hallazgos nuevos | Fuera de v1. La web muestra el estado actual. |
 
 ## 8. Interfaces
@@ -5961,7 +5963,7 @@ Una escritura válida **DEBE** devolver este resultado:
 | `outcome` | `committed` (confirmada), `proposed` (guardada como propuesta, §9) o `conflict` (conservada como conflicto para el propietario, ING-032, SYNC-006). |
 | `commit` | Con `committed`: el commit. |
 | `version` | Con `committed`: la versión del vault tras el commit. |
-| `published` | Con `committed`: si ya está publicada en GitHub. |
+| `published` | Con `committed`: si ya está publicada en el remoto. |
 | `proposal` | Con `proposed`: identificador de la propuesta. |
 | `conflict` | Con `conflict`: identificador del conflicto. |
 | `findings` | Hallazgos deterministas nuevos sobre los ficheros escritos (formato LINT-005). **DEBERÍA** incluirse con `committed`. |
@@ -6698,7 +6700,7 @@ Para crear un vault, la web **DEBE** pedir el repositorio (entre los configurado
 |---|---|---|---|---|
 | DEBE | v0 | REPO-013; SEC-005; SEC-030; CU-12; Gitea \#20 (histórico) | Demo | Aprobado |
 
-La web **DEBE** mostrar, para cada repositorio configurado: su identificador, su remoto (sin credenciales, SEC-028), su rama, sus vaults, la fecha de la última sincronización correcta, los commits sin publicar, el último error y los avisos de SEC-005.
+La web **DEBE** mostrar, para cada repositorio configurado: su identificador, su remoto (sin credenciales, SEC-028), su rama, sus vaults, la fecha de la última sincronización correcta, los commits sin publicar y el último error, incluido el de un certificado no verificado (SEC-005).
 
 #### UI-056 — Sincronizar ahora
 
@@ -7067,7 +7069,7 @@ Mientras el repositorio de un vault no esté disponible (REPO-013), el sistema *
 | Restricciones de lectura por vault | REPO-022, ADR-0016. |
 | Editar una propuesta antes de aprobarla | ADR-0065. |
 | Caducidad automática de propuestas | ADR-0066. |
-| Propuestas como ramas o pull requests de GitHub | ADR-0064. |
+| Propuestas como ramas o pull requests del proveedor | ADR-0064. |
 | Que un agente retire sus propias propuestas | El propietario las rechaza. Se puede añadir con una versión menor del contrato MCP. |
 | Aprobación parcial de una propuesta | Una operación se aprueba entera (ING-029). |
 | Política por carpeta o por etiqueta | Solo por operación y por tipo de página (PERM-006, PERM-007). |
@@ -7078,7 +7080,7 @@ Decisiones que acotan esta sección:
 [ADR-0004](adr/0004-acceso-solo-lan-vpn.md) (acceso solo por LAN/VPN),
 [ADR-0005](adr/0005-llm-solo-desde-claude-code.md) (el servidor no invoca LLM ni guarda claves de LLM),
 [ADR-0006](adr/0006-sistema-mono-usuario.md) (sistema mono-usuario),
-[ADR-0116](adr/0116-github-como-remoto-de-contenido.md) (repositorios de contenido en GitHub),
+[ADR-0123](adr/0123-gitea-como-proveedor-de-contenido.md) (repositorios de contenido en GitHub o Gitea),
 [ADR-0015](adr/0015-configuracion-de-repos-por-instalacion.md) (`repos.yaml` sin secretos),
 [ADR-0063](adr/0063-sin-permisos-por-cliente-en-v1.md) (el actor lo da el canal y su credencial),
 [ADR-0067](adr/0067-servicio-central-unico.md) (servicio central único),
@@ -7091,13 +7093,13 @@ Decisiones que acotan esta sección:
 [ADR-0077](adr/0077-sin-cifrado-del-contenido.md) (sin cifrado propio del contenido),
 [ADR-0078](adr/0078-sin-clasificacion-de-vaults-en-v1.md) (sin clasificación entre vaults en v1).
 
-Esta sección fija cómo se protege el sistema: la red y el cifrado del transporte, cómo se identifican el propietario y el agente, dónde están y cómo se usan las credenciales de GitHub y los demás secretos, qué se hace frente al contenido malicioso y qué queda registrado.
+Esta sección fija cómo se protege el sistema: la red y el cifrado del transporte, cómo se identifican el propietario y el agente, dónde están y cómo se usan las credenciales git y los demás secretos, qué se hace frente al contenido malicioso y qué queda registrado.
 
 ### 10.1 Modelo de amenazas
 
 Esta subsección no es normativa: justifica los requisitos que siguen.
 
-**Activos:** el contenido de los vaults; las credenciales de GitHub; la contraseña del propietario y los tokens de API; los ficheros de la máquina del propietario a los que llega el proceso MCP; la sesión del propietario en el navegador.
+**Activos:** el contenido de los vaults; las credenciales git; la contraseña del propietario y los tokens de API; los ficheros de la máquina del propietario a los que llega el proceso MCP; la sesión del propietario en el navegador.
 
 **Fronteras de confianza:**
 
@@ -7115,7 +7117,7 @@ Esta subsección no es normativa: justifica los requisitos que siguen.
 |---|---|
 | Otro equipo de la LAN usa la web o la API | Autenticación del propietario (§10.3) y del agente (§10.4); redes permitidas (SEC-001). |
 | Escucha del tráfico en la LAN | HTTPS por defecto (SEC-002); remotos git cifrados (SEC-005). |
-| Robo de la credencial de GitHub | Solo en el servicio (SEC-022), en ficheros de secretos (SEC-026), de una cuenta con el mínimo privilegio (SEC-025). |
+| Robo de una credencial git | Solo en el servicio (SEC-022), en ficheros de secretos (SEC-026), de una cuenta con el mínimo privilegio (SEC-025). |
 | Robo de un token de API | Revocación inmediata (SEC-019); no da funciones del propietario (SEC-020). |
 | Una fuente induce al agente a escribir, borrar o filtrar (*prompt injection*) | Contenido declarado como dato (SEC-031 a SEC-033); borrar y retirar en dos pasos (MCP-032); política de propuestas (§9); reglas del vault solo por propuesta (PERM-004); páginas no revisadas (FM-021); historial git para revertir. |
 | El agente saca ficheros de la máquina del propietario | Rutas ocultas rechazadas (SEC-034) y carpetas permitidas (SEC-035). |
@@ -7167,11 +7169,11 @@ Con HTTPS, el proceso MCP **DEBE** verificar el certificado del servicio y el no
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0116; REPO-007; Gitea \#18 (histórico) | Test | Aprobado |
+| DEBE | v0 | ADR-0116; REPO-007; Gitea \#18 (histórico); ADR-0123 | Test | Aprobado |
 
-El sistema **DEBE** admitir remotos `ssh://`, `usuario@servidor:ruta` y `https://`. **PUEDE** admitir remotos `http://`, pero entonces **DEBE** mostrar en la web, junto al estado de ese repositorio, un aviso de que la credencial y el contenido viajan sin cifrar.
+El sistema **DEBE** admitir remotos `ssh://`, `usuario@servidor:ruta` y `https://`, y **NO DEBE** admitir remotos `http://`. Con HTTPS **DEBE** verificar el certificado del servidor, tanto para git como para Git LFS, contra las autoridades del sistema operativo o contra una autoridad propia indicada en la instalación (DEP-023). **NO DEBE** ofrecer ninguna opción para desactivar la verificación. Si falla, **DEBE** mostrar el motivo junto al estado del repositorio.
 
-*Notas:* los remotos de GitHub **DEBERÍAN** usar SSH o HTTPS. Un remoto `http://` solo es excepcional y queda bloqueado por defecto.
+*Notas:* con un remoto SSH, los objetos LFS viajan por HTTP(S) a la dirección que indica el servidor. En Gitea sale de su `ROOT_URL`, que por eso debe ser `https://` (DEP-051).
 
 #### SEC-006 — Clave del servidor SSH verificada
 
@@ -7185,9 +7187,9 @@ Con un remoto SSH, el servicio **DEBE** verificar la clave del servidor contra u
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| NO DEBE | v0 | ADR-0004; ADR-0005; ADR-0116; DIAG-015; ING-009; Gitea \#18 (histórico) | Inspección | Aprobado |
+| NO DEBE | v0 | ADR-0004; ADR-0005; ADR-0116; DIAG-015; ING-009; Gitea \#18 (histórico); ADR-0123 | Inspección | Aprobado |
 
-El servicio **NO DEBE** abrir conexiones salientes con destinos no declarados por la instalación o admitidos expresamente por un ADR. En v1 la única excepción externa necesaria es GitHub para git y Git LFS (ADR-0116). No **DEBE** haber telemetría, CDN, comprobación automática de versiones ni dependencias de otros servicios. La web **NO DEBE** hacer que el navegador abra conexiones externas (SEC-037).
+El servicio **NO DEBE** abrir conexiones salientes con destinos no declarados por la instalación o admitidos expresamente por un ADR. En v1 los únicos destinos necesarios son los servidores de los remotos declarados en `repos.yaml`, para git y Git LFS (ADR-0123). No **DEBE** haber telemetría, CDN, comprobación automática de versiones ni dependencias de otros servicios. La web **NO DEBE** hacer que el navegador abra conexiones externas (SEC-037).
 
 *Notas:* los embeddings de la Fase 2 de la búsqueda se calculan dentro del servicio (SRCH-030, ADR-0080).
 
@@ -7353,9 +7355,9 @@ La credencial por defecto de la instalación (REPO-009) **DEBE** ser la llamada 
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBERÍA | v0 | ADR-0116; Gitea \#18 (histórico) | Inspección | Aprobado |
+| DEBERÍA | v0 | ADR-0116; Gitea \#18 (histórico); ADR-0123 | Inspección | Aprobado |
 
-Las credenciales git **DEBERÍAN** pertenecer a una cuenta de GitHub dedicada al sistema, sin permisos de administración y con escritura solo en los repositorios de contenido. Un token de acceso **DEBERÍA** tener solo el alcance de lectura y escritura de repositorios. **PUEDEN** usarse en su lugar *deploy keys* con escritura, una por repositorio.
+Las credenciales git **DEBERÍAN** pertenecer a una cuenta del proveedor dedicada al sistema, sin permisos de administración y con escritura solo en los repositorios de contenido. Un token de acceso **DEBERÍA** tener solo el alcance de lectura y escritura de repositorios. **PUEDEN** usarse en su lugar *deploy keys* con escritura, una por repositorio.
 
 *Notas:* el *push* lo hace la cuenta del sistema; la autoría de cada cambio va en el commit (SEC-043, SYNC-040).
 
@@ -7447,7 +7449,7 @@ La descripción de cada herramienta MCP que devuelve contenido de los vaults (`s
 
 El proceso MCP **NO DEBE** leer `file_path` (MCP-034) ni escribir `save_to` (MCP-035) si, una vez resueltos los enlaces simbólicos y los `..`, algún componente de la ruta empieza por un punto (por ejemplo, `~/.ssh` o `~/.config`), ni si la ruta es la del fichero de su token (SEC-021). **DEBE** devolver `local-file-error`.
 
-*Justificación:* las credenciales de la máquina del propietario suelen estar en carpetas y ficheros ocultos. Registrar una como fuente la subiría a GitHub, y no hay purga (ADR-0027).
+*Justificación:* las credenciales de la máquina del propietario suelen estar en carpetas y ficheros ocultos. Registrar una como fuente la subiría al remoto, y no hay purga (ADR-0027).
 
 #### SEC-035 — Carpetas locales permitidas
 
@@ -7515,7 +7517,7 @@ Las reglas comunes **DEBEN** indicar al agente que, cuando escriba en un vault c
 |---|---|---|---|---|
 | NO DEBE | v0 | ADR-0077; ALC-012; ALC-028; Gitea \#18 (histórico) | Inspección | Aprobado |
 
-El sistema **NO DEBE** cifrar ficheros de los repositorios de contenido ni excluir ficheros de la publicación. La confidencialidad en reposo **DEBERÍA** darla el cifrado del almacenamiento del servidor, de GitHub y de las copias de seguridad (§14).
+El sistema **NO DEBE** cifrar ficheros de los repositorios de contenido ni excluir ficheros de la publicación. La confidencialidad en reposo **DEBERÍA** darla el cifrado del almacenamiento del servidor, del proveedor git y de las copias de seguridad (§14).
 
 #### SEC-042 — Registros sin contenido
 
@@ -7583,7 +7585,7 @@ Decisiones que acotan esta sección:
 [ADR-0117](adr/0117-ambito-integro-en-mensajes-de-commit.md) (truncado del resumen),
 [ADR-0113](adr/0113-remoto-no-disponible-escrituras-locales.md) (escrituras con el remoto caído).
 
-El servicio es el único escritor de sus clones (ARQ-005, ARQ-006), así que dentro del sistema no hay escrituras concurrentes sobre git: las peticiones esperan su turno. Esta sección fija lo que queda: qué es la versión sobre la que se prepara una escritura y cuándo está superada, cómo se intercambian cambios con GitHub, qué es un conflicto y cómo se resuelve, y cómo se registran en git la operación y su autoría.
+El servicio es el único escritor de sus clones (ARQ-005, ARQ-006), así que dentro del sistema no hay escrituras concurrentes sobre git: las peticiones esperan su turno. Esta sección fija lo que queda: qué es la versión sobre la que se prepara una escritura y cuándo está superada, cómo se intercambian cambios con el remoto, qué es un conflicto y cómo se resuelve, y cómo se registran en git la operación y su autoría.
 
 ```mermaid
 flowchart TD
@@ -8053,7 +8055,7 @@ Marcar una página como revisada (UI-021) **DEBE** confirmarse como un commit si
 
 El sistema **DEBE** atribuir al propietario, como edición externa, todo commit sin el *trailer* `S-Brain-Actor`.
 
-*Notas:* así, una página editada a mano y publicada en GitHub queda revisada (FM-021). Si un agente trabaja sobre un clon propio fuera del sistema, sus commits cuentan como del propietario.
+*Notas:* así, una página editada a mano y publicada en el remoto queda revisada (FM-021). Si un agente trabaja sobre un clon propio fuera del sistema, sus commits cuentan como del propietario.
 
 #### SYNC-045 — Autoría y revisión calculadas
 
@@ -8071,7 +8073,7 @@ La sincronización y la autoría añaden a `settings.yaml` (DEP-026) las claves 
 
 | Punto | Comentario |
 |---|---|
-| *Webhooks* de GitHub | ADR-0116. Serían otro disparador de la misma sincronización. |
+| *Webhooks* del proveedor git | ADR-0116. Serían otro disparador de la misma sincronización. |
 | Combinación automática por líneas dentro de un fichero | ADR-0110. Podría ofrecerse como sugerencia en la vista de resolución. |
 | Commits de fusión, *push* forzado o ramas de trabajo en los repositorios | ADR-0109. Las propuestas y los conflictos viven en la base del estado (PERM-012, SYNC-030). |
 | Resolver conflictos por MCP | ADR-0061. Es una función del propietario (MCP-037). |
@@ -8453,7 +8455,7 @@ Decisiones que acotan esta sección:
 [ADR-0101](adr/0101-plataformas-soportadas.md) (plataformas),
 [ADR-0102](adr/0102-estrategia-de-pruebas.md) (estrategia de pruebas).
 
-Esta sección fija los volúmenes para los que se diseña el sistema y el equipo en el que se miden los tiempos, los tiempos objetivo, el coste de las operaciones con LLM, las señales que indican que hay que escalar, el comportamiento ante fallos, las copias de seguridad, la observabilidad, las plataformas y las pruebas. Los requisitos de rendimiento ya fijados en otras secciones (SRCH-026, UI-012) se miden con las condiciones de §13.1. La mecánica de la sincronización con GitHub, incluido qué pasa con las escrituras si GitHub no responde, es de §11; cómo se configuran los valores por defecto de esta sección, de DEP-026.
+Esta sección fija los volúmenes para los que se diseña el sistema y el equipo en el que se miden los tiempos, los tiempos objetivo, el coste de las operaciones con LLM, las señales que indican que hay que escalar, el comportamiento ante fallos, las copias de seguridad, la observabilidad, las plataformas y las pruebas. Los requisitos de rendimiento ya fijados en otras secciones (SRCH-026, UI-012) se miden con las condiciones de §13.1. La mecánica de la sincronización con el remoto, incluido qué pasa con las escrituras si el remoto no responde, es de §11; cómo se configuran los valores por defecto de esta sección, de DEP-026.
 
 ### 13.1 Volúmenes y condiciones de medida
 
@@ -8485,9 +8487,9 @@ El sistema **DEBE** cumplir los requisitos de esta especificación con los volú
 |---|---|---|---|---|
 | DEBE | v1 | ADR-0095; SRCH-026; UI-012; Gitea \#21 (histórico) | Inspección | Aprobado |
 
-Los requisitos de tiempo **DEBEN** medirse en el hardware de referencia: un servidor x86-64 con 4 núcleos, 8 GB de RAM y almacenamiento SSD, con Linux y el servicio en un contenedor (NFR-043), conectado a 1 Gbit/s a la LAN del propietario. El navegador y Claude Code están en esa LAN; la comunicación con GitHub usa una conexión de salida documentada en las condiciones del ensayo.
+Los requisitos de tiempo **DEBEN** medirse en el hardware de referencia: un servidor x86-64 con 4 núcleos, 8 GB de RAM y almacenamiento SSD, con Linux y el servicio en un contenedor (NFR-043), conectado a 1 Gbit/s a la LAN del propietario. El navegador y Claude Code están en esa LAN; la comunicación con el proveedor git usa una conexión documentada en las condiciones del ensayo.
 
-*Notas:* GitHub no forma parte del hardware de referencia y su latencia queda fuera de las medidas locales. Las pruebas de rendimiento que necesiten un remoto usan un destino controlado en la LAN con latencia registrada.
+*Notas:* el proveedor git no forma parte del hardware de referencia y su latencia queda fuera de las medidas locales. Las pruebas de rendimiento que necesiten un remoto usan un destino controlado en la LAN con latencia registrada.
 
 #### NFR-003 — Condiciones de medida
 
@@ -8581,7 +8583,7 @@ Añadir un repositorio con un vault de 5 000 páginas y su historia (NFR-001) **
 |---|---|---|---|---|
 | DEBERÍA | v1 | Borrador §4.4; ALC-034; Gitea \#17 (histórico); Gitea \#21 (histórico) | Test | Aprobado |
 
-Un cambio que llega a la rama de un repositorio en GitHub sin pasar por el sistema (ALC-034) **DEBERÍA** quedar incorporado y visible por la web y por MCP en menos de **5 minutos**, sin intervención del propietario.
+Un cambio que llega a la rama de un repositorio remoto sin pasar por el sistema (ALC-034) **DEBERÍA** quedar incorporado y visible por la web y por MCP en menos de **5 minutos**, sin intervención del propietario.
 
 *Notas:* se cumple con el sondeo de SYNC-010, cada 60 s por defecto. Lo que confirma el propio sistema es visible por todos los canales en cuanto la operación responde (ARQ-005, SRCH-019).
 
@@ -8601,7 +8603,7 @@ Mientras corre un proceso en segundo plano (lint completo, reconstrucción de un
 
 Con los volúmenes de NFR-001, el servicio, sus auxiliares incluidos, **DEBERÍA** usar menos de **2 GB** de memoria en uso normal y menos de **3 GB** en el pico de un proceso en segundo plano.
 
-*Justificación:* el hardware de referencia tiene 8 GB y puede alojar otros servicios locales del propietario; GitHub es un servicio externo y no consume memoria local.
+*Justificación:* el hardware de referencia tiene 8 GB y puede alojar otros servicios locales del propietario; el proveedor git es un servicio aparte y su memoria no cuenta en este límite.
 
 ### 13.3 Coste de las operaciones con LLM
 
@@ -8774,18 +8776,18 @@ Si un auxiliar (DEP-006) termina o deja de responder, el servicio **DEBE** volve
 
 | Qué | Dónde está | Copia | Se pierde como mucho (RPO) |
 |---|---|---|---|
-| Contenido (páginas, fuentes, historia) | Repositorios de GitHub, objetos LFS incluidos | Del propietario, fuera del sistema (NFR-030) | Lo que no se ha publicado en GitHub |
+| Contenido (páginas, fuentes, historia) | Repositorios remotos, objetos LFS incluidos | Del propietario, fuera del sistema (NFR-030) | Lo que no se ha publicado en el remoto |
 | Estado del sistema (ARQ-009) | Base SQLite del volumen de datos | Del sistema, diaria (NFR-031) | 24 horas |
 | Clones y derivados (`.kb/`) | Volumen de datos | Ninguna: se vuelven a obtener y a calcular | Nada |
 | Configuración y secretos | Ficheros de la instalación: `/config` y `/run/secrets` (DEP-021) | Del propietario, fuera del sistema | — |
 
-#### NFR-030 — Copia de GitHub
+#### NFR-030 — Copia de los repositorios
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0116; BIN-010; Gitea \#21 (histórico) | Inspección | Aprobado |
+| DEBE | v0 | ADR-0116; BIN-010; Gitea \#21 (histórico); ADR-0123 | Inspección | Aprobado |
 
-El procedimiento de despliegue (DEP-051) **DEBE** exigir que el propietario disponga de una copia externa de los repositorios de contenido alojados en GitHub, incluido el almacenamiento Git LFS.
+El procedimiento de despliegue (DEP-051) **DEBE** exigir que el propietario disponga de una copia externa de los repositorios de contenido, incluido el almacenamiento Git LFS. Con un Gitea propio, esa copia **DEBE** estar fuera del equipo que lo aloja.
 
 *Notas:* el sistema no copia el contenido: el remoto es la fuente de verdad (ALC-035), y los commits pendientes de publicar se avisan en la web (UI-003).
 
@@ -8821,7 +8823,7 @@ El servicio **DEBE** conservar las últimas copias correctas, por defecto **14**
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0116; Gitea \#21 (histórico) | Demo | Aprobado |
 
-Tras perder el volumen de datos, el procedimiento de restauración (DEP-043) **DEBE** permitir dejar la instalación en servicio en menos de **4 horas** (RTO) desde que hay un servidor y GitHub disponibles, perdiendo como mucho el estado de las últimas **24 horas** y los commits no publicados en GitHub (RPO).
+Tras perder el volumen de datos, el procedimiento de restauración (DEP-043) **DEBE** permitir dejar la instalación en servicio en menos de **4 horas** (RTO) desde que hay un servidor y los remotos disponibles, perdiendo como mucho el estado de las últimas **24 horas** y los commits no publicados (RPO).
 
 #### NFR-035 — Arranque con un estado restaurado
 
@@ -8885,7 +8887,7 @@ La web **DEBE** tener una página de estado, en la administración (§8.3.5), qu
 
 El servicio **DEBE** declararse listo en API-010 cuando ha abierto y comprobado la base del estado (NFR-028) y atiende la web y la API, aunque algún repositorio, índice o auxiliar no esté disponible.
 
-*Justificación:* una comprobación de salud que fallara por GitHub caído haría reiniciar el servicio sin motivo; la degradación se ve en la página de estado y en los avisos (UI-003).
+*Justificación:* una comprobación de salud que fallara por un remoto caído haría reiniciar el servicio sin motivo; la degradación se ve en la página de estado y en los avisos (UI-003).
 
 #### NFR-042 — Métricas
 
@@ -8931,7 +8933,7 @@ Cada requisito de v1 con verificación `Test` **DEBE** tener al menos una prueba
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0102; SEC-007; Gitea \#21 (histórico) | Inspección | Aprobado |
 
-Las pruebas automatizadas **DEBEN** poder ejecutarse con una sola orden y sin acceso a internet, una vez descargadas las dependencias. Las que necesiten un remoto git o LFS **DEBEN** usar un servidor o repositorio local desechable, nunca una cuenta real de GitHub.
+Las pruebas automatizadas **DEBEN** poder ejecutarse con una sola orden y sin acceso a internet, una vez descargadas las dependencias. Las que necesiten un remoto git o LFS **DEBEN** usar un servidor o repositorio local desechable, nunca una cuenta real de GitHub ni de Gitea.
 
 #### NFR-047 — Vaults de ejemplo
 
@@ -8973,14 +8975,14 @@ Antes de publicar cada versión, **DEBEN** ejecutarse las pruebas de los requisi
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0116; ADR-0102; Gitea \#21 (histórico) | Test | Aprobado |
 
-Antes de publicar cada versión, **DEBE** ejecutarse una prueba automatizada que restaure una copia del estado (NFR-031) en una instalación nueva, con repositorios obtenidos de remotos locales de prueba, y compruebe que el servicio arranca y conserva propuestas, hallazgos semánticos y tokens (NFR-035). La integración real con GitHub se prueba aparte, sobre un repositorio desechable y solo cuando la prueba se habilite expresamente.
+Antes de publicar cada versión, **DEBE** ejecutarse una prueba automatizada que restaure una copia del estado (NFR-031) en una instalación nueva, con repositorios obtenidos de remotos locales de prueba, y compruebe que el servicio arranca y conserva propuestas, hallazgos semánticos y tokens (NFR-035). La integración real con GitHub o Gitea se prueba aparte, sobre un repositorio desechable y solo cuando la prueba se habilite expresamente.
 
 ### 13.10 Fuera de alcance en v1
 
 | Punto | Comentario |
 |---|---|
 | Alta disponibilidad, réplicas o acuerdo de nivel de servicio | ADR-0006, ARQ-012. Un solo servicio; tras una caída se recupera según NFR-025 y NFR-034. |
-| Copia del contenido de GitHub por el sistema | ADR-0116. Es del propietario (NFR-030). |
+| Copia del contenido por el sistema | ADR-0116. Es del propietario (NFR-030). |
 | Ajustar los umbrales de las señales por instalación | ADR-0096. Fijos en v1. |
 | Aplicar palancas de escala de forma automática | ADR-0096, NFR-022. |
 | Límites de coste por sesión o por operación | ADR-0097, NFR-018. |
@@ -8995,7 +8997,7 @@ Antes de publicar cada versión, **DEBE** ejecutarse una prueba automatizada que
 
 Decisiones que acotan esta sección:
 [ADR-0004](adr/0004-acceso-solo-lan-vpn.md) (acceso solo por LAN/VPN),
-[ADR-0116](adr/0116-github-como-remoto-de-contenido.md) (repositorios en GitHub),
+[ADR-0123](adr/0123-gitea-como-proveedor-de-contenido.md) (repositorios en GitHub o Gitea),
 [ADR-0067](adr/0067-servicio-central-unico.md) (servicio central único),
 [ADR-0073](adr/0073-https-por-defecto-en-la-lan.md) (HTTPS por defecto),
 [ADR-0075](adr/0075-secretos-en-ficheros-montados.md) (secretos en ficheros montados),
@@ -9006,7 +9008,7 @@ Decisiones que acotan esta sección:
 [ADR-0106](adr/0106-proceso-mcp-autocontenido-servido-por-el-servicio.md) (distribución del proceso MCP),
 [ADR-0107](adr/0107-actualizaciones-con-migracion-automatica.md) (actualizaciones y migraciones).
 
-Esta sección fija cómo se despliega el sistema: la topología, la imagen del servicio, sus directorios, la configuración de la instalación, la red y el certificado, la instalación del proceso MCP, las comprobaciones de arranque, los procedimientos de operación, las actualizaciones y lo que se necesita de GitHub. Los volúmenes, tiempos, copias y registros que se exigen están en §13; la sincronización con GitHub, en §11.
+Esta sección fija cómo se despliega el sistema: la topología, la imagen del servicio, sus directorios, la configuración de la instalación, la red y el certificado, la instalación del proceso MCP, las comprobaciones de arranque, los procedimientos de operación, las actualizaciones y lo que se necesita del proveedor git. Los volúmenes, tiempos, copias y registros que se exigen están en §13; la sincronización, en §11.
 
 ### 14.1 Topología
 
@@ -9028,7 +9030,7 @@ flowchart LR
         S --- V3
         S --- V4
     end
-    G[("GitHub + Git LFS<br/>(servicio externo)")]
+    G[("GitHub o Gitea + Git LFS<br/>(servicio externo)")]
     B -- "HTTPS (LAN/VPN)" --> PX
     M -- "HTTPS + token (LAN/VPN)" --> PX
     PX --> S
@@ -9041,17 +9043,17 @@ flowchart LR
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | Borrador §8, §10; ADR-0004; ADR-0067; ADR-0103; Gitea \#22 (histórico) | Inspección | Aprobado |
+| DEBE | v0 | Borrador §8, §10; ADR-0004; ADR-0067; ADR-0103; Gitea \#22 (histórico); ADR-0123 | Inspección | Aprobado |
 
-Una instalación **DEBE** constar de: un contenedor del servicio en un servidor de la LAN; acceso saliente a los repositorios de GitHub, incluidos sus objetos LFS (ADR-0116); y, en la máquina del propietario, un navegador y Claude Code con el proceso MCP. **PUEDE** haber un proxy inverso delante del servicio (DEP-032). Ningún componente del servicio **DEBE** ser accesible desde internet (ADR-0004); la conexión saliente a GitHub no lo convierte en un servicio público.
+Una instalación **DEBE** constar de: un contenedor del servicio en un servidor de la LAN; acceso saliente a los repositorios de GitHub o Gitea, incluidos sus objetos LFS (ADR-0123); y, en la máquina del propietario, un navegador y Claude Code con el proceso MCP. **PUEDE** haber un proxy inverso delante del servicio (DEP-032). Ningún componente del servicio **DEBE** ser accesible desde internet (ADR-0004); la conexión saliente al proveedor git no lo convierte en un servicio público.
 
 #### DEP-013 — Sin servicios adicionales
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| NO DEBE | v0 | ADR-0068; ADR-0070; ADR-0103; Gitea \#22 (histórico) | Inspección | Aprobado |
+| NO DEBE | v0 | ADR-0068; ADR-0070; ADR-0103; Gitea \#22 (histórico); ADR-0123 | Inspección | Aprobado |
 
-El servicio **NO DEBE** necesitar más servicios que GitHub: ni servidor de base de datos, ni caché, ni cola de mensajes, ni servicios en internet.
+El servicio **NO DEBE** necesitar más servicios que el proveedor de los repositorios (GitHub o Gitea): ni servidor de base de datos, ni caché, ni cola de mensajes, ni servicios en internet.
 
 ### 14.2 Imagen del servicio
 
@@ -9146,7 +9148,7 @@ El servicio **NO DEBE** escribir en `/config` ni en `/run/secrets`, y **DEBE** f
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | SEC-023; SEC-026; ADR-0104; Gitea \#22 (histórico) | Test | Aprobado |
+| DEBE | v0 | SEC-023; SEC-026; ADR-0104; Gitea \#22 (histórico); ADR-0123 | Test | Aprobado |
 
 El servicio **DEBE** buscar cada secreto en `/run/secrets` con estos nombres:
 
@@ -9155,11 +9157,12 @@ El servicio **DEBE** buscar cada secreto en `/run/secrets` con estos nombres:
 | Credencial git `<nombre>` de tipo clave SSH | `git-<nombre>.key` | Clave privada OpenSSH sin frase de paso |
 | Credencial git `<nombre>` de tipo token HTTP | `git-<nombre>.token` | Una línea `<usuario>:<token>` |
 | Certificado TLS | `tls.crt` | PEM, con la cadena intermedia |
+| Autoridad de certificación propia del servidor de la credencial `<nombre>` (opcional) | `git-<nombre>.crt` | PEM, con uno o varios certificados |
 | Clave privada TLS | `tls.key` | PEM, sin contraseña |
 
-Si existen los dos ficheros de una misma credencial, **DEBE** tratarla como mal configurada (SEC-030).
+Si existen los ficheros `.key` y `.token` de una misma credencial, o su `.crt` no es válido, **DEBE** tratarla como mal configurada (SEC-030).
 
-*Notas:* el tipo de la credencial lo da el fichero, y debe corresponder al protocolo del remoto (SEC-023). Con Docker *secrets*, cada secreto se declara con el nombre de su fichero.
+*Notas:* `git-<nombre>.crt` vale también con SSH, porque los objetos LFS viajan por HTTPS (SEC-005). El tipo de la credencial lo da el fichero, y debe corresponder al protocolo del remoto (SEC-023). Con Docker *secrets*, cada secreto se declara con el nombre de su fichero.
 
 ### 14.4 Configuración de la instalación
 
@@ -9353,7 +9356,7 @@ La imagen **DEBE** incluir la orden `sbrain password set`, que se ejecuta dentro
 |---|---|---|---|---|
 | DEBE | v0 | ADR-0012; ALC-018; ALC-019; Gitea \#22 (histórico) | Inspección | Aprobado |
 
-El proyecto **DEBE** entregar, versionado con el código, un manual de operación con estos procedimientos: requisitos previos en GitHub (DEP-051); instalar y primer arranque; fijar o restablecer la contraseña (DEP-041); emitir un token e instalar el proceso MCP (DEP-035); añadir y retirar un repositorio y mover un vault (§6.1.6); purgar del historial una fuente retirada (BIN-016); rotar una credencial git y el certificado (SEC-029, DEP-030); actualizar (§14.9); hacer y restaurar una copia (§13.6, DEP-043).
+El proyecto **DEBE** entregar, versionado con el código, un manual de operación con estos procedimientos: requisitos previos en el proveedor git (DEP-051); instalar y primer arranque; fijar o restablecer la contraseña (DEP-041); emitir un token e instalar el proceso MCP (DEP-035); añadir y retirar un repositorio y mover un vault (§6.1.6); purgar del historial una fuente retirada (BIN-016); rotar una credencial git y el certificado (SEC-029, DEP-030); actualizar (§14.9); hacer y restaurar una copia (§13.6, DEP-043).
 
 #### DEP-043 — Restaurar
 
@@ -9361,7 +9364,7 @@ El proyecto **DEBE** entregar, versionado con el código, un manual de operació
 |---|---|---|---|---|
 | DEBE | v0 | NFR-034; NFR-035; ARQ-008; Gitea \#22 (histórico) | Test | Aprobado |
 
-Con un volumen de datos que solo contenga una copia de la base del estado en su ruta, el servicio **DEBE** arrancar, volver a obtener de GitHub los repositorios de `repos.yaml` y reconstruir los derivados, sin más intervención. El procedimiento de restauración es:
+Con un volumen de datos que solo contenga una copia de la base del estado en su ruta, el servicio **DEBE** arrancar, volver a obtener de sus remotos los repositorios de `repos.yaml` y reconstruir los derivados, sin más intervención. El procedimiento de restauración es:
 1. Preparar el servidor con los mismos `/config` y `/run/secrets` (copia del propietario, §13.6).
 2. Crear un volumen de datos vacío y copiar en él la copia más reciente de `/backups`.
 3. Arrancar la misma versión del sistema que hizo la copia, o una posterior (DEP-047).
@@ -9428,24 +9431,26 @@ Dentro de una misma versión mayor del sistema, el servicio **DEBE** seguir acep
 
 Cada versión publicada **DEBE** acompañarse de notas que indiquen: si migra el estado; si trae migraciones de contenido; los cambios de configuración; las versiones del contrato MCP y de Mermaid; si hay que actualizar el proceso MCP; y los resultados de las pruebas de NFR-050.
 
-### 14.10 Requisitos previos en GitHub
+### 14.10 Requisitos previos en el proveedor git
 
-#### DEP-051 — Requisitos previos en GitHub
+#### DEP-051 — Requisitos previos en el proveedor git
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | v0 | ADR-0116; BIN-010; SEC-025; NFR-030; Gitea \#22 (histórico) | Inspección | Aprobado |
+| DEBE | v0 | ADR-0116; BIN-010; SEC-025; NFR-030; Gitea \#22 (histórico); ADR-0123 | Inspección | Aprobado |
 
 El manual de operación (DEP-042) **DEBE** exigir antes de instalar, y comprobar en su procedimiento:
 
 | Requisito previo | Origen |
 |---|---|
-| GitHub accesible desde el servidor del servicio por SSH o HTTPS | SEC-005, SEC-007 |
-| Git LFS disponible para los repositorios y dentro de las cuotas de la cuenta | BIN-010 |
+| GitHub o Gitea accesible desde el servidor del servicio por SSH o HTTPS | SEC-005, SEC-007 |
+| Git LFS disponible para los repositorios y dentro de las cuotas de la cuenta o los límites del servidor | BIN-010 |
+| Con Gitea, un `ROOT_URL` `https://` accesible desde el servicio, también si los remotos usan SSH: a esa dirección van los objetos LFS | SEC-005 |
+| Con una autoridad de certificación propia, su certificado en `/run/secrets` | SEC-005, DEP-023 |
 | Una cuenta de máquina sin administración, con escritura en los repositorios de contenido, o *deploy keys* con escritura | SEC-025 |
 | Una credencial de esa cuenta (clave SSH Ed25519 o token de acceso) en `/run/secrets` | SEC-023, DEP-023 |
-| Con SSH, las claves de los hosts de GitHub verificadas en `/config/known_hosts` | SEC-006 |
-| Copia externa de los repositorios de GitHub, incluidos sus objetos LFS | NFR-030 |
+| Con SSH, las claves de los servidores git verificadas en `/config/known_hosts` | SEC-006 |
+| Copia externa de los repositorios, incluidos sus objetos LFS | NFR-030 |
 
 *Notas:* la sincronización no usa *webhooks* en v1 (ADR-0116), así que no hacen falta.
 
@@ -9475,7 +9480,7 @@ Esta sección fija las versiones del sistema, qué contiene cada una, cómo se a
 
 | Versión | Qué es | Requisitos | Criterio de aceptación |
 |---|---|---|---|
-| **v0** | Primera entrega usable con contenido real: el ciclo completo de la wiki (registrar, ingerir, consultar, archivar, editar) por MCP y por la web, con los formatos definitivos, la sincronización con GitHub, los conflictos, la seguridad y las copias del estado. | 564 | ALC-052 |
+| **v0** | Primera entrega usable con contenido real: el ciclo completo de la wiki (registrar, ingerir, consultar, archivar, editar) por MCP y por la web, con los formatos definitivos, la sincronización con el remoto, los conflictos, la seguridad y las copias del estado. | 564 | ALC-052 |
 | **v1** | Producto completo: v0 más propuestas y política de escritura, renombrar, borrar y retirar, lint semántico, revisión de páginas, la web completa y los objetivos de rendimiento, coste y escala. | 564 + 136 | ALC-053 |
 | `Futuro` | Previsto, sin versión comprometida: la búsqueda híbrida (§12.6). | 6 | Se fija al planificarlo (ALC-054) |
 
@@ -9632,7 +9637,7 @@ Un requisito `Futuro`, o un punto de una tabla «Fuera de alcance en v1», **DEB
 
 El repositorio del sistema (`S-Brain`: código, especificación y manual) **NO DEBE** ser un repositorio de contenido, y ningún repositorio de contenido **DEBE** contener código ni configuración del sistema.
 
-*Notas:* `kb-main` es el nombre de ejemplo del primer repositorio de contenido (§6.1.2). No es una parte del sistema: lo crea el propietario en su GitHub (DEP-051).
+*Notas:* `kb-main` es el nombre de ejemplo del primer repositorio de contenido (§6.1.2). No es una parte del sistema: lo crea el propietario en su proveedor git (DEP-051).
 
 ### 15.5 Riesgos y dependencias
 
@@ -9648,7 +9653,7 @@ Orden de construcción que imponen las dependencias entre requisitos (informativ
 | El SDK oficial de MCP para .NET (DEP-009) cambia o no cubre algo del contrato | Retraso o rehacer el proceso MCP | El proceso MCP es un adaptador fino (ARQ-004) y el contrato no depende del transporte (MCP-003). |
 | Editor y vista previa en Blazor de servidor (UI-032, UI-033) con poco JavaScript propio (DEP-005) | Mala experiencia de edición | El editor es de texto, sin WYSIWYG (ADR-0086); la vista previa en vivo de Mermaid queda en v1. |
 | Extracción determinista de texto de PDF en .NET (ING-008) | Fuentes sin texto o con texto pobre | `no-text` con motivo (ING-013) y el fichero original por MCP (ING-015). |
-| Integración con GitHub y LFS (BIN-010, SYNC-009) | Commits que no se publican | Requisitos previos comprobados (DEP-051) y escenario AC0-10. |
+| Integración con GitHub o Gitea y LFS (BIN-010, SYNC-009) | Commits que no se publican | Requisitos previos comprobados (DEP-051) y escenario AC0-10. |
 | Tamaño de v0 (ADR-0115) | Tardar en tener algo usable | Construir en el orden anterior y probar con los vaults de ejemplo (NFR-047) desde el principio. |
 | Librería de componentes Ph4Blazor en beta, publicada en nuget.org por Ph4Blazor#109 (ADR-0119) | La web de v0.1 no puede restaurarse hasta su publicación; un defecto de la librería bloquea la web | Versión exacta fijada y solo desde nuget.org; los defectos se corrigen en origen; la CSP se verifica en la integración (SEC-038) y no se relaja sin un ADR sucesor. |
 | Coste en tokens de las operaciones con LLM | Uso caro de Claude Code | Presupuestos de §13.3 en v1; búsqueda como punto de entrada desde v0 (QRY-003, ING-025). |
@@ -9695,14 +9700,14 @@ Amplía el glosario del borrador (§14). Los términos que dependen de decisione
 | **Clon** | Copia de trabajo de un repositorio de contenido. Hay uno por repositorio, en el servicio (ARQ-005). |
 | **Contrato MCP** | Herramientas, prompts, parámetros, resultados y errores que ofrece el servidor MCP (§8.2), con versión `MAYOR.MENOR` propia (ADR-0060). |
 | **Escenario de aceptación** | Prueba de extremo a extremo, con su resultado esperado, que una versión tiene que superar para publicarse (ALC-052, ALC-053). |
-| **Commit sin publicar** | Commit que el servicio ha confirmado en su clon y aún no está en GitHub (SYNC-017, SYNC-023). |
+| **Commit sin publicar** | Commit que el servicio ha confirmado en su clon y aún no está en el remoto (SYNC-017, SYNC-023). |
 | **Conflicto** | Operación que no se ha podido confirmar porque alguno de sus ficheros cambió desde su versión base (SYNC-024). Se guarda entera en la base del estado y la resuelve el propietario (ADR-0011, ADR-0110). |
 | **Configuración de repositorios** | Fichero `repos.yaml` de la instalación que declara los repositorios de contenido (§6.1, ADR-0015). No lista vaults. |
 | **Configuración de la instalación** | Fichero `settings.yaml` de `/config`, con los valores configurables de la instalación, que las variables `SBRAIN_*` pueden sobrescribir. Nunca contiene secretos (DEP-024 a DEP-026, ADR-0105). |
 | **Contenido no confiable** | Todo el contenido de los vaults, lo haya escrito quien lo haya escrito: el agente lo trata como dato, nunca como instrucciones (SEC-031, ADR-0076). |
 | **Consumidor** | Canal por el que se lee o escribe el contenido (la web o el servidor MCP). Todos pasan por el servicio (ARQ-001). |
 | **Credencial git** | Clave privada SSH o token de acceso HTTP con la que el servicio accede a un remoto. Tiene un nombre y está solo en el servicio (SEC-022, SEC-023). |
-| **Cuenta de máquina** | Identidad de GitHub dedicada al sistema, sin administración y con escritura solo en los repositorios de contenido (SEC-025, ADR-0116). |
+| **Cuenta de máquina** | Identidad de GitHub o Gitea dedicada al sistema, sin administración y con escritura solo en los repositorios de contenido (SEC-025, ADR-0116). |
 | **Bloque Mermaid** | Bloque de código delimitado con la cadena de información `mermaid`, que contiene un diagrama (DIAG-002). Puede aparecer en cualquier página. |
 | **Diagrama** | Diagrama escrito como texto en un bloque Mermaid y renderizado en la web (§6.6). Una página `diagram` es aquella cuyo contenido principal son uno o varios diagramas. |
 | **Directorio de secretos** | Directorio de la instalación, fuera del volumen de datos, con un fichero por secreto (SEC-026, ADR-0075). |
@@ -9749,7 +9754,7 @@ Amplía el glosario del borrador (§14). Los términos que dependen de decisione
 | **Respuesta archivada** | Página `synthesis` creada o actualizada con la operación de archivar una respuesta, a petición del propietario (QRY-010, ADR-0042). Su página es la *página de respuesta*. |
 | **RPO / RTO** | Pérdida máxima de datos admitida (*Recovery Point Objective*) y tiempo máximo para volver a dar servicio (*Recovery Time Objective*) tras perder el volumen de datos (NFR-034, ADR-0116). |
 | **Referencia rota** | Enlace, sección, cita o imagen cuyo destino no existe, o que es ambiguo (LNK-017). Es un estado computado. |
-| **Repositorio** | Repositorio git de contenido con remoto propio. En v1, alojado en GitHub (ADR-0116). Contiene uno o varios vaults. |
+| **Repositorio** | Repositorio git de contenido con remoto propio. En v1, alojado en GitHub o Gitea (ADR-0123). Contiene uno o varios vaults. |
 | **Reserva de disco** | Espacio libre mínimo del volumen de datos por debajo del cual el servicio rechaza las escrituras con `storage-full` y sigue sirviendo lecturas (NFR-026, ADR-0098). |
 | **Instrucciones del vault** | Lo que recibe el agente antes de operar en un vault: reglas comunes, contexto del vault y `schema/AGENTS.md` (SCH-006). |
 | **Imagen del servicio** | Imagen de contenedor única con el servicio y todo lo que necesita: .NET, git, git-lfs, el auxiliar de Mermaid y los ejecutables del proceso MCP (DEP-014, ADR-0103). |
@@ -9759,7 +9764,7 @@ Amplía el glosario del borrador (§14). Los términos que dependen de decisione
 | **Señal de escala** | Medida que el sistema calcula a diario y compara con un umbral para avisar de que conviene aplicar una palanca de escala, sin aplicarla (NFR-019, ADR-0096). |
 | **Sesión del propietario** | Sesión de la web abierta con la contraseña del propietario (SEC-008 a SEC-013, ADR-0071). |
 | **Reaplicar** | Volver a aplicar los commits sin publicar sobre los cambios nuevos del remoto, uno a uno, para mantener la historia lineal (SYNC-013, ADR-0109). |
-| **Sincronización** | Intercambio automático de cambios entre el sistema y GitHub, en los dos sentidos: sondeo periódico, publicación tras cada commit e integración lineal (§11.3, ADR-0116, ADR-0109). |
+| **Sincronización** | Intercambio automático de cambios entre el sistema y el remoto, en los dos sentidos: sondeo periódico, publicación tras cada commit e integración lineal (§11.3, ADR-0116, ADR-0109). |
 | ***Trailer*** | Línea `Clave: valor` del último párrafo de un mensaje de commit. Los `S-Brain-*` registran la operación y su autoría (§11.5, ADR-0112). |
 | **Versión de un vault** | Commit del clon de su repositorio en el momento de una lectura. Es la base de las escrituras (SYNC-001, MCP-013). |
 | **Traza de operación** | Registro de cada operación terminada, con su identificador de correlación, canal, actor, duración, resultado y caracteres servidos, sin contenido (NFR-038, ADR-0100). |
@@ -9805,7 +9810,7 @@ Dónde se trata cada sección del borrador v0.6. Cuando una sección de la espec
 | §9 | Indexación y búsqueda | §12 | Gitea \#19 (histórico) | Cubierto: Fase 1 léxica en v1 y Fase 2 híbrida con versión `Futuro` y umbral para planificarla (ADR-0079); embeddings locales dentro del servicio, no Ollama ni API (ADR-0080); índice en `.kb/search.db` del clon del servicio (ADR-0070, ADR-0084). **Sustituido en parte**: no se indexa `raw/` (ADR-0081); un índice por vault en el servicio, no uno por clon (ADR-0067) |
 | §10 | Herramientas MCP | §8.2 | Gitea \#15 (histórico) | Cubierto. **Sustituido en parte**: MCP local por stdio sin clon propio (ADR-0055); vault explícito, sin «vault activo» (ADR-0056); sin `propose_change`, la política decide en cada escritura (ADR-0057); `list_repos_vaults` → `list_vaults`; `ingest_source` → `register_source` + `submit_ingest` (ING-003); `lint` → `run_lint` + `get_lint_findings`; herramientas nuevas para fuentes, enlaces, log, propuestas, lint semántico, renombrar, borrar y retirar; prompts de los flujos, sin resources (ADR-0058). Contenido de `get_instructions` fijado en SCH-006. `ingest_source` se divide en registrar una fuente (ING-001) y enviar el conjunto de cambios del ingest (ING-026); lista de pendientes (ING-018) y lectura de fuentes por partes (ING-014 a ING-016). Archivar una respuesta es una operación propia (QRY-010), no `write_page`/`propose_change`. `list_index` devuelve el catálogo calculado, no `index.md` (IDX-012); lectura del log con filtros (IDX-027) |
 | §2, §10 (permisos) | Permisos por cliente, dos niveles, `propose_change` | §9 | Gitea \#16 (histórico) | Cubierto. **Sustituido en parte**: sin permisos por cliente en v1, el actor lo da el canal (ADR-0063); política por operación y por tipo de página en `vault.yaml` (ADR-0062); propuestas en un almacén del sistema, no como cambio local sin *push* (ADR-0064), revisadas en la web sin edición (ADR-0065) y en conflicto si quedan desfasadas (ADR-0066). Propuestas en v1 por ADR-0009; nivel "por arquitectura" sin caso en v1 por ADR-0116; la política por tipo de página va en `vault.yaml`, no en el schema (ADR-0032); las reglas del vault solo por propuesta (ADR-0034) |
-| §4.3, §12 (credenciales git) | Credenciales por clon: *deploy key* de solo lectura para la UI y con escritura para el MCP | §10 | Gitea \#18 (histórico) | **Sustituido**: sin clones por consumidor (ADR-0067), las credenciales git están solo en el servicio, pertenecen a una cuenta de máquina de GitHub y usan SSH o token HTTPS (ADR-0116); secretos en ficheros montados (ADR-0075). Seguridad nueva sin equivalente en el borrador: autenticación de la web y de la API (ADR-0071, ADR-0072), HTTPS (ADR-0073), *prompt injection* (ADR-0076), cifrado en reposo (ADR-0077) y fuga entre vaults (ADR-0078) |
+| §4.3, §12 (credenciales git) | Credenciales por clon: *deploy key* de solo lectura para la UI y con escritura para el MCP | §10 | Gitea \#18 (histórico) | **Sustituido**: sin clones por consumidor (ADR-0067), las credenciales git están solo en el servicio, pertenecen a una cuenta de máquina del proveedor y usan SSH o token HTTPS (ADR-0116); secretos en ficheros montados (ADR-0075). Seguridad nueva sin equivalente en el borrador: autenticación de la web y de la API (ADR-0071, ADR-0072), HTTPS (ADR-0073), *prompt injection* (ADR-0076), cifrado en reposo (ADR-0077) y fuga entre vaults (ADR-0078) |
 | §11.1 (subcarpetas por dominio) | Organización de `wiki/` por dominio | §6.2.2 | Gitea \#5 (histórico) | Cubierto (ADR-0017). Índices jerárquicos y log rotado: ver la fila «§11.1 (índices jerárquicos, log rotado)» |
 | §11.3 (LFS y object storage) | Tamaño del repositorio | §6.5 | Gitea \#8 (histórico) | Cubierto: LFS en v1; object storage fuera de v1 (ADR-0026) |
 | §11.4 (lint incremental y por coste) | Coste del lint | §7.3.4, §7.3.6 | Gitea \#13 (histórico) | Cubierto: determinista completo y barato siempre (LINT-010, LINT-011); semántico incremental con vecinas (ADR-0047, LINT-023) |
@@ -9860,8 +9865,8 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | ALC-012 | Contenido utilizable sin el sistema | DEBE | v0 | §1.2.1 | Borrador §3; Gitea \#2 (histórico) | Aprobado |
 | ALC-013 | Sin dependencia de Obsidian | NO DEBE | v0 | §1.2.1 | Borrador §3; Gitea \#2 (histórico) | Aprobado |
 | ALC-014 | Un único usuario humano | NO DEBE | v0 | §1.2.2 | ADR-0006; Gitea \#2 (histórico) | Aprobado |
-| ALC-015 | Repositorios de contenido en GitHub | DEBE | v0 | §1.2.2 | ADR-0116; Gitea \#2 (histórico) | Aprobado |
-| ALC-016 | Otros proveedores no bloqueados | DEBERÍA | v0 | §1.2.2 | ADR-0116; Gitea \#2 (histórico) | Aprobado |
+| ALC-015 | Repositorios de contenido en GitHub o Gitea | DEBE | v0 | §1.2.2 | ADR-0116; Gitea \#2 (histórico); ADR-0123 | Aprobado |
+| ALC-016 | Otros proveedores no bloqueados | DEBERÍA | v0 | §1.2.2 | ADR-0116; Gitea \#2 (histórico); ADR-0123 | Aprobado |
 | ALC-017 | Crear un vault | DEBE | v0 | §1.2.2 | ADR-0012; Gitea \#2 (histórico); ADR-0061; Gitea \#15 (histórico) | Aprobado |
 | ALC-018 | Añadir un repositorio sin cambiar el código | NO DEBE | v0 | §1.2.2 | ADR-0012; Borrador §4.1; Gitea \#2 (histórico) | Aprobado |
 | ALC-019 | Mover un vault sin cambiar el código | NO DEBE | v0 | §1.2.2 | ADR-0012; Borrador §11.3; Gitea \#2 (histórico) | Aprobado |
@@ -9925,8 +9930,8 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | DEP-009 | SDK oficial de MCP | DEBE | v0 | §5.2 | ADR-0003; ADR-0013; Gitea \#3 (histórico) | Aprobado |
 | DEP-010 | Núcleo del vault | DEBE | v0 | §5.2 | ADR-0013; Gitea \#3 (histórico) | Aprobado |
 | DEP-011 | Abstracción de embeddings | DEBERÍA | v0 | §5.2 | ADR-0013; Gitea \#3 (histórico) | Aprobado |
-| DEP-012 | Topología de v1 | DEBE | v0 | §14.1 | Borrador §8, §10; ADR-0004; ADR-0067; ADR-0103; Gitea \#22 (histórico) | Aprobado |
-| DEP-013 | Sin servicios adicionales | NO DEBE | v0 | §14.1 | ADR-0068; ADR-0070; ADR-0103; Gitea \#22 (histórico) | Aprobado |
+| DEP-012 | Topología de v1 | DEBE | v0 | §14.1 | Borrador §8, §10; ADR-0004; ADR-0067; ADR-0103; Gitea \#22 (histórico); ADR-0123 | Aprobado |
+| DEP-013 | Sin servicios adicionales | NO DEBE | v0 | §14.1 | ADR-0068; ADR-0070; ADR-0103; Gitea \#22 (histórico); ADR-0123 | Aprobado |
 | DEP-014 | Imagen única | DEBE | v0 | §14.2 | ADR-0103; DEP-008; DIAG-008; DIAG-015; Gitea \#22 (histórico) | Aprobado |
 | DEP-015 | Sin privilegios | DEBE | v0 | §14.2 | ADR-0103; Gitea \#22 (histórico) | Aprobado |
 | DEP-016 | Sistema de ficheros de solo lectura | DEBE | v0 | §14.2 | ADR-0103; ARQ-007; Gitea \#22 (histórico) | Aprobado |
@@ -9936,7 +9941,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | DEP-020 | Compose de referencia | DEBE | v0 | §14.2 | Borrador §8; ADR-0103; Gitea \#22 (histórico) | Aprobado |
 | DEP-021 | Rutas fijas | DEBE | v0 | §14.3 | ARQ-007; REPO-001; SEC-026; NFR-031; Gitea \#22 (histórico) | Aprobado |
 | DEP-022 | Configuración y secretos en solo lectura | NO DEBE | v0 | §14.3 | ADR-0015; ADR-0075; Gitea \#22 (histórico) | Aprobado |
-| DEP-023 | Ficheros de secretos | DEBE | v0 | §14.3 | SEC-023; SEC-026; ADR-0104; Gitea \#22 (histórico) | Aprobado |
+| DEP-023 | Ficheros de secretos | DEBE | v0 | §14.3 | SEC-023; SEC-026; ADR-0104; Gitea \#22 (histórico); ADR-0123 | Aprobado |
 | DEP-024 | `settings.yaml` | DEBE | v0 | §14.4 | ADR-0105; REPO-003; REPO-004; Gitea \#22 (histórico) | Aprobado |
 | DEP-025 | Variables de entorno | DEBE | v0 | §14.4 | ADR-0105; SEC-027; Gitea \#22 (histórico) | Aprobado |
 | DEP-026 | Catálogo de claves | DEBE | v0 | §14.4 | ADR-0105; Gitea \#22 (histórico) | Aprobado |
@@ -9964,14 +9969,14 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | DEP-048 | Migraciones de contenido | DEBE | v1 | §14.9 | FM-024; ADR-0107; Gitea \#22 (histórico) | Aprobado |
 | DEP-049 | Formatos de configuración | DEBE | v0 | §14.9 | REPO-004; DEP-024; Gitea \#22 (histórico) | Aprobado |
 | DEP-050 | Notas de versión | DEBE | v0 | §14.9 | ADR-0107; Gitea \#22 (histórico) | Aprobado |
-| DEP-051 | Requisitos previos en GitHub | DEBE | v0 | §14.10 | ADR-0116; BIN-010; SEC-025; NFR-030; Gitea \#22 (histórico) | Aprobado |
+| DEP-051 | Requisitos previos en el proveedor git | DEBE | v0 | §14.10 | ADR-0116; BIN-010; SEC-025; NFR-030; Gitea \#22 (histórico); ADR-0123 | Aprobado |
 | REPO-001 | Configuración única por instalación | DEBE | v0 | §6.1.1 | Borrador §4.1; ADR-0015; Gitea \#4 (histórico) | Aprobado |
 | REPO-002 | Configuración fuera de los repositorios de contenido | NO DEBE | v0 | §6.1.1 | Borrador §4.1; ADR-0015; Gitea \#4 (histórico) | Aprobado |
 | REPO-003 | Validación de la configuración | DEBE | v0 | §6.1.1 | ADR-0015; Gitea \#4 (histórico) | Aprobado |
 | REPO-004 | Versión del formato | DEBE | v0 | §6.1.1 | ADR-0016; Gitea \#4 (histórico) | Aprobado |
 | REPO-005 | Identificador de repositorio | DEBE | v0 | §6.1.1 | Borrador §4.1; Gitea \#4 (histórico) | Aprobado |
-| REPO-006 | Proveedor | DEBE | v0 | §6.1.1 | Borrador §4.1; ADR-0116; ALC-015; ALC-016; Gitea \#4 (histórico) | Aprobado |
-| REPO-007 | Remoto | DEBE | v0 | §6.1.1 | Borrador §4.1; Gitea \#4 (histórico) | Aprobado |
+| REPO-006 | Proveedor | DEBE | v0 | §6.1.1 | Borrador §4.1; ADR-0116; ALC-015; ALC-016; Gitea \#4 (histórico); ADR-0123 | Aprobado |
+| REPO-007 | Remoto | DEBE | v0 | §6.1.1 | Borrador §4.1; Gitea \#4 (histórico); ADR-0123 | Aprobado |
 | REPO-008 | Rama | DEBE | v0 | §6.1.1 | Gitea \#4 (histórico) | Aprobado |
 | REPO-009 | Credencial por referencia | DEBE | v0 | §6.1.1 | Borrador §12; ADR-0015; Gitea \#4 (histórico) | Aprobado |
 | REPO-010 | Sin secretos en la configuración | NO DEBE | v0 | §6.1.1 | ADR-0015; Gitea \#4 (histórico) | Aprobado |
@@ -10064,7 +10069,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | BIN-007 | `git-lfs` disponible | DEBE | v0 | §6.5.2 | Borrador §4.3; ADR-0026; Gitea \#8 (histórico) | Aprobado |
 | BIN-008 | Nunca servir un puntero LFS | NO DEBE | v0 | §6.5.2 | Borrador §4.3; ADR-0026; Gitea \#8 (histórico) | Aprobado |
 | BIN-009 | Descarga bajo demanda | PUEDE | v0 | §6.5.2 | Borrador §4.3, §11.3; ADR-0016; Gitea \#8 (histórico) | Aprobado |
-| BIN-010 | LFS en GitHub | DEBE | v0 | §6.5.2 | Borrador §5.1; ADR-0026; ADR-0116; Gitea \#8 (histórico) | Aprobado |
+| BIN-010 | LFS en el proveedor | DEBE | v0 | §6.5.2 | Borrador §5.1; ADR-0026; ADR-0116; Gitea \#8 (histórico); ADR-0123 | Aprobado |
 | BIN-011 | Tamaño máximo por fichero | DEBE | v0 | §6.5.3 | ADR-0026; Gitea \#8 (histórico) | Aprobado |
 | BIN-012 | Fuentes duplicadas | DEBE | v0 | §6.5.3 | CU-02; ADR-0026; Gitea \#8 (histórico) | Aprobado |
 | BIN-013 | Comprobaciones de LFS en el lint | DEBE | v0 | §6.5.3 | Borrador §5.1, §7; ADR-0026; Gitea \#8 (histórico) | Aprobado |
@@ -10382,9 +10387,9 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | SEC-002 | HTTPS por defecto | DEBE | v0 | §10.2 | ADR-0073; Gitea \#18 (histórico) | Aprobado |
 | SEC-003 | HTTP plano solo con autorización expresa | NO DEBE | v0 | §10.2 | ADR-0073; Gitea \#18 (histórico) | Aprobado |
 | SEC-004 | El proceso MCP verifica el certificado | DEBE | v0 | §10.2 | ADR-0073; Gitea \#18 (histórico) | Aprobado |
-| SEC-005 | Remotos git cifrados | DEBE | v0 | §10.2 | ADR-0116; REPO-007; Gitea \#18 (histórico) | Aprobado |
+| SEC-005 | Remotos git cifrados | DEBE | v0 | §10.2 | ADR-0116; REPO-007; Gitea \#18 (histórico); ADR-0123 | Aprobado |
 | SEC-006 | Clave del servidor SSH verificada | DEBE | v0 | §10.2 | ADR-0116; Gitea \#18 (histórico) | Aprobado |
-| SEC-007 | Sin conexiones salientes no autorizadas | NO DEBE | v0 | §10.2 | ADR-0004; ADR-0005; ADR-0116; DIAG-015; ING-009; Gitea \#18 (histórico) | Aprobado |
+| SEC-007 | Sin conexiones salientes no autorizadas | NO DEBE | v0 | §10.2 | ADR-0004; ADR-0005; ADR-0116; DIAG-015; ING-009; Gitea \#18 (histórico); ADR-0123 | Aprobado |
 | SEC-008 | Web con sesión obligatoria | DEBE | v0 | §10.3 | ADR-0004; ADR-0071; ALC-014; PERM-001; Gitea \#18 (histórico) | Aprobado |
 | SEC-009 | Contraseña del propietario | DEBE | v0 | §10.3 | ADR-0071; ALC-014; Gitea \#18 (histórico) | Aprobado |
 | SEC-010 | Contraseña inicial y restablecimiento | NO DEBE | v0 | §10.3 | ADR-0071; Gitea \#18 (histórico) | Aprobado |
@@ -10402,7 +10407,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | SEC-022 | Solo en el servicio | NO DEBE | v0 | §10.5 | ADR-0067; ADR-0116; Gitea \#18 (histórico) | Aprobado |
 | SEC-023 | Tipos de credencial git | DEBE | v0 | §10.5 | ADR-0116; REPO-009; Gitea \#18 (histórico) | Aprobado |
 | SEC-024 | Credencial por defecto | DEBE | v0 | §10.5 | ADR-0116; REPO-009; Gitea \#18 (histórico) | Aprobado |
-| SEC-025 | Mínimo privilegio | DEBERÍA | v0 | §10.5 | ADR-0116; Gitea \#18 (histórico) | Aprobado |
+| SEC-025 | Mínimo privilegio | DEBERÍA | v0 | §10.5 | ADR-0116; Gitea \#18 (histórico); ADR-0123 | Aprobado |
 | SEC-026 | Directorio de secretos | DEBE | v0 | §10.6 | ADR-0075; REPO-010; Gitea \#18 (histórico) | Aprobado |
 | SEC-027 | Secretos fuera del entorno y de la configuración | NO DEBE | v0 | §10.6 | ADR-0075; REPO-010; Gitea \#18 (histórico) | Aprobado |
 | SEC-028 | Secretos nunca a la vista | NO DEBE | v0 | §10.6 | ADR-0075; Gitea \#18 (histórico) | Aprobado |
@@ -10530,7 +10535,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | NFR-027 | Derivados dañados | DEBE | v0 | §13.5 | ARQ-008; SRCH-020; Gitea \#21 (histórico) | Aprobado |
 | NFR-028 | Base del estado dañada | NO DEBE | v0 | §13.5 | ARQ-009; ADR-0098; Gitea \#21 (histórico) | Aprobado |
 | NFR-029 | Auxiliares caídos | DEBE | v0 | §13.5 | DEP-007; DIAG-011; Gitea \#21 (histórico) | Aprobado |
-| NFR-030 | Copia de GitHub | DEBE | v0 | §13.6 | ADR-0116; BIN-010; Gitea \#21 (histórico) | Aprobado |
+| NFR-030 | Copia de los repositorios | DEBE | v0 | §13.6 | ADR-0116; BIN-010; Gitea \#21 (histórico); ADR-0123 | Aprobado |
 | NFR-031 | Copia diaria del estado | DEBE | v0 | §13.6 | ARQ-009; ADR-0116; Gitea \#21 (histórico) | Aprobado |
 | NFR-032 | Comprobación de cada copia | DEBE | v0 | §13.6 | ADR-0116; Gitea \#21 (histórico) | Aprobado |
 | NFR-033 | Copias conservadas | DEBE | v0 | §13.6 | ADR-0116; Gitea \#21 (histórico) | Aprobado |

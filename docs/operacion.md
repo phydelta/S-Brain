@@ -1,7 +1,7 @@
 # Manual de operación
 
 Este procedimiento aplica al contenedor único de S-Brain. El contenido de los
-repositorios vive en GitHub; `/data` contiene clones y estado reconstruible,
+repositorios vive en GitHub o Gitea; `/data` contiene clones y estado reconstruible,
 `/backups` contiene únicamente copias verificadas de SQLite y `/run/secrets`
 contiene secretos montados en solo lectura.
 
@@ -70,7 +70,7 @@ contraseña. El fichero de referencia es
    secrets/git-default.key  credencial git, o git-default.token con HTTPS
    ```
 
-   `config/repos.yaml` indica al menos un repositorio de GitHub. Debe existir y tener
+   `config/repos.yaml` indica al menos un repositorio de GitHub o Gitea. Debe existir y tener
    algún commit en la rama indicada: si está vacío, no se puede clonar.
 
    ```yaml
@@ -81,6 +81,8 @@ contraseña. El fichero de referencia es
        remote: git@github.com:usuario/mi-vault.git
        branch: main
    ```
+
+   Para uno de Gitea, use `provider: gitea` y lea [Gitea](#gitea).
 
 3. **Prepare el certificado.** HTTPS es el modo por defecto. Los dos ficheros van
    en PEM y la clave, sin contraseña. El servicio los vuelve a leer en menos de un
@@ -175,9 +177,12 @@ para git y para Git LFS. Su fichero depende del protocolo del remoto:
 |---|---|---|
 | SSH (`ssh://git@github.com/…` o `git@github.com:…`) | `git-<nombre>.key` | Clave privada OpenSSH sin frase de paso |
 | HTTPS (`https://github.com/…`) | `git-<nombre>.token` | Una línea `<usuario>:<token>` |
+| Los dos, si el servidor usa una autoridad de certificación propia | `git-<nombre>.crt`, además del anterior | Certificado de la autoridad, en PEM |
 
-- Si falta el fichero, no se puede leer, están los dos o no corresponde al
-  protocolo, el servicio no se conecta a ese remoto. Los demás repositorios no
+No se admiten remotos `http://`.
+
+- Si falta el fichero, no se puede leer, están a la vez el `.key` y
+  el `.token`, no corresponde al protocolo o el `.crt` no es válido, el servicio no se conecta a ese remoto. Los demás repositorios no
   se ven afectados, y el que ya estaba clonado se sigue pudiendo leer y editar.
 - El fichero se lee en cada conexión, así que la credencial se rota sin reiniciar
   el servicio. Si monta el fichero suelto, como hacen los *secrets* de Docker
@@ -194,15 +199,41 @@ desconocida o distinta impide la conexión. Obtenga las de GitHub de su
 [documentación](https://docs.github.com/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)
 y no de la salida de `ssh-keyscan` sin contrastar.
 
+### Gitea
+
+Los repositorios pueden estar en un Gitea propio, con las mismas credenciales:
+
+- **`ROOT_URL` de Gitea:** debe ser `https://` y accesible desde el servicio,
+  también si el remoto usa SSH. Los objetos de Git LFS van siempre a esa
+  dirección; si es `http://`, viajan sin cifrar.
+- **Git LFS:** debe estar activado en el servidor (`LFS_START_SERVER = true`).
+- **SSH:** una *deploy key* con acceso de escritura en cada repositorio, o una
+  clave de una cuenta dedicada. Si el puerto no es el 22, use
+  `ssh://git@gitea.example.com:2222/usuario/mi-vault.git`; en `known_hosts` el
+  servidor figura como `[gitea.example.com]:2222`.
+- **HTTPS:** un token de una cuenta dedicada, con permiso de lectura y escritura
+  solo sobre repositorios (`write:repository`).
+- **Autoridad propia:** si el certificado de Gitea no es de una autoridad pública,
+  copie el de su autoridad a `git-<nombre>.crt`, también con SSH. Para git
+  sustituye a las autoridades del sistema: use otra credencial para los
+  repositorios de otros servidores. Si lo añade o lo quita con el repositorio ya en
+  marcha, reinicie el servicio.
+- **Cambio de protocolo:** pasar un repositorio ya clonado de HTTPS a SSH, o al
+  revés, solo se reconoce como el mismo si los dos usan el puerto por defecto o
+  el mismo puerto. Si no, use otro `id`.
+- **Copia:** S-Brain no copia el contenido. Haga una copia de Gitea, con sus
+  objetos LFS, fuera del equipo que lo aloja.
+
 ### Avisos de la instalación
 
 La web muestra en todas las vistas, además del transporte inseguro:
 
 - **Credencial git:** falta su fichero, no se puede leer, existen a la vez el
   `.key` y el `.token`, no corresponde al protocolo del remoto, no tiene el
-  formato esperado o el remoto la rechaza.
+  formato esperado, su `.crt` no es válido o el remoto la rechaza.
 - **Repositorio no disponible:** entre otros motivos, la clave del servidor SSH
-  no figura en `known_hosts` o no coincide.
+  no figura en `known_hosts` o no coincide, o no se puede verificar el
+  certificado del servidor HTTPS.
 - **Espacio libre:** por debajo de la reserva, el mayor de `storage.reserve_gib`
   (2 GiB por defecto) y `storage.reserve_percent` (5 % del volumen). Mientras
   dure, [no se admiten escrituras](#reserva-de-disco).

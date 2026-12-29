@@ -36,10 +36,11 @@ internal sealed class ServiceSignalSource(VaultInstallation installation, Instal
                 : GitCredentials.IsRejection(status.Sync?.LastError)
                     ? GitCredentials.Rejected(repository.Options.Credential, status.Sync!.LastError)
                     : null;
-            var hostKeyError = GitCredentials.HostKeyProblem(status.Sync?.LastError);
+            var serverError = GitCredentials.HostKeyProblem(status.Sync?.LastError) ??
+                GitCredentials.CertificateProblem(status.Sync?.LastError);
             return new(repository.Id,
-                Available: status.Phase != "unavailable" && hostKeyError is null,
-                Error: credentialError ?? hostKeyError ?? status.Error,
+                Available: status.Phase != "unavailable" && serverError is null,
+                Error: credentialError ?? serverError ?? status.Error,
                 CredentialFailed: credentialError is not null,
                 UnpublishedCommits: status.Sync?.Unpublished.Count,
                 UnpublishedWarning: status.Sync is { } sync && (sync.WarnUnpublished || sync.Phase == VaultSyncPhase.Stopped));

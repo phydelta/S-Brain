@@ -50,7 +50,7 @@ internal sealed class RepositoryRuntime(
                 var rejected = GitCredentials.IsRejection(error.Message);
                 _failure = new(error is UnusableCloneException or StorageFullException ? error.Message : rejected ? GitCredentials.Rejected(options.Credential, error.Message)
                     : GitCredentials.Problem(options, installation.SecretsDirectory) ??
-                    GitCredentials.HostKeyProblem(error.Message) ?? "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
+                    GitCredentials.HostKeyProblem(error.Message) ?? GitCredentials.CertificateProblem(error.Message) ?? "No se pudo conectar o sincronizar el repositorio configurado.", clock.GetUtcNow() + delay, rejected);
                 logger.LogWarning("No se pudo iniciar o mantener la sincronización de {Repository} ({ErrorType}).",
                     Id, error.GetType().Name);
                 await Task.Delay(delay, clock, stopping);

@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aceptada |
+| Estado | Aceptada; sustituida en parte por ADR-0123 (GitHub como único proveedor) |
 | Fecha | 2026-12-04 |
 | Decisor | phydelta |
 | Issue | #2 (auditoría de cierre); aclaración directa de phydelta |

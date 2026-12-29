@@ -153,7 +153,6 @@ public sealed class WebRepositoriesTests : BunitContext
         StringAssert.Contains(seccion.TextContent, "main");
         var vaults = seccion.QuerySelectorAll("[data-sb=repository-vaults] a").Select(a => a.GetAttribute("href")).ToArray();
         CollectionAssert.AreEqual(new[] { ShellRoutes.Vault("personal"), ShellRoutes.Vault("vecino") }, vaults);
-        Assert.IsEmpty(seccion.QuerySelectorAll("[data-sb=plain-transport]"), "Un remoto https no lleva el aviso de transporte sin cifrar.");
         Assert.AreEqual(ShellRoutes.CreateVault, cut.Find("[data-sb=create-vault]").GetAttribute("href"));
         Assert.AreEqual(1, cut.FindAll("[data-sb=sync-now]").Count);
         Assert.IsNotEmpty(cut.FindAll("[data-sb=sync-all]"));
