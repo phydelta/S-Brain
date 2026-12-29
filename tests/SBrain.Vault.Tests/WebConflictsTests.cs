@@ -130,6 +130,26 @@ public sealed class WebConflictsTests : BunitContext
 
     private static string Blob(string ruta, string revision = "HEAD") => ReadingInstallation.Git(Repositorio, "show", $"{revision}:{ruta}");
 
+    [TestMethod]
+    [Description("UI-060: con ?vault= la lista de conflictos se limita a ese vault y sus enlaces lo conservan; sin él, todos")]
+    public async Task Ui060_LaListaSeFiltraPorElVaultDeLaDireccion()
+    {
+        Preparar();
+        var (id, _, _, _, _) = await ConflictoAsync("filtro-por-vault");
+        var navegacion = Services.GetRequiredService<NavigationManager>();
+        var enlace = ShellRoutes.Conflict(ReadingInstallation.RepositoryId, id);
+
+        string[] Enlaces(string ruta)
+        {
+            navegacion.NavigateTo(ruta);
+            return Render<ConflictsPage>().FindAll("a").Select(a => a.GetAttribute("href")!).ToArray();
+        }
+
+        CollectionAssert.Contains(Enlaces("conflictos"), enlace);
+        CollectionAssert.Contains(Enlaces("conflictos?vault=personal"), ShellRoutes.In(enlace, "personal"));
+        Assert.IsFalse(Enlaces("conflictos?vault=vecino").Any(href => href.StartsWith(enlace, StringComparison.Ordinal)));
+    }
+
     // ---------- ConflictDesk y ConflictFileChoice (lógica de la vista) ----------
 
     [TestMethod]

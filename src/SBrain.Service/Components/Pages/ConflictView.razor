@@ -11,7 +11,7 @@
    válida o algún fichero ha cambiado, no se confirma nada y se conserva lo elegido. Quedarse con la versión actual en
    todo descarta la operación entrante, tras confirmarlo (SYNC-036). Un conflicto resuelto se sigue pudiendo consultar. *@
 <ViewHeader Title="@(!_loaded ? Shell["View_Conflicts"].Value : _opened is null ? Text["Conflict_NotFound_Title"].Value : string.Format(Text["Conflict_Title"].Value, ConflictTexts.Summary(_opened.Conflict)))"
-            Crumbs="@([new BreadcrumbItemModel(Shell["View_Conflicts"].Value, ShellRoutes.Conflicts)])" />
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Conflicts"].Value, ShellRoutes.In(ShellRoutes.Conflicts, VaultName))])" />
 
 @if (!_loaded)
 {
@@ -21,7 +21,7 @@ else if (_opened is not { Conflict: var conflict })
 {
     <EmptyState Title="@Text["Conflict_NotFound_Title"].Value" Description="@Text["Conflict_NotFound_Text"].Value">
         <Actions>
-            <Button Href="@ShellRoutes.Conflicts">@Text["Back"]</Button>
+            <Button Href="@ShellRoutes.In(ShellRoutes.Conflicts, VaultName)">@Text["Back"]</Button>
         </Actions>
     </EmptyState>
 }
@@ -113,6 +113,8 @@ else
 
     [Parameter] public string Repository { get; set; } = "";
     [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+    [CascadingParameter] private ShellFrame? Frame { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -171,6 +173,7 @@ else
                     CancellationToken.None);
             }
             await ApplyAsync(opened, result);
+            Frame?.Refresh();
         }
         catch (Exception error) when (error is KeyNotFoundException or InvalidOperationException or IOException
                                           or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)

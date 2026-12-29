@@ -36,11 +36,13 @@ public sealed class VaultProposalStore
         return proposals;
     }
 
-    public int CountPending()
+    /// <param name="vault">Solo las de ese vault; <c>null</c>, las de toda la instalación.</param>
+    public int CountPending(string? vault = null)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM vault_proposal WHERE state='pending'";
+        command.CommandText = "SELECT COUNT(*) FROM vault_proposal WHERE state='pending' AND ($vault IS NULL OR json_extract(value,'$.Vault')=$vault)";
+        command.Parameters.AddWithValue("$vault", (object?)vault ?? DBNull.Value);
         return Convert.ToInt32(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture);
     }
 

@@ -92,6 +92,27 @@ public sealed class WebProposalsTests : BunitContext
     }
 
     [TestMethod]
+    [Description("UI-060: con ?vault= la lista se limita a ese vault y sus enlaces lo conservan; sin él, todas")]
+    public async Task Ui060_LaListaSeFiltraPorElVaultDeLaDireccion()
+    {
+        Preparar();
+        var propia = await ProponerAsync("Filtro por vault");
+        var navegacion = Services.GetRequiredService<NavigationManager>();
+
+        string[] Enlaces(string ruta)
+        {
+            navegacion.NavigateTo(ruta);
+            var cut = Render<ProposalsPage>();
+            cut.WaitForAssertion(() => Assert.IsEmpty(cut.FindAll("[data-sb=proposals-loading]")), TimeSpan.FromSeconds(30));
+            return cut.FindAll("[data-sb=proposals] a").Select(a => a.GetAttribute("href")!).ToArray();
+        }
+
+        CollectionAssert.Contains(Enlaces("propuestas"), ShellRoutes.Proposal(propia));
+        CollectionAssert.Contains(Enlaces("propuestas?vault=personal"), ShellRoutes.In(ShellRoutes.Proposal(propia), "personal"));
+        Assert.IsEmpty(Enlaces("propuestas?vault=vecino"));
+    }
+
+    [TestMethod]
     [Description("UI-052, PERM-019: el detalle enseña qué cambia, por qué, que es válida y la página renderizada; aprobarla la confirma")]
     public async Task Ui052_ElDetalleMuestraElCambioYLoAprueba()
     {
@@ -136,6 +157,11 @@ public sealed class WebProposalsTests : BunitContext
         Assert.AreEqual(ShellRoutes.Conflict(ReadingInstallation.RepositoryId, Propuesta(id).Conflict!),
             cut.Find("[data-sb=in-conflict] a").GetAttribute("href"));
         Assert.IsNotNull(cut.Find("[data-sb=reject]"), "En conflicto todavía se puede rechazar.");
+
+        // UI-060: abierta desde un vault, el enlace al conflicto lo conserva.
+        Services.GetRequiredService<NavigationManager>().NavigateTo($"propuestas/{id}?vault=personal");
+        Assert.AreEqual(ShellRoutes.In(ShellRoutes.Conflict(ReadingInstallation.RepositoryId, Propuesta(id).Conflict!), "personal"),
+            Vista(id).Find("[data-sb=in-conflict] a").GetAttribute("href"));
     }
 
     [TestMethod]

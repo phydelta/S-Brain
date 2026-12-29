@@ -78,8 +78,9 @@ builder.Services.AddPh4Blazor(WebTheme.Configure)
     .AddBootstrapTheme()
     .UseThemeCookie((provider, name) =>
         provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request.Cookies[name]);
-// Datos del marco común de la web (UI-002, UI-003), tras interfaces para poder simularlos en las pruebas.
+// Datos del marco común de la web (UI-002, UI-058 a UI-062), tras interfaces para poder simularlos en las pruebas.
 builder.Services.AddSingleton<IShellData, ShellData>();
+builder.Services.AddSingleton<IVaultNavigation, VaultNavigationData>();
 builder.Services.AddSingleton<IShellSearch, ShellSearch>();
 builder.Services.AddSingleton(provider => new CertificateReloader(certificate, options.SecretsDirectory,
     provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<CertificateReloader>>()));

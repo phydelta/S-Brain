@@ -116,3 +116,59 @@ mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.acti
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Navegación lateral (UI-060 a UI-064). Medidas de docs/estilo-web.md. */
+:root { --p4b-navbar-vertical-width: 276px; }
+.sb-nav .navbar-collapse.show { display: flex; flex-direction: column; align-items: stretch; max-height: calc(100dvh - var(--p4b-navbar-top-height)); }
+.sb-nav.navbar-vertical .sb-nav-scroll { flex: 1 1 auto; min-height: 0; max-height: none; padding: 0.75rem 0; }
+.sb-nav.navbar-vertical .navbar-nav .nav-link { gap: 0.6rem; margin-inline: 0.75rem; padding: 0.4rem 0.5rem; border-radius: var(--bs-border-radius); color: var(--bs-body-color); }
+.sb-nav.navbar-vertical .navbar-nav .nav-link.active { color: var(--sb-on-mark); }
+.sb-nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-nav-title { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; margin: 1rem 1.25rem 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--bs-secondary-color); }
+.sb-nav-title .btn { color: var(--bs-body-color); padding: 0.25rem 0.5rem; }
+.sb-nav-empty { margin: 0 1.25rem; font-size: 0.875rem; color: var(--bs-secondary-color); }
+.sb-nav-foot { padding-block: 0.5rem; border-top: 1px solid var(--bs-border-color); }
+.sb-nav .p4b-treeview { margin-inline: 0.75rem; }
+.sb-nav .p4b-treeview-group { padding-inline-start: 0.5rem; margin-inline-start: 0.5rem; border-inline-start-style: solid; }
+.sb-nav .p4b-treeview-row { border-radius: var(--bs-border-radius); }
+.sb-nav .p4b-treeview-row:hover { background: var(--bs-secondary-bg); }
+.sb-nav .p4b-treeview .p4b-treeview-text { flex: 1; min-width: 0; block-size: auto; min-block-size: 2.125rem; padding-inline: 0.5rem; margin-inline-start: 0.75rem; font-size: 0.9375rem; font-weight: 400; color: var(--bs-body-color); }
+.sb-nav [aria-selected="true"] > .p4b-treeview-row { background: var(--sb-mark); }
+.sb-nav .p4b-treeview [aria-selected="true"] > .p4b-treeview-row .p4b-treeview-text { color: var(--sb-on-mark); font-weight: 700; }
+.sb-nav-pages { margin-inline-start: 0.5rem; font-size: 0.8125rem; color: var(--bs-secondary-color); }
+.sb-count { min-width: 1.4em; padding: 0 0.4em; border-radius: 1em; font-size: 0.8125rem; font-weight: 600; line-height: 1.5; text-align: center; background: var(--sb-mark); color: var(--sb-on-mark); }
+.active > .sb-count { background: var(--sb-on-mark); color: var(--sb-mark); }
+.sb-search { display: flex; align-items: center; gap: 0.25rem; }
+.sb-nav-toggle { color: var(--bs-body-color); }
+.sb-bell p { font-weight: 400; }
+
+/* Pestañas de la entrada actual: si no caben, se desplazan ellas y no la página (UI-005). */
+.sb-tabs { position: relative; overflow-x: auto; margin-bottom: 1.5rem; border-bottom: 1px solid var(--bs-border-color); }
+.sb-tabs .nav { flex-wrap: nowrap; white-space: nowrap; }
+.sb-tabs .sb-count { margin-inline-start: 0.375rem; }
+.sb-tabs .nav-link { color: var(--bs-secondary-color); }
+.sb-tabs .nav-link.active { color: var(--bs-emphasis-color); border-bottom-color: var(--bs-primary); font-weight: 600; }
+.sb-tabs .active > .sb-count { background: var(--sb-mark); color: var(--sb-on-mark); }
+.sb-tabs .nav-link:focus-visible { outline-offset: -2px; }
+
+@media (min-width: 992px) {
+  .sb-nav.navbar-vertical.navbar-expand-lg { transition: none; }
+  .sb-nav.navbar-vertical .navbar-collapse { height: 100%; align-items: stretch; }
+  /* Oculta del todo, sin la franja de iconos de Ph4Blazor. */
+  .navbar-vertical-collapsed .sb-nav.navbar-vertical.navbar-expand-lg { display: none; }
+  .navbar-vertical-collapsed .sb-nav.navbar-vertical.navbar-expand-lg ~ .navbar-top ~ .content { margin-inline-start: 0; }
+}
+@media (max-width: 991.98px) {
+  .sb-nav-toggle { display: none; }
+  .sb-nav.navbar-vertical .navbar-nav .nav-link, .sb-nav .p4b-treeview .p4b-treeview-text, .sb-nav-title .btn { min-block-size: 44px; }
+}
+/* A 360 px la barra superior tiene que caber entera (UI-005): se aprietan los huecos, no se quita nada. */
+@media (max-width: 575.98px) {
+  .navbar-top { padding-inline: 0.75rem; }
+  .navbar-top .navbar-nav-icons { gap: 0 !important; }
+  .navbar-top .navbar-nav-icons .d-flex { gap: 0.25rem !important; }
+  .navbar-top .navbar-nav-icons .nav-link { padding-inline: 0.375rem; }
+  .navbar-top .avatar, .navbar-top .avatar-name { width: 2rem; height: 2rem; }
+  .sb-bell .nav-link { position: relative; padding-inline-end: 1rem; }
+  .sb-bell .nav-link .sb-count { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
+}

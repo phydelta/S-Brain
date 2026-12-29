@@ -9,7 +9,7 @@
    vault, la subcarpeta de raw/ y la nota. Se registra con el mismo núcleo y el mismo límite (source_inline_bytes) que
    content_text de ops/register_source. *@
 <ViewHeader Title="@Text["Paste_Title"].Value" Subtitle="@Text["Paste_Subtitle"].Value"
-            Crumbs="@([new BreadcrumbItemModel(Shell["View_Sources"].Value, ShellRoutes.Sources)])" />
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Sources"].Value, ShellRoutes.In(ShellRoutes.Sources, VaultName))])" />
 
 @if (_vaults.Count == 0)
 {

@@ -24,7 +24,7 @@
     <EmptyState Title="@Text["Source_NotFound_Title"].Value" HeadingLevel="2"
                 Description="@Text["Source_NotFound_Text"].Value">
         <Actions>
-            <Button Href="@ShellRoutes.Sources">@Text["Source_Back"]</Button>
+            <Button Href="@ShellRoutes.In(ShellRoutes.Sources, VaultName)">@Text["Source_Back"]</Button>
         </Actions>
     </EmptyState>
 }
@@ -163,13 +163,13 @@ else
     {
         if (await Operations.RetireAsync(VaultName!, _row!.Source.Path))
         {
-            Navigation.NavigateTo(ShellRoutes.Sources);
+            Navigation.NavigateTo(ShellRoutes.In(ShellRoutes.Sources, VaultName));
         }
     }
 
     protected override void OnParametersSet()
     {
-        _crumbs = [new(Shell["View_Sources"].Value, ShellRoutes.Sources)];
+        _crumbs = [new(Shell["View_Sources"].Value, ShellRoutes.In(ShellRoutes.Sources, VaultName))];
         (_row, _text, _textError) = (null, null, null);
         var snapshot = Content.Read();
         if (VaultName is null || CiteKey is null || snapshot.Find(VaultName) is not { } target ||

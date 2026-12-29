@@ -1,0 +1,39 @@
+@implements IDisposable
+@inject ThemeState Theme
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Oculta y vuelve a mostrar la navegación en ventanas de 992 px o más (UI-064). La elección se guarda en el navegador con el
+   tema (UI-076). En ventanas más estrechas hace ese papel el botón de Ph4Blazor, que siempre empieza cerrado. *@
+<button type="button" class="btn btn-link sb-nav-toggle" aria-label="@Text["Nav_Toggle"]" title="@Text["Nav_Toggle"]"
+        aria-controls="@(Layout?.VerticalNavCollapseId)" aria-expanded="@(Theme.Settings.IsNavbarVerticalCollapsed ? "false" : "true")"
+        @onclick="@(() => Theme.UpdateAsync(settings => settings with { IsNavbarVerticalCollapsed = !settings.IsNavbarVerticalCollapsed }))">
+    <Icon Source="FeatherIcons.Sidebar" />
+</button>
+
+@code {
+    [CascadingParameter] private Ph4LayoutContext? Layout { get; set; }
+
+    protected override void OnInitialized() => Theme.Changed += OnThemeChanged;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Theme.InitializeAsync();
+        }
+    }
+
+    private async void OnThemeChanged()
+    {
+        try
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    }
+
+    public void Dispose() => Theme.Changed -= OnThemeChanged;
+}

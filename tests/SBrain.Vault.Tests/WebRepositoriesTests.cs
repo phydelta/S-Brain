@@ -199,6 +199,40 @@ public sealed class WebRepositoriesTests : BunitContext
     }
 
     [TestMethod]
+    [Description("UI-060: abierto desde un vault, el enlace a los conflictos del repositorio lo conserva; sin él, va sin vault")]
+    public async Task Ui060_ElEnlaceAConflictosConservaElVault()
+    {
+        using var world = ReadingWorld.CreateSynthetic();
+        await using var running = await RunningInstallation.StartAsync(world);
+        string Revision() => running.Installation.Repositories.Single(r => r.Id == ReadingInstallation.RepositoryId).Writer!.Revision;
+        Task<VaultSyncWriteResult> Escribir(string @base, string cuerpo, VaultSyncActor actor) =>
+            running.Installation.WriteAsync(ReadingInstallation.RepositoryId, new VaultSyncWrite(@base,
+                new(VaultSyncOperation.WritePage, "personal", Page: "choque", Actor: actor,
+                    Token: actor == VaultSyncActor.Agent ? "agente-prueba" : null),
+                [new("personal/wiki/choque.md", System.Text.Encoding.UTF8.GetBytes($"---\ntype: concept\ntitle: Choque\nsources: [manual]\n---\n\n{cuerpo}\n"))]),
+                CancellationToken.None);
+        var creada = await Escribir(Revision(), "Base.", VaultSyncActor.Owner);
+        await Escribir(creada.Revision, "Actual.", VaultSyncActor.Owner);
+        var choque = await Escribir(creada.Revision, "Entrante.", VaultSyncActor.Agent);
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, choque.Outcome, string.Join("|", choque.Errors ?? []));
+
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddLocalization(o => o.ResourcesPath = "Resources");
+        Services.AddPh4Blazor();
+        Services.AddSingleton(new RepositoryDesk(running.Installation));
+        Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+        var navegacion = Services.GetRequiredService<NavigationManager>();
+
+        var sinVault = Sincronizacion();
+        Assert.IsNotEmpty(sinVault.FindAll($"a[href='{ShellRoutes.Conflicts}']"));
+
+        navegacion.NavigateTo("sincronizacion?vault=personal");
+        var conVault = Sincronizacion();
+        Assert.IsNotEmpty(conVault.FindAll($"a[href='{ShellRoutes.In(ShellRoutes.Conflicts, "personal")}']"));
+        Assert.IsEmpty(conVault.FindAll($"a[href='{ShellRoutes.Conflicts}']"));
+    }
+
+    [TestMethod]
     [Description("Issue #44, UI-055, UI-003: la sección de cada repositorio conserva el ancla repo-<id> y es única en la página")]
     public void Ui003_ElAncla_repo_idEsUnica()
     {

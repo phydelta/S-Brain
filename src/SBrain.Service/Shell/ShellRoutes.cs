@@ -1,5 +1,15 @@
 namespace SBrain.Service;
 
+/// <summary>Entradas del menú principal (UI-060).</summary>
+public enum ShellSection
+{
+    Home,
+    Explore,
+    Sources,
+    Review,
+    Settings
+}
+
 /// <summary>Rutas del marco común. Concentradas aquí para que, cuando exista la vista que falta (estado), se
 /// cambie un solo sitio.</summary>
 public static class ShellRoutes
@@ -25,6 +35,10 @@ public static class ShellRoutes
 
     /// <summary>Un fichero de una propuesta, por su posición.</summary>
     public static string ProposalFile(string id, int index) => $"/owner/proposals/{Uri.EscapeDataString(id)}/files/{index}";
+
+    /// <summary>Una vista de la instalación abierta desde un vault: las listas se limitan a él y la navegación lo conserva.</summary>
+    public static string In(string route, string? vault) =>
+        route + (string.IsNullOrEmpty(vault) ? "" : "?vault=" + Uri.EscapeDataString(vault));
 
     public static string Vault(string name) => "/vault/" + Uri.EscapeDataString(name);
 
@@ -111,18 +125,18 @@ public static class ShellRoutes
     public static string SearchFor(string query, string? vault) =>
         Search + "?q=" + Uri.EscapeDataString(query) + (vault is null ? "" : "&vault=" + Uri.EscapeDataString(vault));
 
-    /// <summary>Vault actual según la ruta (<c>/vault/{v}</c>, <c>/editar/{v}/…</c>, <c>/buscar?vault={v}</c> o
-    /// <c>/hallazgos?vault={v}</c>), o <c>null</c> si la vista no es de un vault.</summary>
+    /// <summary>Vault actual según la ruta (<c>/vault/{v}</c>, <c>/editar/{v}/…</c>, <c>/fuentes/{v}/{clave}</c> o, en cualquier
+    /// otra vista, <c>?vault={v}</c>), o <c>null</c> si la vista no es de un vault.</summary>
     public static string? CurrentVault(string relativePath)
     {
         var queryStart = relativePath.IndexOfAny(['?', '#']);
         var path = queryStart < 0 ? relativePath : relativePath[..queryStart];
         var parts = path.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length >= 2 && parts[0] is "vault" or "editar")
+        if (parts is ["vault" or "editar", _, ..] or ["fuentes", _, _])
         {
             return Uri.UnescapeDataString(parts[1]);
         }
-        if ((parts is ["buscar"] or ["hallazgos"]) && queryStart >= 0 && relativePath[queryStart] == '?')
+        if (queryStart >= 0 && relativePath[queryStart] == '?')
         {
             var query = relativePath[(queryStart + 1)..];
             var hash = query.IndexOf('#');
@@ -135,6 +149,22 @@ public static class ShellRoutes
             }
         }
         return null;
+    }
+
+    /// <summary>Entrada del menú a la que pertenece la vista (UI-060); <c>null</c> si a ninguna, como una página, que se señala
+    /// en el árbol.</summary>
+    public static ShellSection? Section(string relativePath)
+    {
+        var end = relativePath.IndexOfAny(['?', '#']);
+        return (end < 0 ? relativePath : relativePath[..end]).Trim('/').Split('/') switch
+        {
+            ["vault", _] => ShellSection.Home,
+            ["vault", _, "indice" or "paginas" or "grafo" or "cronologia"] => ShellSection.Explore,
+            ["fuentes", ..] => ShellSection.Sources,
+            ["vault", _, "sin-revisar"] or ["propuestas" or "conflictos" or "hallazgos", ..] => ShellSection.Review,
+            ["vault", _, "reglas"] or ["sincronizacion" or "crear-vault" or "tokens" or "instalacion"] => ShellSection.Settings,
+            _ => null
+        };
     }
 
     /// <summary>Página que muestra la vista actual (<c>/vault/{v}/page/{slug}</c>), o <c>null</c> si no es una

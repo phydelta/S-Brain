@@ -1,21 +1,23 @@
 @inject IShellData Data
+@inject IVaultNavigation VaultData
 @inject NavigationManager Navigation
 @inject IStringLocalizer<ShellTexts> Text
 
-@* Marco común de la web (UI-002, UI-003): navegación lateral, barra superior con selector de vault, búsqueda,
-   contadores, tema y usuario, avisos de la instalación y atajos. El contenido de cada vista va en ChildContent. *@
+@* Marco común de la web (UI-002, UI-058 a UI-064): navegación lateral, barra superior con selector de vault, búsqueda,
+   campana, contadores, tema y usuario, barra de avisos, pestañas de la entrada actual y atajos. El contenido de cada vista va en ChildContent. *@
 <a class="visually-hidden-focusable skip-link" href="@SkipHref">@Text["SkipToContent"]</a>
-<Ph4Layout Menu="_menu">
+<Ph4Layout>
     <VerticalNav>
-        <NavbarVertical AriaLabel="@Text["MainNavigation"]" />
+        <ShellNavigation Vault="@_vault" Path="@_path" Pending="_pending" />
     </VerticalNav>
     <TopNav>
         <NavbarTop AriaLabel="@Text["TopBar"]" BrandHref="@ShellRoutes.Home">
             <Brand>@Text["AppName"]</Brand>
-            <Search><GlobalSearch Vault="@_currentVault" /></Search>
+            <Search><div class="sb-search"><NavigationToggle /><GlobalSearch Vault="@_currentVault" /></div></Search>
             <End>
                 <ul class="navbar-nav navbar-nav-icons flex-row align-items-center gap-2">
                     <li class="nav-item"><VaultSelector Vaults="_vaults" Current="@_currentVault" /></li>
+                    <li class="nav-item"><NoticeBell Notices="_notices" /></li>
                     <li class="nav-item"><ShellCountersBar Counters="_counters" /></li>
                     <li class="nav-item"><ThemeToggle /></li>
                     <li class="nav-item">
@@ -33,10 +35,11 @@
         </NavbarTop>
     </TopNav>
     <ChildContent>
-        <InstallationNoticeBar />
+        <InstallationNoticeBar OnChanged="notices => _notices = notices" />
+        <SectionTabs Section="ShellRoutes.Section(_path)" Vault="@_vault" Path="@_path" Pending="_pending" Counters="_counters" />
         <div id="contenido" tabindex="-1">
             <ErrorBoundary @ref="_boundary">
-                <ChildContent>@ChildContent</ChildContent>
+                <ChildContent><CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue></ChildContent>
                 <ErrorContent><ErrorPage StatusCode="500" FullHeight="false" /></ErrorContent>
             </ErrorBoundary>
         </div>
@@ -53,7 +56,10 @@
 
 @code {
     private ErrorBoundary? _boundary;
-    private NavMenu _menu = NavMenu.Empty;
+    private IReadOnlyList<InstallationNotice> _notices = [];
+    private VaultPending? _pending;
+    private string _path = "";
+    private string? _vault;
     private IReadOnlyList<ShellVault> _vaults = [];
     private ShellCounters _counters = new(0, 0);
     private string? _currentVault;
@@ -67,12 +73,25 @@
     protected override void OnParametersSet()
     {
         _boundary?.Recover();
-        var path = Navigation.ToBaseRelativePath(Navigation.Uri);
-        _currentVault = ShellRoutes.CurrentVault(path);
-        _editTarget = ShellRoutes.CurrentPage(path) is { } page ? ShellRoutes.Editor(page.Vault, page.Slug) : null;
+        _path = Navigation.ToBaseRelativePath(Navigation.Uri);
+        _currentVault = ShellRoutes.CurrentVault(_path);
+        _editTarget = ShellRoutes.CurrentPage(_path) is { } page ? ShellRoutes.Editor(page.Vault, page.Slug) : null;
         _vaults = Data.Vaults();
+        _vault = _vaults.Any(vault => vault.Available && vault.Name == _currentVault) ? _currentVault : null;
+        ReadPending();
+    }
+
+    /// <summary>Vuelve a leer los contadores. Lo llaman las vistas que atienden algo pendiente sin cambiar de vista.</summary>
+    internal void Refresh()
+    {
+        ReadPending();
+        StateHasChanged();
+    }
+
+    private void ReadPending()
+    {
         _counters = Data.Counters();
-        _menu = BuildMenu();
+        _pending = _vault is null ? null : VaultData.Pending(_vault);
     }
 
     private void EditCurrentPage()
@@ -81,53 +100,5 @@
         {
             Navigation.NavigateTo(_editTarget);
         }
-    }
-
-    private NavMenu BuildMenu()
-    {
-        var items = new List<NavMenuItem>
-        {
-            new() { Title = Text["Nav_Vaults"].Value, Href = ShellRoutes.Home, Match = NavLinkMatch.All,
-                    Icon = @<Icon Source="FeatherIcons.Layers" /> }
-        };
-        if (_currentVault is not null && _vaults.Any(vault => vault.Available && vault.Name == _currentVault))
-        {
-            items.Add(new() { Title = Text["Nav_VaultHome"].Value, Href = ShellRoutes.Vault(_currentVault), Match = NavLinkMatch.All,
-                              Icon = @<Icon Source="FeatherIcons.Home" /> });
-            items.Add(new() { Title = Text["Nav_Index"].Value, Href = ShellRoutes.VaultIndex(_currentVault),
-                              Icon = @<Icon Source="FeatherIcons.List" /> });
-            items.Add(new() { Title = Text["Nav_Timeline"].Value, Href = ShellRoutes.VaultTimeline(_currentVault),
-                              Icon = @<Icon Source="FeatherIcons.Clock" /> });
-            items.Add(new() { Title = Text["Nav_Pages"].Value, Href = ShellRoutes.VaultPages(_currentVault),
-                              Icon = @<Icon Source="FeatherIcons.Grid" /> });
-            items.Add(new() { Title = Text["Nav_Graph"].Value, Href = ShellRoutes.VaultGraph(_currentVault),
-                              Icon = @<Icon Source="FeatherIcons.Share2" /> });
-            items.Add(new() { Title = Text["Nav_Unreviewed"].Value, Href = ShellRoutes.Unreviewed(_currentVault),
-                              Icon = @<Icon Source="FeatherIcons.CheckSquare" /> });
-            items.Add(new() { Title = Text["Nav_Rules"].Value, Href = ShellRoutes.VaultRules(_currentVault),
-                              Icon = @<Icon Source="FeatherIcons.Sliders" /> });
-        }
-        items.Add(new() { Title = Text["Nav_Search"].Value,
-                          Href = _currentVault is null ? ShellRoutes.Search : ShellRoutes.SearchFor("", _currentVault),
-                          Icon = @<Icon Source="FeatherIcons.Search" /> });
-        items.Add(new() { Title = Text["Nav_Sources"].Value, Href = ShellRoutes.Sources,
-                          Icon = @<Icon Source="FeatherIcons.FileText" /> });
-        items.Add(new() { Title = Text["Nav_Proposals"].Value, Href = ShellRoutes.Proposals,
-                          Icon = @<Icon Source="FeatherIcons.Inbox" />,
-                          Badge = _counters.PendingProposals > 0 ? _counters.PendingProposals.ToString() : null,
-                          BadgeColor = Color.Warning });
-        items.Add(new() { Title = Text["Nav_Conflicts"].Value, Href = ShellRoutes.Conflicts,
-                          Icon = @<Icon Source="FeatherIcons.AlertTriangle" />,
-                          Badge = _counters.OpenConflicts > 0 ? _counters.OpenConflicts.ToString() : null,
-                          BadgeColor = Color.Danger });
-        items.Add(new() { Title = Text["Nav_Lint"].Value, Href = ShellRoutes.Lint(_currentVault),
-                          Icon = @<Icon Source="FeatherIcons.CheckCircle" /> });
-        items.Add(new() { Title = Text["Nav_Sync"].Value, Href = ShellRoutes.Sync,
-                          Icon = @<Icon Source="FeatherIcons.RefreshCw" /> });
-        items.Add(new() { Title = Text["Nav_Tokens"].Value, Href = ShellRoutes.Tokens,
-                          Icon = @<Icon Source="FeatherIcons.Key" /> });
-        items.Add(new() { Title = Text["Nav_Installation"].Value, Href = ShellRoutes.Installation,
-                          Icon = @<Icon Source="FeatherIcons.Settings" /> });
-        return new NavMenu(items);
     }
 }

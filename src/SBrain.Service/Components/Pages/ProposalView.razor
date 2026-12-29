@@ -6,7 +6,7 @@
 @* Una propuesta (UI-052, PERM-019): qué se propone y por qué, sus diferencias y si se podría aprobar ahora. Se aprueba o
    se rechaza tal cual, sin editarla (PERM-020). *@
 <ViewHeader Title="@(_opened?.Proposal.Summary ?? (_loaded ? Text["NotFound_Title"].Value : Shell["View_Proposals"].Value))"
-            Crumbs="@([new BreadcrumbItemModel(Shell["View_Proposals"].Value, ShellRoutes.Proposals)])" />
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Proposals"].Value, ShellRoutes.In(ShellRoutes.Proposals, VaultName))])" />
 
 @if (_problem is not null)
 {
@@ -26,7 +26,7 @@ else if (_opened is not { Proposal: var proposal })
 {
     <EmptyState Title="@Text["NotFound_Title"].Value" Description="@Text["NotFound_Text"].Value">
         <Actions>
-            <Button Href="@ShellRoutes.Proposals">@Text["Back"]</Button>
+            <Button Href="@ShellRoutes.In(ShellRoutes.Proposals, VaultName)">@Text["Back"]</Button>
         </Actions>
     </EmptyState>
 }
@@ -68,7 +68,7 @@ else
             break;
         case VaultProposalState.Conflict:
             <Alert Color="Color.Danger" data-sb="in-conflict">
-                @Text["InConflict"] <a href="@ShellRoutes.Conflict(proposal.Repository, proposal.Conflict!)">@Text["OpenConflict"]</a>
+                @Text["InConflict"] <a href="@ShellRoutes.In(ShellRoutes.Conflict(proposal.Repository, proposal.Conflict!), VaultName)">@Text["OpenConflict"]</a>
             </Alert>
             break;
         default:

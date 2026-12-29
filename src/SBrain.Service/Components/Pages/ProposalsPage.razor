@@ -30,7 +30,7 @@ else
         <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Summary"].Value"
                         SortBy="@(DataTableSort<ProposalRow>.By(row => row.Proposal.Summary))"
                         SearchValue="@(row => row.Proposal.Summary + " " + string.Join(' ', row.Proposal.Paths))">
-            <a href="@ShellRoutes.Proposal(context.Proposal.Id)">@context.Proposal.Summary</a>
+            <a href="@ShellRoutes.In(ShellRoutes.Proposal(context.Proposal.Id), VaultName)">@context.Proposal.Summary</a>
         </TemplateColumn>
         <TemplateColumn TItem="ProposalRow" Title="@Text["Col_Vault"].Value" Filterable="true"
                         SortBy="@(DataTableSort<ProposalRow>.By(row => row.Proposal.Vault))" SearchValue="row => row.Proposal.Vault">
@@ -60,6 +60,9 @@ else
 }
 
 @code {
+    /// <summary>Solo las propuestas de ese vault; sin él, las de todos.</summary>
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+
     private bool _includeDecided;
     private IReadOnlyList<ProposalRow>? _all;
     private IReadOnlyList<ProposalRow> _rows = [];
@@ -78,11 +81,14 @@ else
         }
     }
 
+    protected override void OnParametersSet() => Filter();
+
     private void ShowDecidedChanged(bool value)
     {
         _includeDecided = value;
         Filter();
     }
 
-    private void Filter() => _rows = (_all ?? []).Where(row => _includeDecided || row.Proposal.IsOpen).ToArray();
+    private void Filter() => _rows = (_all ?? []).Where(row => (_includeDecided || row.Proposal.IsOpen) &&
+        (string.IsNullOrEmpty(VaultName) || row.Proposal.Vault == VaultName)).ToArray();
 }

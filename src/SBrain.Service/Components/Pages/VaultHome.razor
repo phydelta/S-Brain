@@ -39,7 +39,7 @@ else
             <Card Class="h-100"><CardBody>
                 <h2 class="h6">@Text["Reading_Home_PendingSources"]</h2>
                 <p class="display-6 mb-1">@_home.PendingSources</p>
-                <a href="@ShellRoutes.Sources">@Text["Reading_Home_OpenSources"]</a>
+                <a href="@ShellRoutes.In(ShellRoutes.Sources, _vaultName)">@Text["Reading_Home_OpenSources"]</a>
             </CardBody></Card>
         </div>
         <div class="col-12 col-md-6 col-xl-3">
@@ -82,7 +82,7 @@ else
             <Card Class="h-100"><CardBody>
                 <h2 class="h6">@Text["Reading_Home_Proposals"]</h2>
                 <p class="display-6 mb-1" data-sb="home-proposals">@_pendingProposals</p>
-                <a href="@ShellRoutes.Proposals">@Text["Reading_Home_OpenProposals"]</a>
+                <a href="@ShellRoutes.In(ShellRoutes.Proposals, _vaultName)">@Text["Reading_Home_OpenProposals"]</a>
             </CardBody></Card>
         </div>
     </div>

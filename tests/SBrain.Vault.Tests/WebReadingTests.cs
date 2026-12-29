@@ -713,11 +713,12 @@ public sealed class WebReadingTests : BunitContext
                 .Concat(cut.FindAll(".card p").Where(p => p.TextContent == Textos["Reading_Home_NoFindings"].Value)));
         }
         Assert.AreEqual("0", cut.Find("[data-sb=home-proposals]").TextContent);
-        Assert.AreEqual(ShellRoutes.Proposals, cut.Find("a[href='/propuestas']").GetAttribute("href"));
+        // UI-060: las listas de la instalación abiertas desde la portada conservan el vault.
+        Assert.IsNotEmpty(cut.FindAll($"a[href='{ShellRoutes.In(ShellRoutes.Proposals, "demo")}']"));
         Assert.AreEqual(VaultOverview.HomeEntries, cut.FindAll(".p4b-timeline-item").Count);
         Assert.AreEqual("/vault/demo/indice", cut.Find("a[href$='/indice']").GetAttribute("href"));
         Assert.AreEqual("/vault/demo/cronologia", cut.Find("a[href$='/cronologia']").GetAttribute("href"));
-        Assert.AreEqual("/fuentes", cut.Find("a[href='/fuentes']").GetAttribute("href"));
+        Assert.IsNotEmpty(cut.FindAll($"a[href='{ShellRoutes.In(ShellRoutes.Sources, "demo")}']"));
         // Vault inexistente: aviso, sin excepción.
         var ausente = Render<VaultHome>(p => p.Add(c => c.vaultName, "noexiste"));
         StringAssert.Contains(ausente.Find(".alert").TextContent, Textos["Reading_Vault_NotFound"].Value);

@@ -24,7 +24,7 @@ else
         <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Operation"].Value"
                         SortBy="@(DataTableSort<ConflictSummary>.By(row => ConflictTexts.Summary(row.Conflict)))"
                         SearchValue="row => ConflictTexts.Summary(row.Conflict)">
-            <a href="@ShellRoutes.Conflict(context.Repository, context.Conflict.Id)">@ConflictTexts.Summary(context.Conflict)</a>
+            <a href="@ShellRoutes.In(ShellRoutes.Conflict(context.Repository, context.Conflict.Id), VaultName)">@ConflictTexts.Summary(context.Conflict)</a>
         </TemplateColumn>
         <TemplateColumn TItem="ConflictSummary" Title="@Text["Col_Vault"].Value" Filterable="true"
                         SortBy="@(DataTableSort<ConflictSummary>.By(row => row.Conflict.Vault))" SearchValue="row => row.Conflict.Vault">
@@ -57,14 +57,20 @@ else
 }
 
 @code {
+    /// <summary>Solo los conflictos de ese vault; sin él, los de todos.</summary>
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+
     private bool _includeResolved;
     private IReadOnlyList<ConflictSummary> _rows = [];
 
-    protected override void OnInitialized() => _rows = Desk.List(_includeResolved);
+    protected override void OnParametersSet() => Load();
+
+    private void Load() => _rows = Desk.List(_includeResolved)
+        .Where(row => string.IsNullOrEmpty(VaultName) || row.Conflict.Vault == VaultName).ToArray();
 
     private void ShowResolvedChanged(bool value)
     {
         _includeResolved = value;
-        _rows = Desk.List(value);
+        Load();
     }
 }

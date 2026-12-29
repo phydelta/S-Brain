@@ -85,4 +85,16 @@
   <data name="Home_Index_Current" xml:space="preserve"><value>up to date</value></data>
   <data name="Home_Index_Outdated" xml:space="preserve"><value>out of date</value></data>
   <data name="Home_Index_Unavailable" xml:space="preserve"><value>unavailable</value></data>
+  <data name="Nav_Explore" xml:space="preserve"><value>Explore</value></data>
+  <data name="Nav_Review" xml:space="preserve"><value>Review</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Nav_Toggle" xml:space="preserve"><value>Navigation</value></data>
+  <data name="Nav_Pending" xml:space="preserve"><value>{0} pending</value></data>
+  <data name="Nav_Recent" xml:space="preserve"><value>Recently viewed</value></data>
+  <data name="Nav_Tree" xml:space="preserve"><value>Pages</value></data>
+  <data name="Nav_Tree_Empty" xml:space="preserve"><value>The vault has no pages.</value></data>
+  <data name="Nav_Folder_Pages" xml:space="preserve"><value>{0} pages</value></data>
+  <data name="Bell_Label" xml:space="preserve"><value>Installation notices</value></data>
+  <data name="Bell_Count" xml:space="preserve"><value>{0} active</value></data>
+  <data name="Bell_Empty" xml:space="preserve"><value>There are no notices.</value></data>
 </root>

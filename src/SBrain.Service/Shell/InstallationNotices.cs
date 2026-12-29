@@ -1,6 +1,6 @@
 namespace SBrain.Service;
 
-/// <summary>Convierte las señales de la instalación en los avisos de UI-003. Cada aviso de un repositorio enlaza a
+/// <summary>Convierte las señales de la instalación en los avisos de UI-058. Cada aviso de un repositorio enlaza a
 /// su estado (UI-055) y los demás, a la página de estado (NFR-040).</summary>
 internal sealed class InstallationNotices(IInstallationSignalSource source, TimeProvider clock) : IInstallationNotices
 {

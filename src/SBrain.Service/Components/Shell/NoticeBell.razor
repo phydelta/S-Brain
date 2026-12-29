@@ -1,0 +1,31 @@
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Campana con todos los avisos de la instalación (UI-058). *@
+<NotificationDropdown Items="_items" Title="@Text["Bell_Label"]" AriaLabel="@Text["Bell_Label"]" UnreadText="@Text["Bell_Count"]"
+                      EmptyText="@Text["Bell_Empty"]" @bind-Open="_open" Class="sb-bell" data-sb="bell">
+    <Icon>
+        <Icon Source="FeatherIcons.Bell" />
+        @if (Notices.Count > 0)
+        {
+            <span class="sb-count" aria-hidden="true" data-sb="bell-count">@Notices.Count</span>
+        }
+    </Icon>
+    <ItemTemplate Context="item">
+        @{ var notice = Notices[int.Parse(item.Id!, CultureInfo.InvariantCulture)]; }
+        <div data-bell-notice="@notice.Kind">
+            <p class="mb-1"><Icon Source="@(notice.IsDanger ? FeatherIcons.AlertOctagon : FeatherIcons.AlertTriangle)"
+                Class="@(notice.IsDanger ? "text-danger-emphasis" : "text-warning-emphasis")" /> @notice.Message(Text)</p>
+            <a href="@notice.Href" @onclick="() => _open = false">@Text["Notice_Details"]</a>
+        </div>
+    </ItemTemplate>
+</NotificationDropdown>
+
+@code {
+    private NotificationItem[] _items = [];
+    private bool _open;
+
+    [Parameter, EditorRequired] public IReadOnlyList<InstallationNotice> Notices { get; set; } = [];
+
+    protected override void OnParametersSet() => _items = Notices
+        .Select((notice, index) => new NotificationItem { Id = index.ToString(CultureInfo.InvariantCulture), Title = notice.Message(Text), Href = notice.Href }).ToArray();
+}
