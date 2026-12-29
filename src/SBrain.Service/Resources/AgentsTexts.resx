@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="Subtitle" xml:space="preserve"><value>Acceso de los agentes al servicio e instalación del proceso MCP.</value></data>
+  <data name="Issued_Title" xml:space="preserve"><value>Token «{0}» emitido</value></data>
+  <data name="Issued_Once" xml:space="preserve"><value>Cópielo ahora: solo se muestra esta vez.</value></data>
+  <data name="Setup" xml:space="preserve"><value>Conectar Claude Code</value></data>
+  <data name="Setup_PowerShell" xml:space="preserve"><value>Ejecute las órdenes en PowerShell, en el equipo donde usa Claude Code. Si ya instaló el proceso MCP, le basta con el paso del token.</value></data>
+  <data name="Setup_Terminal" xml:space="preserve"><value>Ejecute las órdenes en una terminal, en el equipo donde usa Claude Code. Si ya instaló el proceso MCP, le basta con el paso del token.</value></data>
+  <data name="Setup_Download" xml:space="preserve"><value>Descargue {0}</value></data>
+  <data name="Setup_Install" xml:space="preserve"><value>Después, instálelo. La última orden muestra su SHA-256, que debe ser</value></data>
+  <data name="Setup_Install_NoHash" xml:space="preserve"><value>Cuando lo tenga en la carpeta de descargas, instálelo:</value></data>
+  <data name="Setup_Config" xml:space="preserve"><value>Cree su configuración. Si el certificado del servicio es de una autoridad propia, copie el de esa autoridad a la misma carpeta como ca.pem y añada a mcp.yaml la línea ca_file: "ca.pem".</value></data>
+  <data name="Setup_Token" xml:space="preserve"><value>Guarde el token. La orden lo pide: péguelo y pulse Intro.</value></data>
+  <data name="Setup_Check" xml:space="preserve"><value>Compruebe la instalación. Todas las líneas deben indicar [OK].</value></data>
+  <data name="Setup_Register" xml:space="preserve"><value>Registre el proceso en Claude Code:</value></data>
+  <data name="Issue" xml:space="preserve"><value>Emitir un token</value></data>
+  <data name="Issue_Help" xml:space="preserve"><value>Emita uno por equipo, para poder revocarlo sin afectar a los demás.</value></data>
+  <data name="Issue_Submit" xml:space="preserve"><value>Emitir token</value></data>
+  <data name="Name" xml:space="preserve"><value>Nombre</value></data>
+  <data name="Name_Help" xml:space="preserve"><value>Por ejemplo, portatil. Aparece como autor de los cambios del agente.</value></data>
+  <data name="Expiry" xml:space="preserve"><value>Caducidad</value></data>
+  <data name="Expiry_Days" xml:space="preserve"><value>{0} días</value></data>
+  <data name="Expiry_None" xml:space="preserve"><value>Sin caducidad</value></data>
+  <data name="Problem_Invalid" xml:space="preserve"><value>El nombre no es válido. Use de 1 a 64 letras, cifras, espacios, puntos, guiones o guiones bajos, y que empiece y termine por letra o cifra.</value></data>
+  <data name="Problem_NameTaken" xml:space="preserve"><value>Ya hay un token con ese nombre. Los nombres no se reutilizan, tampoco los de tokens revocados: elija otro.</value></data>
+  <data name="Problem_StorageFull" xml:space="preserve"><value>No queda espacio libre suficiente en el servidor para emitir tokens.</value></data>
+  <data name="Tokens" xml:space="preserve"><value>Tokens emitidos</value></data>
+  <data name="Tokens_None" xml:space="preserve"><value>Todavía no hay ningún token.</value></data>
+  <data name="State" xml:space="preserve"><value>Estado</value></data>
+  <data name="State_Active" xml:space="preserve"><value>Activo</value></data>
+  <data name="State_Expired" xml:space="preserve"><value>Caducado</value></data>
+  <data name="State_Revoked" xml:space="preserve"><value>Revocado</value></data>
+  <data name="IssuedAt" xml:space="preserve"><value>Emitido</value></data>
+  <data name="ExpiresAt" xml:space="preserve"><value>Caduca</value></data>
+  <data name="LastUsedAt" xml:space="preserve"><value>Último uso</value></data>
+  <data name="Never" xml:space="preserve"><value>Nunca</value></data>
+  <data name="Actions" xml:space="preserve"><value>Acciones</value></data>
+  <data name="Revoke" xml:space="preserve"><value>Revocar</value></data>
+  <data name="Revoke_Name" xml:space="preserve"><value>Revocar el token «{0}»</value></data>
+  <data name="Revoke_Message" xml:space="preserve"><value>Los agentes que lo usan dejan de tener acceso de inmediato. No se puede deshacer.</value></data>
+  <data name="Revoked_Done" xml:space="preserve"><value>Token «{0}» revocado.</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Downloads" xml:space="preserve"><value>Descargar sbrain-mcp</value></data>
+  <data name="Downloads_Help" xml:space="preserve"><value>Proceso MCP de la versión {0}, la misma del servicio. No necesita .NET.</value></data>
+  <data name="Downloads_Loading" xml:space="preserve"><value>Cargando las descargas</value></data>
+  <data name="Downloads_None" xml:space="preserve"><value>Este servicio no incluye los ejecutables: solo están en la imagen de contenedor.</value></data>
+  <data name="Platform" xml:space="preserve"><value>Plataforma</value></data>
+  <data name="Size" xml:space="preserve"><value>Tamaño</value></data>
+</root>

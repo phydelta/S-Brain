@@ -59,6 +59,12 @@ public static class ShellRoutes
     /// <summary>Configuración en uso, versiones y estadísticas de la instalación (UI-057, SRCH-027).</summary>
     public const string Installation = "/instalacion";
 
+    /// <summary>Tokens de API y descarga del proceso MCP (SEC-019, DEP-033).</summary>
+    public const string Tokens = "/tokens";
+
+    /// <summary>Ejecutable del proceso MCP para una plataforma, por su identificador de .NET.</summary>
+    public static string McpDownload(string rid) => "/owner/mcp/" + rid;
+
     /// <summary>Imagen de <c>raw/assets/</c>, por su ruta relativa a esa carpeta.</summary>
     public static string Image(string vault, string path) =>
         "/owner/images/" + Uri.EscapeDataString(vault) + "/" + string.Join('/', path.Split('/').Select(Uri.EscapeDataString));

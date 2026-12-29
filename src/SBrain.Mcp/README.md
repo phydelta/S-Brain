@@ -55,4 +55,6 @@ sbrain-mcp [--config <ruta>]         # atiende por stdio
 dotnet publish src/SBrain.Mcp -c Release -r <rid>   # ejecutable autocontenido de un solo fichero
 ```
 
+No hace falta compilarlo: la imagen del servicio incluye el de cada plataforma y la web lo ofrece en **Tokens de API**, con los pasos de instalación.
+
 `check` muestra `[OK]`, `[AVISO]` o `[FALLO]` en cada comprobación y termina con código 0 solo si todas pasan. Al arrancar sin servicio, el adaptador sigue atendiendo y cada llamada devuelve `service-unavailable` hasta que el servicio vuelve.

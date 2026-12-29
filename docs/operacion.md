@@ -34,7 +34,8 @@ la sincronización no puede completarse.
 - **Prueba de humo:** `deploy/docker-demo/smoke-test.sh` (bash; en Windows,
   Git Bash) construye la imagen y la arranca con un proyecto y volúmenes
   propios en el puerto 18080. Comprueba `/api/v1/status`, inicia sesión y lee
-  una página con diagramas Mermaid, y verifica que la imagen no contiene
+  una página con diagramas Mermaid, descarga los ejecutables de `sbrain-mcp`, comprueba con él un token
+  válido y otro revocado, y verifica que la imagen no contiene
   configuración ni caché de NuGet. También cambia la contraseña con
   `sbrain password set`, con la entrada redirigida y en una terminal, y arranca el Compose de
   referencia para comprobar que no siembra la demostración. Al terminar lo elimina todo. El workflow
@@ -108,6 +109,7 @@ contraseña. El fichero de referencia es
 7. **Fije la contraseña** como se indica a continuación y abra
    `https://<servidor>:8443`. Para usar otro puerto, defina `SBRAIN_HTTPS_PORT`.
    Si el repositorio aún no tiene ningún vault, créelo desde la web.
+8. **Conecte Claude Code** como se explica en [Conectar Claude Code](#conectar-claude-code).
 
 El Compose de referencia guarda las copias en un volumen de Docker. Es mejor
 ponerlas en otro disco, en una carpeta en la que pueda escribir el usuario `10001`.
@@ -127,6 +129,44 @@ La orden pide la contraseña dos veces sin mostrarla, exige al menos 12
 caracteres y cierra las sesiones abiertas. No hace falta detener el servicio. La
 contraseña no se acepta como argumento ni se registra. Desde un script, pase la
 contraseña en dos líneas por la entrada estándar, con `docker compose exec -T`.
+
+### Conectar Claude Code
+
+Claude Code usa S-Brain a través de `sbrain-mcp`, un proceso local que se conecta
+al servicio con un token de API. La imagen incluye el ejecutable de su misma
+versión para Windows, macOS y Linux, en x64 y arm64; no necesita .NET.
+
+1. En la web, abra **Tokens de API**, escriba un nombre (por ejemplo, `portatil`),
+   elija la caducidad y emita el token. Use uno por equipo. El nombre aparece como
+   autor de los cambios del agente y no se puede reutilizar, ni después de revocarlo.
+2. Copie el token: solo se muestra esa vez.
+3. Elija la plataforma y siga los pasos que aparecen debajo, con las órdenes
+   exactas: descargar el ejecutable y comprobar su SHA-256, crear `mcp.yaml`,
+   guardar el token, ejecutar `sbrain-mcp check` y registrarlo con
+   `claude mcp add`.
+
+| | Ejecutable | `mcp.yaml` y `token` |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\Programs\S-Brain\` | `%APPDATA%\S-Brain\` |
+| macOS | `~/.local/bin/` | `~/Library/Application Support/S-Brain/` |
+| Linux | `~/.local/bin/` | `$XDG_CONFIG_HOME/s-brain/` (`~/.config/s-brain/`) |
+
+- **Certificado de una autoridad propia:** copie el certificado de la autoridad a
+  la carpeta de `mcp.yaml` y añada `ca_file: "ca.pem"`. No hay ninguna opción para
+  desactivar la verificación.
+- **Carpetas locales:** limite las que puede leer y escribir el proceso con
+  `allowed_read_dirs` y `allowed_write_dirs`. Todas las claves están en el
+  [README de `sbrain-mcp`](../src/SBrain.Mcp/README.md#configuración).
+- **macOS:** el ejecutable no lleva la firma de un desarrollador identificado; una
+  de las órdenes le quita la marca de cuarentena.
+- **Cambiar de token:** emita otro, repita solo el paso de guardarlo y revoque el
+  anterior.
+- **Revocar:** en la misma vista. Tiene efecto inmediato y no se puede deshacer.
+- **Actualizar:** tras actualizar el servicio, cierre Claude Code, descargue el
+  ejecutable nuevo al final de la misma vista y sustituya el anterior en la carpeta
+  de la tabla. No hace falta otro token. En Windows, ejecute después `Unblock-File`
+  sobre él; en Linux y macOS, `chmod 755`, y en macOS, además,
+  `xattr -d com.apple.quarantine`.
 
 ### Redes permitidas
 
