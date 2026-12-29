@@ -124,6 +124,8 @@ builder.Services.AddSingleton<ProposalDesk>();
 builder.Services.AddSingleton<RepositoryDesk>();
 builder.Services.AddSingleton<OperationDesk>();
 builder.Services.AddSingleton<LintDesk>();
+builder.Services.AddSingleton<AgentDesk>();
+builder.Services.AddSingleton(_ => new McpDownloads(paths["McpDirectory"]));
 builder.Services.AddSingleton<PageReview>();
 builder.Services.AddSingleton<VaultRulesEditing>();
 builder.Services.AddSingleton<ImageIntake>();
@@ -199,11 +201,9 @@ app.MapGet("/owner/agents", (InstallationState state) =>
     Results.Ok(state.ListAgents())).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
     .AddAuthenticationSchemes("OwnerCookie"));
 
-app.MapPost("/owner/agents", async (HttpContext context, InstallationState state, VaultInstallation installation,
-    TimeProvider clock) =>
+app.MapPost("/owner/agents", async (HttpContext context, AgentDesk desk) =>
 {
     var form = await context.Request.ReadFormAsync();
-    var name = form["name"].ToString();
     var expiry = form["expiry"].ToString() switch
     {
         "30" => (int?)30,
@@ -212,23 +212,14 @@ app.MapPost("/owner/agents", async (HttpContext context, InstallationState state
         "" => null,
         _ => -1
     };
-    if (name.Length is < 1 or > 64 || expiry == -1)
+    var issue = desk.Issue(form["name"].ToString(), expiry);
+    return issue.Problem switch
     {
-        return Results.BadRequest(new { error = "invalid-arguments" });
-    }
-    if (installation.StorageProblem() is not null)
-    {
-        return StorageFull();
-    }
-    try
-    {
-        var token = state.IssueAgent(name, expiry, clock.GetUtcNow());
-        return Results.Ok(new { token });
-    }
-    catch (ArgumentException)
-    {
-        return Results.BadRequest(new { error = "invalid-arguments" });
-    }
+        null => Results.Ok(new { token = issue.Token }),
+        AgentIssueProblem.NameTaken => Results.Conflict(new { error = "name-taken" }),
+        AgentIssueProblem.StorageFull => StorageFull(),
+        _ => Results.BadRequest(new { error = "invalid-arguments" })
+    };
 }).RequireAuthorization(policy => policy.RequireAuthenticatedUser()
     .AddAuthenticationSchemes("OwnerCookie"));
 
@@ -265,6 +256,7 @@ SourceDownload.Map(app);
 ImageDownload.Map(app);
 InterfaceLanguage.Map(app);
 ProposalDownload.Map(app);
+McpDownloads.Map(app);
 
 app.MapPost("/owner/backups", (InstallationBackup backup) =>
 {

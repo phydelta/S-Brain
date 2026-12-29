@@ -931,7 +931,7 @@ public sealed partial class WebLoginTests
             };
         }
 
-        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false, string entorno = "Production", string ajustes = "", bool cabecerasReenviadas = false)
+        public static async Task<ServicioWeb> IniciarAsync(bool fijarContrasena = true, ReadingWorld? mundo = null, bool conRecursosEstaticos = false, string entorno = "Production", string ajustes = "", bool cabecerasReenviadas = false, string? mcp = null)
         {
             var directorio = Directory.CreateTempSubdirectory("sbrain-web-login-");
             var config = Directory.CreateDirectory(Path.Combine(directorio.FullName, "config")).FullName;
@@ -967,6 +967,7 @@ public sealed partial class WebLoginTests
                 }
                 inicio.Environment["SBrain__ConfigDirectory"] = config;
                 inicio.Environment["SBrain__DataDirectory"] = datos;
+                inicio.Environment["SBrain__McpDirectory"] = mcp;
                 inicio.Environment["ASPNETCORE_ENVIRONMENT"] = entorno;
                 inicio.Environment["ASPNETCORE_FORWARDEDHEADERS_ENABLED"] = cabecerasReenviadas ? "true" : null;
                 if (conRecursosEstaticos)

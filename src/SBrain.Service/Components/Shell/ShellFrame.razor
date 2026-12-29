@@ -124,6 +124,8 @@
                           Icon = @<Icon Source="FeatherIcons.CheckCircle" /> });
         items.Add(new() { Title = Text["Nav_Sync"].Value, Href = ShellRoutes.Sync,
                           Icon = @<Icon Source="FeatherIcons.RefreshCw" /> });
+        items.Add(new() { Title = Text["Nav_Tokens"].Value, Href = ShellRoutes.Tokens,
+                          Icon = @<Icon Source="FeatherIcons.Key" /> });
         items.Add(new() { Title = Text["Nav_Installation"].Value, Href = ShellRoutes.Installation,
                           Icon = @<Icon Source="FeatherIcons.Settings" /> });
         return new NavMenu(items);

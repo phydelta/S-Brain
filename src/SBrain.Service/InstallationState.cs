@@ -225,11 +225,18 @@ internal sealed class InstallationState : IDisposable
         return query.ExecuteNonQuery() == 1 ? name : null;
     }
 
-    internal string IssueAgent(string name, int? expiryDays, DateTimeOffset now)
+    /// <summary>El nombre del token pasa al autor y a los <i>trailers</i> de los commits (SYNC-040): solo letras, cifras,
+    /// espacios y <c>. _ -</c>, y una letra o cifra al principio y al final.</summary>
+    internal static bool IsValidAgentName(string name) =>
+        name.Length is >= 1 and <= 64 && char.IsLetterOrDigit(name[0]) && char.IsLetterOrDigit(name[^1]) &&
+        name.All(character => char.IsLetterOrDigit(character) || character is ' ' or '.' or '_' or '-');
+
+    /// <summary>Emite un token y devuelve su valor, o <c>null</c> si el nombre ya se usó, aunque esté revocado.</summary>
+    internal string? IssueAgent(string name, int? expiryDays, DateTimeOffset now)
     {
-        if (name.Length is < 1 or > 64)
+        if (!IsValidAgentName(name))
         {
-            throw new ArgumentException("El nombre del agente debe tener entre 1 y 64 caracteres.");
+            throw new ArgumentException("El nombre del token no es válido.", nameof(name));
         }
         var token = "sbk_" + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(token));
@@ -237,15 +244,14 @@ internal sealed class InstallationState : IDisposable
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO api_agents(name, hash, issued_at, expires_at)
-            VALUES($name, $hash, $issued, $expires);
+            VALUES($name, $hash, $issued, $expires) ON CONFLICT(name) DO NOTHING;
             """;
         command.Parameters.AddWithValue("$name", name);
         command.Parameters.AddWithValue("$hash", hash);
         command.Parameters.AddWithValue("$issued", now.ToUnixTimeSeconds());
         command.Parameters.AddWithValue("$expires",
             expiryDays is null ? DBNull.Value : now.AddDays(expiryDays.Value).ToUnixTimeSeconds());
-        command.ExecuteNonQuery();
-        return token;
+        return command.ExecuteNonQuery() == 1 ? token : null;
     }
 
     internal IReadOnlyList<ApiAgentStatus> ListAgents()

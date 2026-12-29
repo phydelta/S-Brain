@@ -10,6 +10,12 @@ COPY nuget.config nuget.config
 COPY src src
 COPY --from=mermaid /src/node_modules src/SBrain.Vault/Diagrams/Engine/node_modules
 RUN dotnet publish src/SBrain.Service/SBrain.Service.csproj -c Release -o /app/publish --nologo
+# Proceso MCP para cada plataforma (DEP-014, DEP-033). Una sola restauración permite publicar varias a la vez.
+RUN rids="win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64" \
+    && dotnet restore src/SBrain.Mcp/SBrain.Mcp.csproj -p:SelfContained=true \
+        "-p:RuntimeIdentifiers=\"$(echo $rids | tr ' ' ';')\"" \
+    && echo $rids | xargs -n 1 -P 3 sh -c 'dotnet publish src/SBrain.Mcp/SBrain.Mcp.csproj -c Release -r "$0" \
+        --no-restore -p:DebugType=none -o "/mcp/$0" --nologo || exit 255'
 RUN mkdir -p /mermaid \
     && cp src/SBrain.Vault/Diagrams/Engine/package.json /mermaid/ \
     && cp src/SBrain.Vault/Diagrams/Engine/config.mjs /mermaid/ \
@@ -24,6 +30,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git git-lfs ope
 WORKDIR /app
 COPY --from=build /app/publish .
 COPY --from=build /mermaid /app/mermaid
+COPY --from=build /mcp /app/mcp
 COPY --from=mermaid /usr/local/bin/node /usr/local/bin/node
 COPY docker/demo-entrypoint.sh /usr/local/bin/sbrain-demo
 COPY docker/sbrain.sh /usr/local/bin/sbrain
@@ -38,7 +45,8 @@ ENV SBRAIN_Docker=1 \
     SBrain__Docker=1 \
     SBrain__ConfigDirectory=/config \
     SBrain__DataDirectory=/data \
-    SBrain__MermaidDirectory=/app/mermaid
+    SBrain__MermaidDirectory=/app/mermaid \
+    SBrain__McpDirectory=/app/mcp
 LABEL org.opencontainers.image.title="S-Brain" \
       org.opencontainers.image.version="1.0.0-rc.1"
 EXPOSE 8443 8080

@@ -37,6 +37,9 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-merge { margin: 1rem 0; }
 .sb-source-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; }
 
+/* Valores que se copian enteros (#90): un clic los selecciona. */
+.sb-copy { user-select: all; overflow-wrap: anywhere; }
+
 /* Grafo local (#47): muestra del trazo de cada clase de referencia, como la dibuja LocalGraphChart. */
 .sb-edge { display: inline-block; width: 2rem; vertical-align: middle; border-top: 2px solid currentColor; }
 .sb-edge-basedon { border-top-style: dashed; }

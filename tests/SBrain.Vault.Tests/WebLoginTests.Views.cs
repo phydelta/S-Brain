@@ -56,7 +56,7 @@ public sealed partial class WebLoginTests
         await using var servicio = await ServicioWeb.IniciarAsync(mundo: mundo);
         var sesion = await CookieDeSesionAsync(servicio);
         await EsperarFuenteAsync(servicio, sesion, "personal", "manual");
-        string[] rutas = ["/", "/hallazgos", "/hallazgos?vault=personal", "/instalacion", "/vault/personal", "/vault/personal/sin-revisar",
+        string[] rutas = ["/", "/hallazgos", "/hallazgos?vault=personal", "/instalacion", "/tokens", "/vault/personal", "/vault/personal/sin-revisar",
             "/vault/personal/paginas?vista=diagramas", "/vault/personal/historial/nota-a", "/vault/personal/grafo", "/vault/personal/reglas",
             "/vault/personal/reglas?fichero=vault.yaml", "/vault/no-existe/grafo", "/vault/personal/historial/no-existe"];
         foreach (var idioma in new[] { "es", "en" })

@@ -1,0 +1,214 @@
+@page "/tokens"
+@attribute [Authorize]
+@inject AgentDesk Desk
+@inject McpDownloads Downloads
+@inject NavigationManager Navigation
+@inject ConfirmService Confirm
+@inject ToastService Toasts
+@inject IStringLocalizer<ShellTexts> Shell
+@inject IStringLocalizer<AgentsTexts> Text
+
+@* Tokens de API (SEC-016 a SEC-019) y ejecutables del proceso MCP (DEP-033, DEP-035). El token emitido solo vive en este
+   componente: al salir de la vista no se puede volver a ver. *@
+<ViewHeader Title="@Shell["Nav_Tokens"].Value" Subtitle="@Text["Subtitle"].Value" />
+
+@if (_issued is { } issued)
+{
+    <section class="mb-4" data-sb="token-issued" aria-labelledby="token-emitido">
+        <h2 class="h4" id="token-emitido">@string.Format(Text["Issued_Title"].Value, issued.Name)</h2>
+        <Alert Color="Color.Warning" role="status">
+            <p>@Text["Issued_Once"]</p>
+            <code class="sb-copy" data-sb="token-value">@issued.Token</code>
+        </Alert>
+        <h3 class="h5">@Text["Setup"]</h3>
+        <FormField Label="@Text["Platform"]" InputId="plataforma">
+            <select id="plataforma" class="form-select" @bind="_rid">
+                @foreach (var platform in McpDownloads.Platforms)
+                {
+                    <option value="@platform.Rid">@platform.Name</option>
+                }
+            </select>
+        </FormField>
+        <p>@Text[Platform.Windows ? "Setup_PowerShell" : "Setup_Terminal"]</p>
+        <ol data-sb="setup">
+            <li>
+                @if (_executables?.FirstOrDefault(item => item.Platform == Platform) is { } executable)
+                {
+                    <p>
+                        <a href="@ShellRoutes.McpDownload(_rid)" download>@string.Format(Text["Setup_Download"].Value, Platform.FileName)</a>.
+                        @Text["Setup_Install"] <code>@executable.Sha256</code>
+                    </p>
+                }
+                else
+                {
+                    <p>@Text["Downloads_None"] @Text["Setup_Install_NoHash"]</p>
+                }
+                <pre><code>@Setup.Install</code></pre>
+            </li>
+            <li><p>@Text["Setup_Config"]</p><pre><code>@Setup.Config</code></pre></li>
+            <li><p>@Text["Setup_Token"]</p><pre><code>@Setup.Token</code></pre></li>
+            <li><p>@Text["Setup_Check"]</p><pre><code>@Setup.Check</code></pre></li>
+            <li><p>@Text["Setup_Register"]</p><pre><code data-sb="register">@Setup.Register</code></pre></li>
+        </ol>
+    </section>
+}
+
+<h2 class="h4">@Text["Issue"]</h2>
+<p class="text-body-secondary">@Text["Issue_Help"]</p>
+@if (_problem is { } problem)
+{
+    <Alert Color="Color.Danger" role="alert" data-sb="token-problem">@Text["Problem_" + problem]</Alert>
+}
+<EditForm Model="this" OnSubmit="IssueAsync" FormName="emitir-token" class="mb-4">
+    <FormField Label="@Text["Name"]" Help="@Text["Name_Help"]" InputId="nombre-token">
+        <input id="nombre-token" class="form-control" autocomplete="off" spellcheck="false" maxlength="64" @bind="_name" />
+    </FormField>
+    <FormField Label="@Text["Expiry"]" InputId="caducidad">
+        <select id="caducidad" class="form-select" @bind="_expiry">
+            @foreach (var days in AgentDesk.Expiries)
+            {
+                <option value="@(days ?? 0)">@(days is null ? Text["Expiry_None"].Value : string.Format(Text["Expiry_Days"].Value, days))</option>
+            }
+        </select>
+    </FormField>
+    <Button Type="ButtonType.Submit" data-sb="issue-token">@Text["Issue_Submit"]</Button>
+</EditForm>
+
+<h2 class="h4">@Text["Tokens"]</h2>
+@if (_agents.Count == 0)
+{
+    <p data-sb="tokens-empty">@Text["Tokens_None"]</p>
+}
+else
+{
+    <div class="table-responsive mb-4">
+        <table class="table" data-sb="tokens">
+            <thead><tr><th scope="col">@Text["Name"]</th><th scope="col">@Text["State"]</th><th scope="col">@Text["IssuedAt"]</th><th scope="col">@Text["ExpiresAt"]</th><th scope="col">@Text["LastUsedAt"]</th><th scope="col"><span class="visually-hidden">@Text["Actions"]</span></th></tr></thead>
+            <tbody>
+                @foreach (var agent in _agents)
+                {
+                    var state = StateOf(agent);
+                    <tr @key="agent.Name">
+                        <th scope="row">@agent.Name</th>
+                        <td><Badge Color="@(state == "Active" ? Color.Success : Color.Secondary)">@Text["State_" + state]</Badge></td>
+                        <td>@Date(agent.IssuedAt)</td>
+                        <td>@(agent.ExpiresAt is { } expires ? Date(expires) : Text["Never"].Value)</td>
+                        <td>@(agent.LastUsedAt is { } used ? Date(used) : Text["Never"].Value)</td>
+                        <td>
+                            @if (!agent.Revoked)
+                            {
+                                <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Danger" OnClick="() => RevokeAsync(agent.Name)"
+                                        aria-label="@string.Format(Text["Revoke_Name"].Value, agent.Name)" data-sb="revoke-token">@Text["Revoke"]</Button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<h2 class="h4">@Text["Downloads"]</h2>
+<p class="text-body-secondary">@string.Format(Text["Downloads_Help"].Value, ServiceVersion.System)</p>
+@if (_executables is null)
+{
+    <Spinner AriaLabel="@Text["Downloads_Loading"].Value" />
+}
+else if (_executables.Count == 0)
+{
+    <p data-sb="downloads-empty">@Text["Downloads_None"]</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table" data-sb="downloads">
+            <thead><tr><th scope="col">@Text["Platform"]</th><th scope="col">@Text["Size"]</th><th scope="col">SHA-256</th></tr></thead>
+            <tbody>
+                @foreach (var executable in _executables)
+                {
+                    <tr @key="executable.Platform.Rid">
+                        <th scope="row"><a href="@ShellRoutes.McpDownload(executable.Platform.Rid)" download>@executable.Platform.Name</a></th>
+                        <td>@SourceRows.Size(executable.Size)</td>
+                        <td><code class="sb-copy">@executable.Sha256</code></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private IReadOnlyList<ApiAgentStatus> _agents = [];
+    private IReadOnlyList<McpExecutable>? _executables;
+    private (string Name, string Token)? _issued;
+    private AgentIssueProblem? _problem;
+    private string _name = "";
+    private int _expiry = 90;
+    private string _rid = McpDownloads.Platforms[0].Rid;
+
+    [CascadingParameter] private Task<AuthenticationState> Session { get; set; } = null!;
+
+    private McpPlatform Platform => McpDownloads.Platforms.First(item => item.Rid == _rid);
+    private McpSetup Setup => McpSetup.For(Platform, Navigation.BaseUri);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _agents = Desk.List();
+        _executables = await Downloads.ListAsync();
+    }
+
+    private async Task<bool> SessionEndedAsync()
+    {
+        if (Desk.IsCurrent((await Session).User))
+        {
+            return false;
+        }
+        Navigation.NavigateTo("/login", forceLoad: true);
+        return true;
+    }
+
+    private async Task IssueAsync()
+    {
+        if (await SessionEndedAsync())
+        {
+            return;
+        }
+        var name = _name.Trim();
+        var result = Desk.Issue(name, _expiry == 0 ? null : _expiry);
+        _problem = result.Problem;
+        if (result.Token is { } token)
+        {
+            _issued = (name, token);
+            _name = "";
+            _agents = Desk.List();
+        }
+    }
+
+    private async Task RevokeAsync(string name)
+    {
+        if (!await Confirm.ConfirmAsync(new ConfirmOptions
+            {
+                Title = string.Format(Text["Revoke_Name"].Value, name), Message = Text["Revoke_Message"].Value,
+                ConfirmText = Text["Revoke"].Value, CancelText = Text["Cancel"].Value, Color = Color.Danger
+            }))
+        {
+            return;
+        }
+        if (await SessionEndedAsync())
+        {
+            return;
+        }
+        Desk.Revoke(name);
+        if (_issued?.Name == name)
+        {
+            _issued = null;
+        }
+        _agents = Desk.List();
+        Toasts.Show(string.Format(Text["Revoked_Done"].Value, name), new ToastOptions { Color = Color.Success });
+    }
+
+    private string StateOf(ApiAgentStatus agent) => agent.Revoked ? "Revoked"
+        : agent.ExpiresAt is { } expires && expires <= Desk.Now.ToUnixTimeSeconds() ? "Expired" : "Active";
+
+    private static string Date(long seconds) => SourceRows.Date(DateTimeOffset.FromUnixTimeSeconds(seconds));
+}

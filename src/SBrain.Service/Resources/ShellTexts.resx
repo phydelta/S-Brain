@@ -76,6 +76,7 @@
   <data name="Nav_Unreviewed" xml:space="preserve"><value>Sin revisar</value></data>
   <data name="Nav_Rules" xml:space="preserve"><value>Reglas del vault</value></data>
   <data name="Nav_Lint" xml:space="preserve"><value>Hallazgos</value></data>
+  <data name="Nav_Tokens" xml:space="preserve"><value>Tokens de API</value></data>
   <data name="Nav_Installation" xml:space="preserve"><value>Instalación</value></data>
   <data name="Language_Label" xml:space="preserve"><value>Idioma de la interfaz</value></data>
   <data name="Home_Empty" xml:space="preserve"><value>No hay vaults disponibles.</value></data>

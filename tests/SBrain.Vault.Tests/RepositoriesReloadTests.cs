@@ -239,7 +239,7 @@ public sealed class RepositoriesReloadTests
     {
         await AbrirAsync(A + B);
         await EsperarAsync(() => Vaults() is ["alfa", "beta"], "los dos servidos");
-        var token = _estado.IssueAgent("agente", null, _reloj.GetUtcNow());
+        var token = _estado.IssueAgent("agente", null, _reloj.GetUtcNow())!;
         var inicial = _host.Repositories[0].Writer!.Revision;
         await _host.WriteAsync("repo-a", Escritura(inicial, "Primera"), CancellationToken.None);
         await EsperarAsync(() => Publicado() != inicial, "primera escritura publicada");

@@ -13,6 +13,7 @@
     <!-- DEP-033: `dotnet publish -r <rid>` produce un ejecutable autocontenido de un solo fichero. -->
     <PublishSingleFile>true</PublishSingleFile>
     <SelfContained Condition="'$(RuntimeIdentifier)' != ''">true</SelfContained>
+    <EnableCompressionInSingleFile Condition="'$(RuntimeIdentifier)' != ''">true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>

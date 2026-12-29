@@ -72,6 +72,26 @@ for import in $imports; do
   curl -fsS -o /dev/null "$base/$import" || fail "el servicio no sirve $import"
 done
 
+echo "== Token de API y proceso MCP"
+curl -fsS -b "$jar" "$base/tokens" -o "$work/tokens.html" || fail "no se obtiene /tokens"
+for rid in win-x64 win-arm64 osx-x64 osx-arm64 linux-x64 linux-arm64; do
+  curl -fsS -b "$jar" "$base/owner/mcp/$rid" -o "$work/sbrain-mcp" || fail "no se descarga el proceso MCP de $rid"
+  grep -q "$(sha256sum < "$work/sbrain-mcp" | cut -d' ' -f1)" "$work/tokens.html" || fail "/tokens no muestra el SHA-256 de $rid"
+done
+api_token="$(curl -fsS -b "$jar" -d name=humo -d expiry=30 "$base/owner/agents" | sed -n 's/.*"token":"\(sbk_[^"]*\)".*/\1/p')"
+[ -n "$api_token" ] || fail "no se emite un token de API"
+# El ejecutable de la imagen es el mismo que se descarga; se ejecuta dentro, donde siempre hay Linux.
+mcp_check() {
+  "${compose[@]}" exec -T -e SBRAIN_TOKEN="$api_token" s-brain sh -c '
+    printf "service_url: http://127.0.0.1:8080\nallow_http: true\n" > /tmp/mcp.yaml
+    case "$(uname -m)" in aarch64) rid=linux-arm64 ;; *) rid=linux-x64 ;; esac
+    "/app/mcp/$rid/sbrain-mcp" check --config /tmp/mcp.yaml' > "$work/check.txt" 2>&1
+}
+mcp_check || fail "sbrain-mcp check falla con un token válido: $(cat "$work/check.txt")"
+curl -fsS -b "$jar" -X POST "$base/owner/agents/humo/revoke" || fail "no se revoca el token"
+if mcp_check; then fail "sbrain-mcp check acepta un token revocado"; fi
+grep -q '\[FALLO\] Token' "$work/check.txt" || fail "check no señala el token revocado: $(cat "$work/check.txt")"
+
 echo "== Orden sbrain password set"
 # Inicia sesión desde cero con la contraseña $1; sin éxito, la redirección vuelve a /login.
 can_sign_in() {
