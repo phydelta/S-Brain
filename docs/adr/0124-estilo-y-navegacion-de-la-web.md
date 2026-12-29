@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Propuesta |
+| Estado | Aceptada |
 | Fecha | 2026-12-29 |
 | Decisor | phydelta |
 | Issue | #96 |
@@ -64,3 +64,4 @@ Se adoptan la **opción 2** y la **opción b**:
 ## Notas
 
 - El contenido nuevo que exploró la maqueta (vídeo, audio, guías con órdenes y diagramas de red) no forma parte de esta decisión. Tendrá sus propios ADR.
+- ADR-0126 asigna a estos requisitos la versión v1.1.

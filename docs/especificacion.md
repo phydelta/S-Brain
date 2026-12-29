@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 3.1.0 |
+| Versión | 3.2.0 |
 | Estado | Aprobado |
 | Propietario | phydelta |
 | Documento origen | [`arquitectura-knowledge-base.md`](arquitectura-knowledge-base.md) (borrador v0.6) |
@@ -57,6 +57,7 @@
 | 2.3.1 | 2026-12-27 | El grafo local de una página y el autocompletado de enlaces y citas del editor se adelantan a v0.1. Su compromiso sigue siendo v1 y ningún requisito cambia de significado (notas en UI-027, UI-035 y UI-036, y en el Anexo B). | #47 |
 | 3.0.0 | 2026-12-29 | Gitea se admite, junto a GitHub, como proveedor de los repositorios de contenido (ALC-015, ALC-016, REPO-006, BIN-010, SEC-007, SEC-025, NFR-030, DEP-012, DEP-013, DEP-051). Cambio incompatible: los remotos `http://` dejan de admitirse, como ya hacía el código, y con ellos su aviso (REPO-007, SEC-005, UI-055). El servicio verifica el certificado de los remotos HTTPS y admite una autoridad de certificación propia por credencial (SEC-005, DEP-023). ADR-0123 sustituye a ADR-0116 en lo relativo al proveedor. | #92 |
 | 3.1.0 | 2026-12-29 | Rediseño de la web (§8.3.7), con versión `Futuro`: avisos en una campana, navegación, lectura centrada en el contenido, portada, temas claro y oscuro y guía de estilo en `estilo-web.md` (UI-058 a UI-076, ADR-0124). Página de entrada del vault en la clave `home` de `vault.yaml` (REPO-023, REPO-024, LINT-036, ADR-0125). Los requisitos de v0 y v1 no cambian. Wireframes D.8 a D.11. | #96 |
+| 3.2.0 | 2026-12-29 | El roadmap añade la versión **v1.1**, con los 22 requisitos del rediseño de la web, que pasan de `Futuro` a `v1.1` y a `Aprobado`, y sus escenarios de aceptación (ALC-045, ALC-057, ALC-058, ADR-0126). Los requisitos de v0 y v1 no cambian. | #96 |
 
 ### 0.2 Versionado
 
@@ -1500,7 +1501,7 @@ title: Personal          # opcional
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0125; ADR-0032; SCH-014; #96 | Test | Propuesto |
+| DEBE | v1.1 | ADR-0125; ADR-0032; SCH-014; #96 | Test | Aprobado |
 
 El sistema **DEBE** admitir en `vault.yaml` la clave opcional `home`, que declara la página de entrada del vault: el slug (VAULT-011) de una de sus páginas, sin carpeta ni prefijo de vault. Su esquema es:
 
@@ -1508,13 +1509,13 @@ El sistema **DEBE** admitir en `vault.yaml` la clave opcional `home`, que declar
 "home": { "type": "string", "maxLength": 80, "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
 ```
 
-*Notas:* al asignarle versión, la propiedad se añade al esquema de REPO-018, sin cambiar la versión del formato. La usa la portada (UI-072). Un servicio que no conozca la clave rechaza el `vault.yaml` que la lleve (REPO-018, REPO-019).
+*Notas:* desde v1.1, la propiedad forma parte del esquema de REPO-018, sin cambiar la versión del formato. La usa la portada (UI-072). Un servicio que no conozca la clave rechaza el `vault.yaml` que la lleve (REPO-018, REPO-019).
 
 #### REPO-024 — Renombrar la página de entrada
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0125; VAULT-018; #96 | Test | Propuesto |
+| DEBE | v1.1 | ADR-0125; VAULT-018; #96 | Test | Aprobado |
 
 Al cambiar el slug de la página que declara `home`, el sistema **DEBE** actualizar `home` en el mismo commit que el renombrado, sin cambiar nada más de `vault.yaml`.
 
@@ -4865,11 +4866,11 @@ El lint determinista **DEBE** evaluar exactamente las reglas del catálogo de §
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0125; REPO-023; LINT-001; #96 | Test | Propuesto |
+| DEBE | v1.1 | ADR-0125; REPO-023; LINT-001; #96 | Test | Aprobado |
 
 Si `home` (REPO-023) no corresponde a exactamente una página del vault, el lint determinista **DEBE** producir un hallazgo `broken-home`, de severidad aviso y cuyo objeto es el vault. El vault **DEBE** seguir siendo válido.
 
-*Notas:* al asignarle versión, la regla se añade al catálogo de §7.3.1.
+*Notas:* desde v1.1, la regla forma parte del catálogo de §7.3.1 (LINT-001).
 
 #### LINT-002 — Catálogo semántico cerrado
 
@@ -6295,6 +6296,8 @@ Todas las vistas, salvo el inicio de sesión, **DEBEN** mostrar: el selector de 
 
 La web **DEBE** mostrar de forma visible en todas las vistas, mientras se den: que se sirve por HTTP sin cifrar (SEC-003); que algún repositorio no está disponible (REPO-013) o falla su credencial (SEC-030); que hay cambios sin publicar en algún remoto (CU-12, 1b); que el espacio libre está por debajo de la reserva (NFR-026); que la última copia del estado falló o es antigua, o que no se ha hecho ninguna (NFR-032); que `repos.yaml` no es válido y se sigue con la configuración anterior (DEP-028); y que el certificado TLS caduca pronto o ha caducado (DEP-031). Cada aviso de un repositorio **DEBE** enlazar a su estado (UI-055), y los demás, a la página de estado (NFR-040).
 
+*Notas:* desde v1.1 lo sustituyen UI-058 y UI-059 (ADR-0126).
+
 #### UI-004 — Navegadores
 
 | Nivel | Versión | Origen | Verificación | Estado |
@@ -6775,15 +6778,15 @@ La web **DEBE** mostrar la configuración de repositorios en uso y la versión d
 
 #### 8.3.7 Rediseño de la web
 
-Requisitos del rediseño acordado en #96 ([ADR-0124](adr/0124-estilo-y-navegacion-de-la-web.md), [ADR-0125](adr/0125-pagina-de-entrada-en-vault-yaml.md)). Tienen versión `Futuro` hasta que el roadmap les asigne una, siempre posterior a v1 (ALC-054). Hasta entonces rigen sin cambios los requisitos de §8.3.1 a §8.3.5.
+Requisitos del rediseño acordado en #96 ([ADR-0124](adr/0124-estilo-y-navegacion-de-la-web.md), [ADR-0125](adr/0125-pagina-de-entrada-en-vault-yaml.md)). Son de la versión `v1.1` ([ADR-0126](adr/0126-version-1-1-para-el-rediseno-de-la-web.md)). En v1 rigen sin cambios los requisitos de §8.3.1 a §8.3.5.
 
-Cuando tengan versión, UI-058 y UI-059 sustituyen a UI-003, que pasa a `Obsoleto`; las referencias a UI-003 de otros requisitos (SYNC-023, NFR-032, DEP-028, DEP-031…) pasan a UI-058. Los demás amplían o precisan los requisitos actuales, que siguen vigentes. La guía de estilo está en [`estilo-web.md`](estilo-web.md) y los wireframes, en D.8 a D.11.
+Desde v1.1, UI-058 y UI-059 sustituyen a UI-003, y las referencias a UI-003 de otros requisitos (SYNC-023, NFR-032, DEP-028, DEP-031…) se entienden hechas a UI-058. Los demás amplían o precisan los requisitos actuales, que siguen vigentes. La guía de estilo está en [`estilo-web.md`](estilo-web.md) y los wireframes, en D.8 a D.11.
 
 #### UI-058 — Campana de avisos
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-003; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-003; #96 | Demo | Aprobado |
 
 Todas las vistas, salvo el inicio de sesión, **DEBEN** mostrar una campana con el número de avisos de la instalación activos. Al abrirla, **DEBE** listar, mientras se den:
 
@@ -6797,13 +6800,13 @@ Todas las vistas, salvo el inicio de sesión, **DEBEN** mostrar una campana con 
 
 Cada aviso de un repositorio **DEBE** enlazar a su estado (UI-055), y los demás, a la página de estado (NFR-040).
 
-*Notas:* con UI-059, sustituye a UI-003.
+*Notas:* con UI-059, sustituye a UI-003 desde v1.1.
 
 #### UI-059 — Barra de avisos
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-003; SEC-003; SYNC-023; NFR-026; DEP-031; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-003; SEC-003; SYNC-023; NFR-026; DEP-031; #96 | Demo | Aprobado |
 
 Además de en la campana (UI-058), la web **DEBE** mostrar en una barra, en todas las vistas, estos avisos y ningún otro:
 
@@ -6822,7 +6825,7 @@ Además de en la campana (UI-058), la web **DEBE** mostrar en una barra, en toda
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-002; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-002; #96 | Demo | Aprobado |
 
 La navegación **DEBE** tener cinco entradas por vault, con la actual señalada:
 
@@ -6842,7 +6845,7 @@ La entrada Revisión **DEBE** mostrar la suma, en el vault actual, de las págin
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; IDX-013; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; IDX-013; #96 | Demo | Aprobado |
 
 La navegación **DEBE** mostrar las páginas del vault en un árbol por carpetas, con el número de páginas de cada carpeta. Las carpetas **DEBEN** ordenarse por nombre, y las páginas de cada carpeta, por título, sin distinguir mayúsculas ni diacríticos y, a igual título, por slug. Al abrir una página, el árbol **DEBE** desplegar su carpeta y señalar la página.
 
@@ -6850,7 +6853,7 @@ La navegación **DEBE** mostrar las páginas del vault en un árbol por carpetas
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; #96 | Demo | Aprobado |
 
 La navegación **DEBE** ofrecer las tres últimas páginas vistas del vault, sin contar la abierta. **NO DEBE** ofrecer páginas que ya no existan.
 
@@ -6858,7 +6861,7 @@ La navegación **DEBE** ofrecer las tres últimas páginas vistas del vault, sin
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; #96 | Demo | Aprobado |
 
 Al final de una página, la web **DEBE** enlazar la anterior y la siguiente de su carpeta, si las hay, en el mismo orden que el árbol (UI-061).
 
@@ -6866,7 +6869,7 @@ Al final de una página, la web **DEBE** enlazar la anterior y la siguiente de s
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-005; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-005; #96 | Demo | Aprobado |
 
 La web **DEBE** permitir ocultar y volver a mostrar la navegación. En ventanas de menos de 992 px de ancho **DEBE** empezar siempre oculta.
 
@@ -6874,7 +6877,7 @@ La web **DEBE** permitir ocultar y volver a mostrar la navegación. En ventanas 
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-011; UI-026; SRCH-015; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-011; UI-026; SRCH-015; #96 | Demo | Aprobado |
 
 La web **DEBE** ofrecer un buscador que se abra desde cualquier vista con `Ctrl+K` (`⌘K` en macOS) y con un botón, y que se maneje entero con el teclado. Sin texto, **DEBE** ofrecer las páginas vistas hace poco y las acciones principales. Con texto, **DEBE** ofrecer los resultados de la búsqueda (SRCH-015), las acciones que coincidan y el paso a la vista de búsqueda (UI-026) con la misma consulta. **DEBE** permitir abrir una página en la vista actual y, cuando UI-067 lo ofrezca, al lado.
 
@@ -6884,7 +6887,7 @@ Las acciones principales son: página nueva, editar la página abierta y abrir c
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-017; UI-018; UI-019; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-017; UI-018; UI-019; #96 | Demo | Aprobado |
 
 Al mantener el puntero o el foco del teclado sobre un enlace a una página, la web **DEBE** mostrar, sin salir de la lectura, su título, tipo y resumen, y su vault si es otro. La vista previa **DEBE** poder cerrarse con `Esc` y **DEBE** seguir visible mientras el puntero esté sobre ella.
 
@@ -6894,7 +6897,7 @@ Al mantener el puntero o el foco del teclado sobre un enlace a una página, la w
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; #96 | Demo | Aprobado |
 
 Desde la vista previa de un enlace y desde el buscador rápido, la web **DEBE** permitir abrir una página al lado de la actual, solo para leerla, con su propio desplazamiento, y desde ahí cerrarla o abrirla en la vista principal. Si el área de contenido mide menos de 900 px de ancho, **NO DEBE** ofrecerlo.
 
@@ -6902,7 +6905,7 @@ Desde la vista previa de un enlace y desde el buscador rápido, la web **DEBE** 
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; #96 | Demo | Aprobado |
 
 En una página con dos o más encabezados de nivel 2 o 3, la web **DEBE** mostrar un índice con enlaces a ellos y la sección visible señalada. Si no cabe al lado del texto, **DEBE** ofrecerlo plegado antes del contenido.
 
@@ -6910,7 +6913,7 @@ En una página con dos o más encabezados de nivel 2 o 3, la web **DEBE** mostra
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-016; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-016; #96 | Demo | Aprobado |
 
 La vista de una página **DEBE** presentar los datos de UI-016 en este orden:
 
@@ -6928,7 +6931,7 @@ La vista de una página **DEBE** presentar los datos de UI-016 en este orden:
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-020; LNK-015; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-020; LNK-015; #96 | Demo | Aprobado |
 
 Cada referencia entrante de UI-020 que proceda del cuerpo de una página **DEBE** mostrar el texto que rodea al enlace o a la cita, sin su sintaxis markdown y con un máximo de 200 caracteres.
 
@@ -6938,7 +6941,7 @@ Cada referencia entrante de UI-020 que proceda del cuerpo de una página **DEBE*
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; ADR-0089; UI-027; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; ADR-0089; UI-027; #96 | Demo | Aprobado |
 
 A 1 salto, el grafo local (UI-027) **DEBE** separar a un lado las páginas con referencias a la actual y al otro las páginas y fuentes a las que se refiere esta, con las clases de referencia de UI-027. Una página con referencias en los dos sentidos **DEBE** aparecer en los dos lados.
 
@@ -6948,7 +6951,7 @@ A 1 salto, el grafo local (UI-027) **DEBE** separar a un lado las páginas con r
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; ADR-0125; UI-013; REPO-023; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; ADR-0125; UI-013; REPO-023; #96 | Demo | Aprobado |
 
 Además de lo que exige UI-013, la portada **DEBE** mostrar: el resumen de la página de entrada y un enlace a ella, si el vault la declara (REPO-023) y existe; un enlace para seguir con la última página vista, si la hay; y las páginas agrupadas por carpeta. Sin página de entrada válida, **NO DEBE** elegir otra en su lugar.
 
@@ -6956,7 +6959,7 @@ Además de lo que exige UI-013, la portada **DEBE** mostrar: el resumen de la p�
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; #96 | Demo | Propuesto |
+| DEBE | v1.1 | ADR-0124; #96 | Demo | Aprobado |
 
 La web **DEBE** ofrecer un tema claro y otro oscuro, que se apliquen a todas las vistas y a los diagramas. El inicial **DEBE** ser el que prefiera el sistema operativo, y el propietario **DEBE** poder cambiarlo.
 
@@ -6964,7 +6967,7 @@ La web **DEBE** ofrecer un tema claro y otro oscuro, que se apliquen a todas las
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; ADR-0119; SEC-037; #96 | Inspección | Propuesto |
+| DEBE | v1.1 | ADR-0124; ADR-0119; SEC-037; #96 | Inspección | Aprobado |
 
 La web **DEBE** usar la paleta, la tipografía y las reglas de uso de [`estilo-web.md`](estilo-web.md), mediante variables del tema y sin colores escritos en los componentes.
 
@@ -6972,7 +6975,7 @@ La web **DEBE** usar la paleta, la tipografía y las reglas de uso de [`estilo-w
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-010; #96 | Análisis | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-010; #96 | Análisis | Aprobado |
 
 En los dos temas, el contraste **DEBE** ser de al menos 4,5:1 en el texto y de 3:1 en el texto grande, el contorno del foco y los bordes e iconos necesarios para reconocer un control. Ningún estado **DEBE** indicarse solo con el color.
 
@@ -6982,7 +6985,7 @@ En los dos temas, el contraste **DEBE** ser de al menos 4,5:1 en el texto y de 3
 
 | Nivel | Versión | Origen | Verificación | Estado |
 |---|---|---|---|---|
-| DEBE | Futuro | ADR-0124; UI-007; UI-041; #96 | Test | Propuesto |
+| DEBE | v1.1 | ADR-0124; UI-007; UI-041; #96 | Test | Aprobado |
 
 La web **DEBE** guardar en el navegador el tema elegido, si la navegación está oculta en ventanas de 992 px de ancho o más (UI-064) y las páginas vistas hace poco, y recordarlos entre visitas. **NO DEBE** guardarlos en el servicio ni en los vaults. Al cerrar la sesión, **DEBE** borrar las páginas vistas hace poco.
 
@@ -9724,7 +9727,8 @@ El manual de operación (DEP-042) **DEBE** exigir antes de instalar, y comprobar
 
 Decisiones que acotan esta sección:
 [ADR-0114](adr/0114-roadmap-v0-incluida-en-v1.md) (v0 incluida en v1; lo `Futuro`, sin compromiso),
-[ADR-0115](adr/0115-alcance-de-v0.md) (alcance de v0).
+[ADR-0115](adr/0115-alcance-de-v0.md) (alcance de v0),
+[ADR-0126](adr/0126-version-1-1-para-el-rediseno-de-la-web.md) (versión v1.1).
 
 Esta sección fija las versiones del sistema, qué contiene cada una, cómo se acepta, cómo se pasa de una a otra y cuándo termina la fase de análisis. La versión de cada requisito está en su tabla y en el Anexo B.
 
@@ -9734,13 +9738,15 @@ Esta sección fija las versiones del sistema, qué contiene cada una, cómo se a
 |---|---|---|---|
 | **v0** | Primera entrega usable con contenido real: el ciclo completo de la wiki (registrar, ingerir, consultar, archivar, editar) por MCP y por la web, con los formatos definitivos, la sincronización con el remoto, los conflictos, la seguridad y las copias del estado. | 564 | ALC-052 |
 | **v1** | Producto completo: v0 más propuestas y política de escritura, renombrar, borrar y retirar, lint semántico, revisión de páginas, la web completa y los objetivos de rendimiento, coste y escala. | 564 + 136 | ALC-053 |
-| `Futuro` | Previsto, sin versión comprometida: la búsqueda híbrida (§12.6) y el rediseño de la web (§8.3.7). | 28 | Se fija al planificarlo (ALC-054) |
+| **v1.1** | v1 más el rediseño de la web: navegación, lectura, avisos, portada, temas claro y oscuro y página de entrada (§8.3.7). | 564 + 136 + 24 | ALC-058 |
+| `Futuro` | Previsto, sin versión comprometida: la búsqueda híbrida (§12.6). | 6 | Se fija al planificarlo (ALC-054) |
 
 ```mermaid
 flowchart LR
     A["Análisis<br/>especificación 1.0.0"] -->|ALC-056| V0["v0<br/>ciclo completo de la wiki"]
     V0 -->|ALC-050| V1["v1<br/>producto completo"]
-    V1 -. "señal o petición<br/>(ALC-054, SRCH-028)" .-> F["Futuro<br/>búsqueda híbrida y<br/>rediseño de la web"]
+    V1 -->|ALC-057| V11["v1.1<br/>rediseño de la web"]
+    V11 -. "señal o petición<br/>(SRCH-028)" .-> F["Futuro<br/>búsqueda híbrida"]
 ```
 
 #### ALC-045 — Versiones del roadmap
@@ -9749,7 +9755,7 @@ flowchart LR
 |---|---|---|---|---|
 | DEBE | v0 | Borrador §13; ADR-0114; Gitea \#23 (histórico) | Inspección | Aprobado |
 
-Cada requisito **DEBE** indicar en su campo *Versión* (§2.4) `v0`, `v1` o `Futuro`. `v0` y `v1` son versiones comprometidas; `Futuro` no tiene versión asignada.
+Cada requisito **DEBE** indicar en su campo *Versión* (§2.4) `v0`, `v1`, `v1.1` o `Futuro`. `v0`, `v1` y `v1.1` son versiones comprometidas; `Futuro` no tiene versión asignada.
 
 #### ALC-046 — v1 incluye v0
 
@@ -9870,6 +9876,32 @@ v1 **DEBE** superar los escenarios de v0 (ALC-052) y estos:
 | AC1-06 | Recorrer la web en inglés, con un móvil de 360 px y solo con teclado: historial, restaurar, grafo, vista previa de Mermaid, reglas del vault y excepción de lint. | Todo es usable y se comporta como especifican sus requisitos. | UI-005, UI-007, UI-011, UI-023 a UI-028, UI-049, UI-050, DIAG-020 |
 | AC1-07 | Pruebas de rendimiento y de calidad de búsqueda con el vault de ejemplo de 5 000 páginas en el hardware de referencia. | Se cumplen los tiempos de §13.2, los presupuestos de §13.3 y SRCH-025. | NFR-001 a NFR-018, NFR-050, SRCH-024, SRCH-025 |
 | AC1-08 | Prueba de restauración tras perder el volumen de datos. | El servicio vuelve a funcionar dentro de los objetivos de NFR-034. | NFR-034, NFR-051 |
+
+#### ALC-057 — v1.1 incluye v1
+
+| Nivel | Versión | Origen | Verificación | Estado |
+|---|---|---|---|---|
+| DEBE | v1.1 | ADR-0126; ALC-046; ALC-047; #96 | Test | Aprobado |
+
+Todo requisito de versión `v0` o `v1`, salvo UI-003, **DEBE** seguir cumpliéndose en v1.1. Una instalación de v1 **DEBE** poder actualizarse a v1.1 sin migración de contenido.
+
+#### ALC-058 — Escenarios de aceptación de v1.1
+
+| Nivel | Versión | Origen | Verificación | Estado |
+|---|---|---|---|---|
+| DEBE | v1.1 | ADR-0126; #96 | Demo | Aprobado |
+
+v1.1 **DEBE** superar los escenarios de v0 y v1 (ALC-052, ALC-053) y estos:
+
+| ID | Escenario | Resultado esperado | Requisitos principales |
+|---|---|---|---|
+| AC11-01 | Actualizar a v1.1 una instalación de v1 con contenido y estado. | Arranca sin migración de contenido; un vault sin `home` se sirve igual y su portada no destaca ninguna página. | ALC-057, REPO-023, UI-072 |
+| AC11-02 | Declarar `home`, renombrar esa página desde la web y borrarla después. | La portada la destaca; el renombrado actualiza `home` en el mismo commit; tras borrarla, el vault sigue disponible y el lint da `broken-home`. | REPO-023, REPO-024, LINT-036, UI-072 |
+| AC11-03 | Ir de una página a otra solo con el teclado: árbol, buscador rápido, vista previa, página al lado y página siguiente. | Se llega a todas sin ratón y siempre se ve qué página y qué sección están abiertas. | UI-060 a UI-068 |
+| AC11-04 | Leer una página con fuentes, referencias entrantes de dos vaults y frontmatter completo. | Los datos salen en el orden fijado, cada referencia del cuerpo con su contexto, y el mapa separa las que entran de las que salen. | UI-069 a UI-071 |
+| AC11-05 | Dejar un repositorio sin acceso y la copia del estado antigua. | Los dos avisos están en la campana; solo el del repositorio aparece en la barra. | UI-058, UI-059 |
+| AC11-06 | Recorrer las vistas en tema claro y oscuro, en escritorio y a 360 px. | Sin desplazamiento horizontal, con los contrastes exigidos y con los diagramas en los colores del tema. | UI-005, UI-073 a UI-075 |
+| AC11-07 | Cambiar el tema, ver varias páginas, cerrar la sesión y volver a entrar. | Se conserva el tema; las páginas vistas hace poco ya no están en el navegador. | UI-062, UI-076 |
 
 #### ALC-054 — Requisitos sin versión comprometida
 
@@ -9994,7 +10026,7 @@ Amplía el glosario del borrador (§14). Los términos que dependen de decisione
 | **Página no revisada** | Página cuyo último cambio de contenido lo hizo un agente y que el propietario no ha revisado después. Es un estado computado (FM-021, ADR-0020). |
 | **Página sin fuente** | Página sin ninguna referencia válida en `sources`, `based_on` ni `source`. Es un estado computado (FM-015, ADR-0021). |
 | **Página huérfana** | Página sin enlaces entrantes. Es un estado computado (ALC-025). |
-| **Página de entrada** | Página por la que empezar a leer un vault, declarada en la clave `home` de `vault.yaml` (REPO-023, ADR-0125). Con versión `Futuro`. |
+| **Página de entrada** | Página por la que empezar a leer un vault, declarada en la clave `home` de `vault.yaml` (REPO-023, ADR-0125). Desde v1.1. |
 | **Página de estado** | Vista de administración de la web con la salud de cada parte del servicio, los tiempos por operación, las copias y las señales de escala (NFR-040, ADR-0100). |
 | **Proceso MCP** | Proceso local que lanza Claude Code y que hace de servidor MCP por stdio, traduciendo cada herramienta a la API del servicio (ARQ-004). |
 | **Procesos automáticos** | Procesos deterministas que el sistema ejecuta sin intervención: lint determinista, sincronización y reindexado (ADR-0116). |
@@ -10023,7 +10055,7 @@ Amplía el glosario del borrador (§14). Los términos que dependen de decisione
 | **Traza de operación** | Registro de cada operación terminada, con su identificador de correlación, canal, actor, duración, resultado y caracteres servidos, sin contenido (NFR-038, ADR-0100). |
 | **Slug** | Nombre de fichero de una página sin la extensión, único en su vault y derivado del título al crearla (§6.2.3, ADR-0018). Es lo que identifica a la página en los enlaces. |
 | **Sparse checkout** | Clon que solo materializa algunas carpetas del repositorio, por ejemplo un único vault. |
-| **v0, v1, `Futuro`** | Versiones del roadmap: v0 es la primera entrega usable, v1 el producto completo que la incluye, y `Futuro` lo previsto sin versión comprometida (§15, ADR-0114). |
+| **v0, v1, v1.1, `Futuro`** | Versiones del roadmap: v0 es la primera entrega usable; v1, el producto completo que la incluye; v1.1, v1 con el rediseño de la web; y `Futuro`, lo previsto sin versión comprometida (§15, ADR-0114, ADR-0126). |
 | **Vault** | Unidad lógica de conocimiento con estructura fija (§6.2), alojada en un único repositorio. Es una carpeta de primer nivel del repositorio que contiene `vault.yaml` (ADR-0014). Su nombre es único en la instalación. |
 | **`vault.yaml`** | Marcador y configuración de un vault: versión del formato, idioma por defecto y nombre legible opcional (§6.1.3). |
 | **Vista previa** | Render del cuerpo que el editor de la web muestra al lado del texto y actualiza mientras se escribe (UI-033, ADR-0086). |
@@ -10160,6 +10192,8 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | ALC-054 | Requisitos sin versión comprometida | DEBE | v0 | §15.3 | ADR-0114; ADR-0079; Gitea \#23 (histórico) | Aprobado |
 | ALC-055 | Repositorio del sistema separado del contenido | NO DEBE | v0 | §15.4 | Borrador §13; REPO-002; ADR-0015; Gitea \#23 (histórico) | Aprobado |
 | ALC-056 | Listo para empezar el desarrollo | DEBE | v0 | §15.6 | #1; Gitea \#23 (histórico) | Aprobado |
+| ALC-057 | v1.1 incluye v1 | DEBE | v1.1 | §15.3 | ADR-0126; ALC-046; ALC-047; #96 | Aprobado |
+| ALC-058 | Escenarios de aceptación de v1.1 | DEBE | v1.1 | §15.3 | ADR-0126; #96 | Aprobado |
 | ARQ-001 | Servicio central único | DEBE | v0 | §5.1.1 | Borrador §4.3, §4.4; ADR-0002; ADR-0067; Gitea \#24 (histórico) | Aprobado |
 | ARQ-002 | Un solo proceso | DEBE | v0 | §5.1.1 | ADR-0068; DEP-001; DEP-004; Gitea \#24 (histórico) | Aprobado |
 | ARQ-003 | Las mismas operaciones para la web y la API | DEBE | v0 | §5.1.1 | DEP-010; ADR-0068; MCP-002; Gitea \#24 (histórico) | Aprobado |
@@ -10245,8 +10279,8 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | REPO-020 | Vault duplicado | DEBE | v0 | §6.1.4 | ADR-0014; Gitea \#4 (histórico) | Aprobado |
 | REPO-021 | Crear un vault sin tocar la configuración | DEBE | v0 | §6.1.5 | ADR-0012; ADR-0014; ALC-017; CU-13; Gitea \#4 (histórico) | Aprobado |
 | REPO-022 | Todos los canales ven todos los vaults | DEBE | v0 | §6.1.7 | ADR-0016; ADR-0003; ADR-0116; Gitea \#4 (histórico) | Aprobado |
-| REPO-023 | Página de entrada del vault | DEBE | Futuro | §6.1.3 | ADR-0125; ADR-0032; SCH-014; #96 | Propuesto |
-| REPO-024 | Renombrar la página de entrada | DEBE | Futuro | §6.1.3 | ADR-0125; VAULT-018; #96 | Propuesto |
+| REPO-023 | Página de entrada del vault | DEBE | v1.1 | §6.1.3 | ADR-0125; ADR-0032; SCH-014; #96 | Aprobado |
+| REPO-024 | Renombrar la página de entrada | DEBE | v1.1 | §6.1.3 | ADR-0125; VAULT-018; #96 | Aprobado |
 | VAULT-001 | Ficheros obligatorios | DEBE | v0 | §6.2.1 | Borrador §5; ALC-022; Gitea \#5 (histórico) | Aprobado |
 | VAULT-002 | Dónde vive cada tipo de contenido | DEBE | v0 | §6.2.1 | Borrador §2, §5; ALC-022; Gitea \#5 (histórico) | Aprobado |
 | VAULT-003 | Codificación de los ficheros de texto | DEBE | v0 | §6.2.1 | ALC-028; Gitea \#5 (histórico) | Aprobado |
@@ -10504,7 +10538,7 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | LINT-033 | Hallazgos por MCP | DEBE | v1 | §7.3.7 | Borrador §10; CU-05; Gitea \#13 (histórico) | Aprobado |
 | LINT-034 | Panel de lint en la web | DEBE | v1 | §7.3.7 | Borrador §8; Gitea \#1 (histórico); Gitea \#13 (histórico) | Aprobado |
 | LINT-035 | Resumen por vault | DEBERÍA | v1 | §7.3.7 | Gitea \#13 (histórico) | Aprobado |
-| LINT-036 | Página de entrada inexistente | DEBE | Futuro | §7.3.3 | ADR-0125; REPO-023; LINT-001; #96 | Propuesto |
+| LINT-036 | Página de entrada inexistente | DEBE | v1.1 | §7.3.3 | ADR-0125; REPO-023; LINT-001; #96 | Aprobado |
 | API-001 | API HTTP/JSON | DEBE | v0 | §8.1.1 | ADR-0067; ADR-0069; Gitea \#24 (histórico) | Aprobado |
 | API-002 | Una ruta por herramienta | DEBE | v0 | §8.1.1 | Gitea \#15 (histórico); ADR-0069; ADR-0118; ALC-049; MCP-019; Gitea \#24 (histórico) | Aprobado |
 | API-003 | Prompts | DEBE | v0 | §8.1.1 | MCP-036; ADR-0069; ADR-0118; ALC-049; Gitea \#24 (histórico) | Aprobado |
@@ -10614,25 +10648,25 @@ Se completa a medida que se redactan requisitos. Se puede regenerar a partir de 
 | UI-055 | Estado de los repositorios | DEBE | v0 | §8.3.5 | REPO-013; SEC-005; SEC-030; CU-12; Gitea \#20 (histórico) | Aprobado |
 | UI-056 | Sincronizar ahora | DEBE | v0 | §8.3.5 | ALC-034; ALC-035; MCP-037; Gitea \#20 (histórico) | Aprobado |
 | UI-057 | Configuración en solo lectura | NO DEBE | v1 | §8.3.5 | ADR-0012; ADR-0015; REPO-011; Gitea \#20 (histórico) | Aprobado |
-| UI-058 | Campana de avisos | DEBE | Futuro | §8.3.7 | ADR-0124; UI-003; #96 | Propuesto |
-| UI-059 | Barra de avisos | DEBE | Futuro | §8.3.7 | ADR-0124; UI-003; SEC-003; SYNC-023; NFR-026; DEP-031; #96 | Propuesto |
-| UI-060 | Menú principal | DEBE | Futuro | §8.3.7 | ADR-0124; UI-002; #96 | Propuesto |
-| UI-061 | Árbol de páginas | DEBE | Futuro | §8.3.7 | ADR-0124; IDX-013; #96 | Propuesto |
-| UI-062 | Páginas vistas hace poco | DEBE | Futuro | §8.3.7 | ADR-0124; #96 | Propuesto |
-| UI-063 | Página anterior y siguiente | DEBE | Futuro | §8.3.7 | ADR-0124; #96 | Propuesto |
-| UI-064 | Ocultar la navegación | DEBE | Futuro | §8.3.7 | ADR-0124; UI-005; #96 | Propuesto |
-| UI-065 | Buscador rápido | DEBE | Futuro | §8.3.7 | ADR-0124; UI-011; UI-026; SRCH-015; #96 | Propuesto |
-| UI-066 | Vista previa de un enlace | DEBE | Futuro | §8.3.7 | ADR-0124; UI-017; UI-018; UI-019; #96 | Propuesto |
-| UI-067 | Página al lado | DEBE | Futuro | §8.3.7 | ADR-0124; #96 | Propuesto |
-| UI-068 | Índice de la página | DEBE | Futuro | §8.3.7 | ADR-0124; #96 | Propuesto |
-| UI-069 | Orden de la lectura | DEBE | Futuro | §8.3.7 | ADR-0124; UI-016; #96 | Propuesto |
-| UI-070 | Contexto de las referencias entrantes | DEBE | Futuro | §8.3.7 | ADR-0124; UI-020; LNK-015; #96 | Propuesto |
-| UI-071 | Mapa de conexiones | DEBE | Futuro | §8.3.7 | ADR-0124; ADR-0089; UI-027; #96 | Propuesto |
-| UI-072 | Portada del vault | DEBE | Futuro | §8.3.7 | ADR-0124; ADR-0125; UI-013; REPO-023; #96 | Propuesto |
-| UI-073 | Tema claro y oscuro | DEBE | Futuro | §8.3.7 | ADR-0124; #96 | Propuesto |
-| UI-074 | Guía de estilo | DEBE | Futuro | §8.3.7 | ADR-0124; ADR-0119; SEC-037; #96 | Propuesto |
-| UI-075 | Contraste en los dos temas | DEBE | Futuro | §8.3.7 | ADR-0124; UI-010; #96 | Propuesto |
-| UI-076 | Datos guardados en el navegador | DEBE | Futuro | §8.3.7 | ADR-0124; UI-007; UI-041; #96 | Propuesto |
+| UI-058 | Campana de avisos | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-003; #96 | Aprobado |
+| UI-059 | Barra de avisos | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-003; SEC-003; SYNC-023; NFR-026; DEP-031; #96 | Aprobado |
+| UI-060 | Menú principal | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-002; #96 | Aprobado |
+| UI-061 | Árbol de páginas | DEBE | v1.1 | §8.3.7 | ADR-0124; IDX-013; #96 | Aprobado |
+| UI-062 | Páginas vistas hace poco | DEBE | v1.1 | §8.3.7 | ADR-0124; #96 | Aprobado |
+| UI-063 | Página anterior y siguiente | DEBE | v1.1 | §8.3.7 | ADR-0124; #96 | Aprobado |
+| UI-064 | Ocultar la navegación | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-005; #96 | Aprobado |
+| UI-065 | Buscador rápido | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-011; UI-026; SRCH-015; #96 | Aprobado |
+| UI-066 | Vista previa de un enlace | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-017; UI-018; UI-019; #96 | Aprobado |
+| UI-067 | Página al lado | DEBE | v1.1 | §8.3.7 | ADR-0124; #96 | Aprobado |
+| UI-068 | Índice de la página | DEBE | v1.1 | §8.3.7 | ADR-0124; #96 | Aprobado |
+| UI-069 | Orden de la lectura | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-016; #96 | Aprobado |
+| UI-070 | Contexto de las referencias entrantes | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-020; LNK-015; #96 | Aprobado |
+| UI-071 | Mapa de conexiones | DEBE | v1.1 | §8.3.7 | ADR-0124; ADR-0089; UI-027; #96 | Aprobado |
+| UI-072 | Portada del vault | DEBE | v1.1 | §8.3.7 | ADR-0124; ADR-0125; UI-013; REPO-023; #96 | Aprobado |
+| UI-073 | Tema claro y oscuro | DEBE | v1.1 | §8.3.7 | ADR-0124; #96 | Aprobado |
+| UI-074 | Guía de estilo | DEBE | v1.1 | §8.3.7 | ADR-0124; ADR-0119; SEC-037; #96 | Aprobado |
+| UI-075 | Contraste en los dos temas | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-010; #96 | Aprobado |
+| UI-076 | Datos guardados en el navegador | DEBE | v1.1 | §8.3.7 | ADR-0124; UI-007; UI-041; #96 | Aprobado |
 | PERM-001 | Actor de cada petición | DEBE | v0 | §9.1 | Borrador §2, §10; ADR-0063; ALC-027; Gitea \#16 (histórico) | Aprobado |
 | PERM-002 | El propietario escribe directamente | NO DEBE | v0 | §9.1 | ADR-0002; ADR-0063; Gitea \#16 (histórico) | Aprobado |
 | PERM-003 | Sin permisos por cliente en v1 | DEBE | v0 | §9.1 | Borrador §10, §13; ADR-0003; ADR-0063; Gitea \#16 (histórico) | Aprobado |

@@ -130,7 +130,7 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0111](0111-version-del-vault-es-un-commit.md) | La versión de un vault es el commit del clon; una versión que el sistema no conoce se trata como superada | Aceptada | 2026-11-10 | Gitea \#17 (histórico) |
 | [0112](0112-autoria-con-trailers.md) | La autoría va en el autor del commit y en *trailers* `S-Brain-*`, que son la fuente de verdad; un commit sin *trailers* es del propietario | Aceptada | 2026-11-10 | Gitea \#17 (histórico) |
 | [0113](0113-remoto-no-disponible-escrituras-locales.md) | Con el remoto caído, el servicio sigue aceptando escrituras y las publica cuando vuelve | Aceptada | 2026-11-10 | Gitea \#17 (histórico) |
-| [0114](0114-roadmap-v0-incluida-en-v1.md) | El roadmap tiene una entrega v0 incluida en v1, que es el producto completo; lo `Futuro` no tiene compromiso | Aceptada | 2026-11-10 | Gitea \#23 (histórico) |
+| [0114](0114-roadmap-v0-incluida-en-v1.md) | El roadmap tiene una entrega v0 incluida en v1, que es el producto completo; lo `Futuro` no tiene compromiso | Aceptada; sustituida en parte por ADR-0126 | 2026-11-10 | Gitea \#23 (histórico) |
 | [0115](0115-alcance-de-v0.md) | v0 recorre el ciclo completo de la wiki con los formatos definitivos; propuestas, renombrar, borrar, retirar, lint semántico, revisión y objetivos de rendimiento quedan para v1 | Aceptada | 2026-11-10 | Gitea \#23 (histórico) |
 | [0116](0116-github-como-remoto-de-contenido.md) | GitHub como proveedor de repositorios de contenido en v1 | Aceptada; sustituida en parte por ADR-0123 | 2026-12-04 | Migración pública a GitHub |
 | [0117](0117-ambito-integro-en-mensajes-de-commit.md) | Preservar el ámbito al truncar la primera línea de un mensaje de commit | Propuesta | 2026-12-05 | #15 |
@@ -140,5 +140,6 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0121](0121-render-de-mermaid-con-el-componente-de-ph4blazor.md) | La web dibuja Mermaid con el componente de Ph4Blazor y filtra la configuración de cada bloque | Aceptada | 2026-12-06 | #42 |
 | [0122](0122-aplicar-repos-yaml-en-caliente.md) | Los cambios de `repos.yaml` se aplican releyendo el fichero, y un repositorio retirado conserva su clon | Propuesta | 2026-12-27 | #75 |
 | [0123](0123-gitea-como-proveedor-de-contenido.md) | Los repositorios de contenido pueden estar en GitHub o en Gitea, siempre por SSH o HTTPS verificado | Aceptada | 2026-12-29 | #92 |
-| [0124](0124-estilo-y-navegacion-de-la-web.md) | Estilo «tinta y marcador» y navegación centrada en el contenido, con los avisos en una campana | Propuesta | 2026-12-29 | #96 |
-| [0125](0125-pagina-de-entrada-en-vault-yaml.md) | La página de entrada de un vault se declara en la clave opcional `home` de `vault.yaml` | Propuesta | 2026-12-29 | #96 |
+| [0124](0124-estilo-y-navegacion-de-la-web.md) | Estilo «tinta y marcador» y navegación centrada en el contenido, con los avisos en una campana | Aceptada | 2026-12-29 | #96 |
+| [0125](0125-pagina-de-entrada-en-vault-yaml.md) | La página de entrada de un vault se declara en la clave opcional `home` de `vault.yaml` | Aceptada | 2026-12-29 | #96 |
+| [0126](0126-version-1-1-para-el-rediseno-de-la-web.md) | El roadmap añade la versión v1.1, con el rediseño de la web | Aceptada | 2026-12-29 | #96 |
