@@ -55,7 +55,7 @@ contraseña. El fichero de referencia es
 1. **Construya la imagen** desde el código de la versión que va a instalar:
 
    ```sh
-   docker build -t sbrain:1.0.0-rc.1 .
+   docker build -t sbrain:1.0.0 .
    ```
 
 2. **Prepare la carpeta de la instalación** con una copia de
@@ -474,9 +474,9 @@ Construya la imagen de la versión nueva, cambie su etiqueta en el
 `docker-compose.yml` de la instalación y ejecute
 `docker compose up -d --remove-orphans`. No use `latest`.
 
-Las imágenes construidas antes del cambio de la issue #94, también con la etiqueta
-`1.0.0-rc.1`, arrancan la demostración: vuelva a construirlas. Si sustituyó el
-punto de entrada en su Compose para evitarlo, ya puede quitarlo.
+Las imágenes anteriores a la 1.0.0, incluida la 1.0.0-rc.1, arrancan la
+demostración. Si sustituyó el punto de entrada en su Compose para evitarlo, ya
+puede quitarlo.
 
 Pasar de v0 a v1 no necesita migración: los vaults no cambian y la base del
 estado se amplía al arrancar. Las páginas que los agentes escribieron con v0
