@@ -131,6 +131,7 @@ curl -kfsS "$https/login" -o "$work/first.html" || fail "el Compose de referenci
 grep -q 'sbrain password set' "$work/first.html" || fail "el primer arranque no indica cómo fijar la contraseña"
 if reference exec -T s-brain sh -c 'test -e /data/repos/demo/demo/vault.yaml'; then fail "la imagen siembra el vault de ejemplo"; fi
 printf '%s\n%s\n' "$new" "$new" | reference exec -T s-brain sbrain password set || fail "no se puede fijar la primera contraseña"
-curl -kfsS "$https/login" | grep -q 'type="password"' || fail "/login no ofrece el formulario tras fijar la contraseña"
+curl -kfsS "$https/login" -o "$work/login-real.html" || fail "el Compose de referencia deja de servir /login"
+grep -q 'type="password"' "$work/login-real.html" || fail "/login no ofrece el formulario tras fijar la contraseña"
 
 echo "Prueba de humo correcta"
