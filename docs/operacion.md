@@ -34,7 +34,8 @@ la sincronización no puede completarse.
   Git Bash) construye la imagen y la arranca con un proyecto y volúmenes
   propios en el puerto 18080. Comprueba `/api/v1/status`, inicia sesión y lee
   una página con diagramas Mermaid, y verifica que la imagen no contiene
-  configuración ni caché de NuGet. Al terminar lo elimina todo. El workflow
+  configuración ni caché de NuGet. También cambia la contraseña con
+  `sbrain password set`, con la entrada redirigida y en una terminal. Al terminar lo elimina todo. El workflow
   **PR validation** la ejecuta en cada pull request.
 
 El contenedor de la demo tiene el sistema de ficheros de solo lectura,
@@ -68,8 +69,10 @@ La contraseña inicial y los restablecimientos se hacen dentro del contenedor:
 docker compose exec s-brain sbrain password set
 ```
 
-La contraseña se introduce dos veces por entrada estándar. No se acepta como
-argumento ni se registra.
+La orden pide la contraseña dos veces sin mostrarla, exige al menos 12
+caracteres y cierra las sesiones abiertas. No hace falta detener el servicio. La
+contraseña no se acepta como argumento ni se registra. Desde un script, pase la
+contraseña en dos líneas por la entrada estándar, con `docker compose exec -T`.
 
 ### Redes permitidas
 

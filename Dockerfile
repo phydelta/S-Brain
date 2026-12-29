@@ -26,9 +26,10 @@ COPY --from=build /app/publish .
 COPY --from=build /mermaid /app/mermaid
 COPY --from=mermaid /usr/local/bin/node /usr/local/bin/node
 COPY docker/docker-entrypoint.sh /usr/local/bin/sbrain-entrypoint
+COPY docker/sbrain.sh /usr/local/bin/sbrain
 COPY deploy/docker-demo/vault /demo-source
-RUN chmod 0755 /usr/local/bin/sbrain-entrypoint \
-    && sed -i 's/\r$//' /usr/local/bin/sbrain-entrypoint \
+RUN chmod 0755 /usr/local/bin/sbrain-entrypoint /usr/local/bin/sbrain \
+    && sed -i 's/\r$//' /usr/local/bin/sbrain-entrypoint /usr/local/bin/sbrain \
     && mkdir -p /config /data /backups /run/secrets \
     && groupadd --gid 10001 sbrain \
     && useradd --uid 10001 --gid sbrain --no-create-home --home-dir /app sbrain \
