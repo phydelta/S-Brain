@@ -1,0 +1,64 @@
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Vistas que reúne la entrada actual del menú (UI-060). *@
+@if (Tabs() is { Length: > 0 } tabs)
+{
+    <nav class="sb-tabs" aria-label="@Text["Nav_" + Section]">
+        <ul class="nav nav-underline">
+            @foreach (var tab in tabs)
+            {
+                var active = IsCurrent(tab.Href);
+                <li class="nav-item" @key="tab.Href">
+                    <a class="nav-link @(active ? "active" : null)" aria-current="@(active ? "page" : null)" href="@tab.Href">
+                        @Text[tab.Key]
+                        @if (tab.Count > 0)
+                        {
+                            <span class="sb-count" aria-hidden="true">@tab.Count</span>
+                            <span class="visually-hidden">@string.Format(Text["Nav_Pending"].Value, tab.Count)</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </nav>
+}
+
+@code {
+    private sealed record Tab(string Key, string Href, int Count = 0);
+
+    [Parameter] public ShellSection? Section { get; set; }
+    [Parameter] public string? Vault { get; set; }
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    /// <summary>Lo pendiente en el vault; sin vault se muestran los contadores de la instalación.</summary>
+    [Parameter] public VaultPending? Pending { get; set; }
+
+    [Parameter, EditorRequired] public ShellCounters Counters { get; set; } = new(0, 0);
+
+    private Tab[] Tabs() => (Section, Vault) switch
+    {
+        (ShellSection.Explore, { } vault) =>
+        [
+            new("Nav_Index", ShellRoutes.VaultIndex(vault)), new("Nav_Pages", ShellRoutes.VaultPages(vault)),
+            new("Nav_Graph", ShellRoutes.VaultGraph(vault)), new("Nav_Timeline", ShellRoutes.VaultTimeline(vault))
+        ],
+        (ShellSection.Review, _) =>
+        [
+            .. Vault is null ? Array.Empty<Tab>() : [new("Nav_Unreviewed", ShellRoutes.Unreviewed(Vault), Pending?.Unreviewed ?? 0)],
+            new("Nav_Proposals", ShellRoutes.In(ShellRoutes.Proposals, Vault), Pending?.Proposals ?? (Vault is null ? Counters.PendingProposals : 0)),
+            new("Nav_Conflicts", ShellRoutes.In(ShellRoutes.Conflicts, Vault), Pending?.Conflicts ?? (Vault is null ? Counters.OpenConflicts : 0)),
+            new("Nav_Lint", ShellRoutes.Lint(Vault), Pending?.Findings ?? 0)
+        ],
+        (ShellSection.Settings, _) =>
+        [
+            .. Vault is null ? Array.Empty<Tab>() : [new("Nav_Rules", ShellRoutes.VaultRules(Vault))],
+            new("Nav_Sync", ShellRoutes.In(ShellRoutes.Sync, Vault)), new("Nav_Tokens", ShellRoutes.In(ShellRoutes.Tokens, Vault)),
+            new("Nav_Installation", ShellRoutes.In(ShellRoutes.Installation, Vault))
+        ],
+        _ => []
+    };
+
+    // El detalle de una propuesta o de un conflicto cuelga de su lista.
+    private bool IsCurrent(string href) =>
+        ("/" + Path.Split('?', '#')[0].Trim('/') + "/").StartsWith(href.Split('?')[0] + "/", StringComparison.Ordinal);
+}

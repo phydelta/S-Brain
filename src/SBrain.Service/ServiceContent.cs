@@ -56,6 +56,7 @@ internal sealed record SourceTextInfo(bool HasText, string? NoTextReason, int? P
 internal sealed class ContentSnapshot
 {
     private readonly ConcurrentDictionary<string, VaultPageCatalog> _pages = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, IReadOnlyList<CatalogNode>> _trees = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _images = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, VaultPageState>> _states = new(StringComparer.Ordinal);
     private readonly Lazy<IReadOnlyDictionary<string, SourceCatalog>> _catalogs;
@@ -93,6 +94,10 @@ internal sealed class ContentSnapshot
 
     internal VaultPageCatalog Catalog(VaultRevision target) =>
         _pages.GetOrAdd(target.Vault.Name, _ => Pages(target).Inspect());
+
+    /// <summary>Árbol de páginas del vault por carpetas (UI-061).</summary>
+    internal IReadOnlyList<CatalogNode> Tree(VaultRevision target) =>
+        _trees.GetOrAdd(target.Vault.Name, name => VaultOverview.Tree(name, Catalog(target).Pages));
 
     internal SourcePageEvidence? SummaryOf(string vault, string citeKey) =>
         _summaries.Value.GetValueOrDefault(new SourceReference(vault, citeKey));

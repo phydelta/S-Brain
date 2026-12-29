@@ -1,3 +1,4 @@
+using System.Globalization;
 using SBrain.Vault;
 
 namespace SBrain.Service;
@@ -48,6 +49,18 @@ internal static class VaultOverview
         return (Tree(rows), rows);
     }
 
+    /// <summary>El mismo árbol a partir de las páginas ya leídas.</summary>
+    internal static IReadOnlyList<CatalogNode> Tree(string vault, IEnumerable<VaultPage> pages) =>
+        Tree(pages.Select(page => new CatalogRow(page.Slug, page.Frontmatter.Title ?? page.Slug, page.Frontmatter.Type,
+            FolderOf(page.Path), page.Frontmatter.Summary, ShellRoutes.VaultPage(vault, page.Slug))).ToArray());
+
+    /// <summary>Páginas no revisadas (FM-021). El historial también tiene las rutas de páginas borradas o renombradas.</summary>
+    internal static int Unreviewed(ContentSnapshot snapshot, VaultRevision target)
+    {
+        var states = snapshot.States(target);
+        return snapshot.Catalog(target).Pages.Count(page => states.GetValueOrDefault(page.Path) is { Attribution.IsReviewed: false });
+    }
+
     /// <summary>Carpeta de una página bajo <c>wiki/</c> (<c>wiki/redes/vlan.md</c> es <c>redes</c>); vacía en la
     /// raíz.</summary>
     internal static string FolderOf(string path)
@@ -56,15 +69,20 @@ internal static class VaultOverview
         return string.Join('/', parts.Skip(1).Take(parts.Length - 2));
     }
 
+    /// <summary>Orden de carpetas y títulos (UI-061): sin distinguir mayúsculas ni diacríticos, y el mismo en cualquier idioma de
+    /// la interfaz.</summary>
+    internal static readonly StringComparer NameOrder = StringComparer.Create(CultureInfo.InvariantCulture,
+        CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
+
     private static IReadOnlyList<CatalogNode> Tree(IReadOnlyList<CatalogRow> rows)
     {
         var folders = rows.Where(row => row.Folder.Length > 0)
             .GroupBy(row => row.Folder.Split('/')[0], StringComparer.Ordinal)
-            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, NameOrder).ThenBy(group => group.Key, StringComparer.Ordinal)
             .Select(group => new CatalogNode(group.Key, null, null, null, null,
                 Tree(group.Select(row => row with { Folder = row.Folder.Contains('/') ? row.Folder[(row.Folder.IndexOf('/') + 1)..] : "" })
                     .ToArray())));
-        var pages = rows.Where(row => row.Folder.Length == 0).OrderBy(row => row.Title, StringComparer.CurrentCultureIgnoreCase)
+        var pages = rows.Where(row => row.Folder.Length == 0).OrderBy(row => row.Title, NameOrder)
             .ThenBy(row => row.Slug, StringComparer.Ordinal)
             .Select(row => new CatalogNode(row.Title, row.Slug, row.Href, row.Type, row.Summary, []));
         return [.. folders, .. pages];
@@ -131,7 +149,6 @@ internal static class VaultOverview
         var findings = lint?.Snapshot is { } done ? LintListing.Counts([.. done.Findings, .. semantic ?? []], target.Vault.Name) : null;
         return new(target.Vault.Name, target.Vault.Config.Title ?? target.Vault.Name, target.Vault.Config.Language,
             catalog.Pages.Count, pending, findings, Timeline(snapshot, target, HomeEntries).Take(HomeEntries).ToArray(),
-            // El historial también tiene las rutas de páginas borradas o renombradas.
-            catalog.Pages.Count(page => snapshot.States(target).GetValueOrDefault(page.Path) is { Attribution.IsReviewed: false }));
+            Unreviewed(snapshot, target));
     }
 }

@@ -1,0 +1,95 @@
+@implements IAsyncDisposable
+@inject IVaultNavigation Data
+@inject RecentPages Recent
+@inject NavigationManager Navigation
+@inject NewPageLauncher NewPage
+@inject IJSRuntime JS
+@inject IStringLocalizer<ShellTexts> Text
+
+@* Navegación lateral: las cinco entradas de un vault (UI-060), las páginas vistas hace poco (UI-062) y el árbol de páginas
+   (UI-061). Sin vault quedan las entradas de la instalación. Por debajo de 992 px es un panel que abre el botón de la barra
+   superior y que Ph4Layout cierra al cambiar de vista (UI-064). *@
+<nav class="navbar navbar-vertical navbar-expand-lg sb-nav" aria-label="@Text["MainNavigation"]" @ref="_nav">
+    <div id="@(Layout?.VerticalNavCollapseId ?? "navbarVerticalCollapse")"
+         class="collapse navbar-collapse @(Layout?.IsVerticalNavOpen == true ? "show" : null)">
+        <div class="navbar-vertical-content sb-nav-scroll">
+            <ul class="navbar-nav" data-sb="nav-main">
+                @if (Vault is null)
+                {
+                    @Entry(null, Text["Nav_Vaults"].Value, ShellRoutes.Home, FeatherIcons.Layers)
+                }
+                else
+                {
+                    @Entry(ShellSection.Home, Text["Nav_VaultHome"].Value, ShellRoutes.Vault(Vault), FeatherIcons.Home)
+                    @Entry(ShellSection.Explore, Text["Nav_Explore"].Value, ShellRoutes.VaultIndex(Vault), FeatherIcons.Compass)
+                }
+                @Entry(ShellSection.Sources, Text["Nav_Sources"].Value, ShellRoutes.In(ShellRoutes.Sources, Vault), FeatherIcons.FileText)
+                @Entry(ShellSection.Review, Text["Nav_Review"].Value,
+                    Vault is null ? ShellRoutes.Proposals : ShellRoutes.Unreviewed(Vault), FeatherIcons.CheckSquare, Pending?.Total ?? 0)
+            </ul>
+            @if (Vault is not null)
+            {
+                @if (Recents is { Length: > 0 } recents)
+                {
+                    <p class="sb-nav-title" id="nav-recientes">@Text["Nav_Recent"]</p>
+                    <ul class="navbar-nav" aria-labelledby="nav-recientes" data-sb="nav-recent">
+                        @foreach (var recent in recents)
+                        {
+                            <li class="nav-item" @key="recent.Slug"><a class="nav-link" href="@recent.Href"><span class="sb-nav-text">@recent.Name</span></a></li>
+                        }
+                    </ul>
+                }
+                <div class="sb-nav-title">
+                    <span>@Text["Nav_Tree"]</span>
+                    <Button Size="Size.Small" Variant="ButtonVariant.Link" OnClick="() => NewPage.OpenAsync(Vault)"
+                            aria-label="@Text["Palette_Action_NewPage"]" title="@Text["Palette_Action_NewPage"]" data-sb="nav-new-page"><Icon Source="FeatherIcons.Plus" /></Button>
+                </div>
+                @if (_tree.Count == 0)
+                {
+                    <p class="sb-nav-empty">@Text["Nav_Tree_Empty"]</p>
+                }
+                else
+                {
+                    @* Pulsar una carpeta también la selecciona: al avisar, el parámetro devuelve la marca a la página abierta. *@
+                    <TreeView TItem="CatalogNode" Items="_tree" ItemChildren="node => node.Children" ItemText="node => node.Name"
+                              ItemHref="node => node.Href" ExpandedItems="_expanded" ExpandedItemsChanged="ExpandedChanged"
+                              SelectionMode="TreeViewSelectionMode.Single" SelectedItem="_current" SelectedItemChanged="@((CatalogNode? _) => { })"
+                              AriaLabel="@Text["Nav_Tree"].Value" data-sb="nav-tree">
+                        <ItemTemplate Context="node"><span class="sb-nav-text" aria-current="@(ReferenceEquals(node, _current) ? "page" : null)">@node.Name</span></ItemTemplate>
+                        <EndTemplate Context="node">
+                            @if (node.IsFolder)
+                            {
+                                <span class="sb-nav-pages" aria-hidden="true">@node.PageCount</span>
+                                <span class="visually-hidden">@string.Format(Text["Nav_Folder_Pages"].Value, node.PageCount)</span>
+                            }
+                        </EndTemplate>
+                    </TreeView>
+                }
+            }
+        </div>
+        <ul class="navbar-nav sb-nav-foot">
+            @Entry(ShellSection.Settings, Text["Nav_Settings"].Value,
+                Vault is null ? ShellRoutes.Sync : ShellRoutes.VaultRules(Vault), FeatherIcons.Settings)
+        </ul>
+    </div>
+</nav>
+
+@code {
+    // La entrada lleva a la primera vista de su grupo: en las demás está señalada, pero no es la página actual.
+    private RenderFragment Entry(ShellSection? section, string title, string href, IconSource icon, int count = 0)
+    {
+        var active = section is null ? Path.Split('?', '#')[0].Length == 0 : section == ShellRoutes.Section(Path);
+        var exact = href.Split('?')[0].Trim('/') == Path.Split('?', '#')[0].Trim('/');
+        return @<li class="nav-item">
+            <a class="nav-link @(active ? "active" : null)" href="@href" aria-current="@(active ? exact ? "page" : "true" : null)" data-nav="@(section?.ToString() ?? "Vaults")">
+                <Icon Source="icon" />
+                <span class="sb-nav-text">@title</span>
+                @if (count > 0)
+                {
+                    <span class="sb-count" aria-hidden="true">@count</span>
+                    <span class="visually-hidden">@string.Format(Text["Nav_Pending"].Value, count)</span>
+                }
+            </a>
+        </li>;
+    }
+}

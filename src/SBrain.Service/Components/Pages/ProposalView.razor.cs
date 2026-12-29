@@ -19,6 +19,8 @@ public partial class ProposalView
     [Inject] private ConfirmService Confirm { get; set; } = null!;
 
     [Parameter] public string Id { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+    [CascadingParameter] private SBrain.Service.Components.Shell.ShellFrame? Frame { get; set; }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -53,6 +55,7 @@ public partial class ProposalView
                 (_problem, _errors) = (Text["Approve_Invalid"].Value, result.Errors ?? []);
                 break;
         }
+        Frame?.Refresh();
         await LoadAsync();
     });
 
@@ -78,6 +81,7 @@ public partial class ProposalView
         {
             _problem = Text["AlreadyDecided"].Value;
         }
+        Frame?.Refresh();
         await LoadAsync();
     });
 

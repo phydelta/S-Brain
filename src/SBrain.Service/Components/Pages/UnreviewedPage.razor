@@ -44,6 +44,7 @@ else
 
 @code {
     [Parameter] public string? vaultName { get; set; }
+    [CascadingParameter] private ShellFrame? Frame { get; set; }
     private IReadOnlyList<PageRow>? _rows;
     private string _base = "";
     private bool _busy;
@@ -68,5 +69,6 @@ else
             _busy = false;
         }
         Load();
+        Frame?.Refresh();
     }
 }

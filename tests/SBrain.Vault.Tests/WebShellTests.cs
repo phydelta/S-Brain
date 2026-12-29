@@ -9,11 +9,11 @@ using SBrain.Vault;
 namespace SBrain.Vault.Tests;
 
 /// <summary>
-/// Marco común de la web (#41; UI-002, UI-003): componentes con bUnit, función pura de avisos, rutas
+/// Marco común de la web (#41; UI-002, UI-058, UI-059): componentes con bUnit, función pura de avisos, rutas
 /// del marco y recursos de texto. Las pruebas HTTP del marco están en <see cref="WebLoginTests"/>.
 /// </summary>
 [TestClass]
-public sealed class WebShellTests : BunitContext
+public sealed partial class WebShellTests : BunitContext
 {
     private static readonly DateTimeOffset Ahora = new(2026, 6, 1, 12, 0, 0, TimeSpan.Zero);
 
@@ -120,6 +120,8 @@ public sealed class WebShellTests : BunitContext
         Services.AddSingleton<IShellSearch>(new BusquedaSimulada());
         Services.AddSingleton<IInstallationNotices>(avisos ?? new AvisosSimulados());
         Services.AddSingleton(reloj ?? TimeProvider.System);
+        Services.AddSingleton<IVaultNavigation>(_navegacion);
+        Services.AddScoped(_ => new RecentPages(_cookie));
         Renderer.SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
@@ -297,42 +299,127 @@ public sealed class WebShellTests : BunitContext
         Assert.AreNotEqual(con.Find("[data-counter=conflicts]").ClassName, sin.Find("[data-counter=conflicts]").ClassName);
     }
 
-    // ---------- UI-003: InstallationNoticeBar ----------
+    // ---------- UI-058 / UI-059: barra y campana ----------
+
+    /// <summary>Las seis clases de la tabla de UI-059 (el certificado solo cuando ya ha caducado).</summary>
+    private static readonly NoticeKind[] EnLaBarra =
+    [
+        NoticeKind.RepositoryUnavailable, NoticeKind.CredentialFailed, NoticeKind.UnpublishedChanges,
+        NoticeKind.LowDiskSpace, NoticeKind.CertificateExpired, NoticeKind.InsecureTransport
+    ];
+
+    private IRenderedComponent<NoticeBell> CampanaAbierta(params InstallationNotice[] avisos)
+    {
+        var campana = Render<NoticeBell>(p => p.Add(c => c.Notices, avisos));
+        campana.Find("button").Click();
+        return campana;
+    }
 
     [TestMethod]
-    public void Ui003_LaBarraPintaCadaAvisoConSuEnlace()
+    [Description("UI-058, UI-059: la barra pinta sus avisos con su enlace; la copia fallida queda solo en la campana")]
+    public void Ui059_LaBarraPintaSusAvisosConSuEnlaceYLaCampanaTodos()
     {
-        var avisos = new AvisosSimulados(
+        InstallationNotice[] todos =
+        [
             new(NoticeKind.InsecureTransport, ShellRoutes.Status),
             new(NoticeKind.RepositoryUnavailable, ShellRoutes.Repository("demo"), "demo", "sin red"),
-            new(NoticeKind.BackupFailed, ShellRoutes.Status));
-        Preparar(avisos: avisos);
+            new(NoticeKind.BackupFailed, ShellRoutes.Status)
+        ];
+        Preparar(avisos: new AvisosSimulados(todos));
         var barra = Render<InstallationNoticeBar>(p => p.Add(c => c.RefreshInterval, TimeSpan.Zero));
 
-        Assert.AreEqual(3, barra.FindAll("[data-notice]").Count);
+        Assert.AreEqual(2, barra.FindAll("[data-notice]").Count);
+        Assert.IsEmpty(barra.FindAll("[data-notice=BackupFailed]"));
         Assert.AreEqual(ShellRoutes.Status, barra.Find("[data-notice=InsecureTransport] a").GetAttribute("href"));
         Assert.AreEqual("/sincronizacion#repo-demo", barra.Find("[data-notice=RepositoryUnavailable] a").GetAttribute("href"));
         StringAssert.Contains(barra.Find("[data-notice=RepositoryUnavailable]").TextContent, "demo");
         StringAssert.Contains(barra.Find("[data-notice=RepositoryUnavailable]").TextContent, "sin red");
-        Assert.AreEqual(ShellRoutes.Status, barra.Find("[data-notice=BackupFailed] a").GetAttribute("href"));
         Assert.IsNotNull(barra.Find("[role=region]"));
+
+        var campana = CampanaAbierta(todos);
+        Assert.AreEqual(3, campana.FindAll("[data-bell-notice]").Count);
+        Assert.AreEqual("3", campana.Find("[data-sb=bell-count]").TextContent.Trim());
+        Assert.AreEqual(ShellRoutes.Status, campana.Find("[data-bell-notice=BackupFailed] a").GetAttribute("href"));
     }
 
     [TestMethod]
-    public void Ui003_PintaUnAvisoPorCadaClaseConTextoPropioNoVacioYSinClaveSinTraducir()
+    [Description("UI-058: cada clase de aviso sale en la campana con texto propio y su enlace; UI-059: en la barra, solo seis")]
+    public void Ui058_CadaClaseDeAvisoSaleEnLaCampanaYEnLaBarraSoloLasSeis()
     {
-        var avisos = Enum.GetValues<NoticeKind>().Select(k => new InstallationNotice(k, ShellRoutes.Status, "r", "3")).ToArray();
+        var avisos = Enum.GetValues<NoticeKind>()
+            .Select(k => new InstallationNotice(k, "/sincronizacion#repo-" + k, "r", "3")).ToArray();
         Preparar(avisos: new AvisosSimulados(avisos));
         var barra = Render<InstallationNoticeBar>(p => p.Add(c => c.RefreshInterval, TimeSpan.Zero));
+        var campana = CampanaAbierta(avisos);
 
+        CollectionAssert.AreEquivalent(EnLaBarra.Select(k => k.ToString()).ToArray(),
+            barra.FindAll("[data-notice]").Select(a => a.GetAttribute("data-notice")).ToArray());
+        Assert.AreEqual(avisos.Length, campana.FindAll("[data-bell-notice]").Count);
         foreach (var kind in Enum.GetValues<NoticeKind>())
         {
-            var aviso = barra.Find($"[data-notice={kind}]");
+            var aviso = campana.Find($"[data-bell-notice={kind}]");
+            Assert.AreEqual("/sincronizacion#repo-" + kind, aviso.QuerySelector("a")!.GetAttribute("href"), kind.ToString());
             var texto = aviso.TextContent.Replace(Textos["Notice_Details"].Value, "").Trim();
             Assert.IsGreaterThan(5, texto.Length, $"{kind}: texto vacío.");
             Assert.DoesNotContain("Notice_", texto, $"{kind}: clave sin traducir.");
             Assert.IsTrue(Textos["Notice_" + kind] is { ResourceNotFound: false }, $"Falta el texto Notice_{kind}.");
         }
+    }
+
+    [TestMethod]
+    [Description("AC11-05, UI-058, UI-059: repositorio sin acceso y copia antigua; los dos en la campana y en la barra solo el repositorio")]
+    public void Ac1105_RepositorioSinAccesoYCopiaAntigua()
+    {
+        var avisos = InstallationNotices.From(new InstallationSignals
+        {
+            Repositories = [new("demo", Available: false, Error: "sin red")],
+            Backup = new(Ahora.AddDays(-5), true)
+        }, Ahora);
+        Preparar(avisos: new AvisosSimulados([.. avisos]));
+        var frame = Render<ShellFrame>(p => p.AddChildContent("<p>x</p>"));
+
+        Assert.AreEqual("2", frame.Find("[data-sb=bell-count]").TextContent.Trim());
+        frame.Find("[data-sb=bell] button, button[data-sb=bell]").Click();
+        CollectionAssert.AreEquivalent(new[] { "RepositoryUnavailable", "BackupStale" },
+            frame.FindAll("[data-bell-notice]").Select(a => a.GetAttribute("data-bell-notice")).ToArray());
+        CollectionAssert.AreEqual(new[] { "RepositoryUnavailable" },
+            frame.FindAll("[data-notice]").Select(a => a.GetAttribute("data-notice")).ToArray());
+    }
+
+    [TestMethod]
+    [Description("UI-058: sin avisos la campana no muestra número y al abrirla lo dice")]
+    public void Ui058_SinAvisosLaCampanaNoMuestraNumero()
+    {
+        Preparar();
+        var campana = CampanaAbierta();
+        Assert.IsEmpty(campana.FindAll("[data-sb=bell-count]"));
+        Assert.IsEmpty(campana.FindAll("[data-bell-notice]"));
+        StringAssert.Contains(campana.Markup, Textos["Bell_Empty"].Value);
+    }
+
+    [TestMethod]
+    [Description("UI-058: la campana sigue a los avisos al refrescarse, también cuando la barra no pinta ninguno")]
+    public void Ui058_LaBarraEntregaTodosLosAvisosSoloCuandoCambian()
+    {
+        var reloj = new FakeTimeProvider(Ahora);
+        var avisos = new AvisosSimulados(new InstallationNotice(NoticeKind.BackupStale, ShellRoutes.Status));
+        Preparar(avisos: avisos, reloj: reloj);
+        var entregas = new List<IReadOnlyList<InstallationNotice>>();
+        var barra = Render<InstallationNoticeBar>(p => p.Add(c => c.RefreshInterval, TimeSpan.FromSeconds(30))
+            .Add(c => c.OnChanged, lista => entregas.Add(lista)));
+
+        Assert.IsEmpty(barra.FindAll("[data-notice]"));
+        Assert.HasCount(1, entregas);
+        Assert.AreEqual(NoticeKind.BackupStale, entregas[0].Single().Kind);
+
+        reloj.Advance(TimeSpan.FromSeconds(31));
+        barra.WaitForAssertion(() => Assert.AreEqual(2, avisos.Lecturas), TimeSpan.FromSeconds(5));
+        Assert.HasCount(1, entregas, "Sin cambios no se vuelve a entregar.");
+
+        avisos.Actuales = [];
+        reloj.Advance(TimeSpan.FromSeconds(30));
+        barra.WaitForAssertion(() => Assert.HasCount(2, entregas), TimeSpan.FromSeconds(5));
+        Assert.IsEmpty(entregas[1]);
     }
 
     [TestMethod]

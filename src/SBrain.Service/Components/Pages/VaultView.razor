@@ -88,6 +88,7 @@ else
 @code {
     [Parameter] public string? vaultName { get; set; }
     [Parameter] public string? slug { get; set; }
+    [CascadingParameter] private ShellFrame? Frame { get; set; }
     private string _vaultName = "";
     private bool _vaultExists;
     private IReadOnlyList<BreadcrumbItemModel> _crumbs = [];
@@ -133,6 +134,7 @@ else
             _marking = false;
         }
         Load();
+        Frame?.Refresh();
     }
 
     private Task<RenderFragment?> PreviewAsync(string key, CancellationToken cancellationToken)

@@ -105,6 +105,24 @@ public sealed class WebSourcesTests : BunitContext
     }
 
     [TestMethod]
+    [Description("UI-060: con ?vault= la lista enseña solo las fuentes de ese vault y el alta lo conserva; sin él, todas")]
+    public void Ui060_LaListaSeFiltraPorElVaultDeLaDireccion()
+    {
+        Preparar();
+        var navegacion = Services.GetRequiredService<NavigationManager>();
+        var todas = Render<SourcesPage>().Markup;
+        StringAssert.Contains(todas, ShellRoutes.Source("personal", "manual"));
+        StringAssert.Contains(todas, ShellRoutes.Source("vecino", "guia"));
+
+        navegacion.NavigateTo("fuentes?vault=vecino");
+        var filtrada = Render<SourcesPage>();
+
+        StringAssert.Contains(filtrada.Markup, ShellRoutes.Source("vecino", "guia"));
+        Assert.DoesNotContain(ShellRoutes.Source("personal", "manual"), filtrada.Markup);
+        Assert.IsNotEmpty(filtrada.FindAll($"a[href='{ShellRoutes.SourceUpload("vecino")}']"));
+    }
+
+    [TestMethod]
     [Description("Issue #44, UI-029, ING-018: una fila enlaza a la vista de la fuente con ShellRoutes.Source, lleva el id SourceAnchor y muestra ruta, extensión, tamaño y fecha")]
     public void Ui029_UnaFilaEnlazaALaVistaDeLaFuenteYLlevaElIdDelAncla()
     {
@@ -398,7 +416,8 @@ public sealed class WebSourcesTests : BunitContext
             StringAssert.Contains(cut.Markup, Textos["Source_NotFound_Title"].Value, $"{vault}/{citeKey}");
             Assert.IsEmpty(cut.FindAll("[data-sb=source-meta]"), $"{vault}/{citeKey}");
             Assert.IsEmpty(cut.FindAll("[data-sb=source-download]"), $"{vault}/{citeKey}: no ofrece descarga.");
-            Assert.AreEqual(ShellRoutes.Sources, cut.FindAll("a").Single(a => a.TextContent.Trim() == Textos["Source_Back"].Value).GetAttribute("href"));
+            // UI-060: la vuelta a la lista conserva el vault de la vista.
+            Assert.AreEqual(ShellRoutes.In(ShellRoutes.Sources, vault), cut.FindAll("a").Single(a => a.TextContent.Trim() == Textos["Source_Back"].Value).GetAttribute("href"));
         }
     }
 

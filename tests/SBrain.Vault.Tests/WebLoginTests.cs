@@ -743,9 +743,12 @@ public sealed partial class WebLoginTests
         using var __ = fuentes;
         Assert.AreEqual(HttpStatusCode.OK, fuentes.StatusCode);
         Assert.Contains("id=\"fuente-demo-diario-del-bancal\"", htmlFuentes);
-        // UI-002: el marco ofrece las vistas nuevas del vault (catálogo y cronología).
+        // UI-060: desde una página, la entrada Explorar lleva al catálogo y desde él las pestañas, a la cronología.
         Assert.Contains("href=\"/vault/demo/indice\"", html);
-        Assert.Contains("href=\"/vault/demo/cronologia\"", html);
+        var (indice, htmlIndice) = await servicio.GetAsync("/vault/demo/indice", cookie: sesion);
+        using var ___ = indice;
+        Assert.AreEqual(HttpStatusCode.OK, indice.StatusCode);
+        Assert.Contains("href=\"/vault/demo/cronologia\"", htmlIndice);
     }
 
     [TestMethod]

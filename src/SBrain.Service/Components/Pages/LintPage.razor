@@ -97,7 +97,7 @@ else
 {
     @foreach (var finding in _findings.Skip((_current - 1) * PageSize).Take(PageSize))
     {
-        <FindingCard @key="finding.Id" Finding="finding" ShowVault="true" OnChanged="Load" />
+        <FindingCard @key="finding.Id" Finding="finding" ShowVault="true" OnChanged="Reload" />
     }
     @if (_findings.Count > PageSize)
     {
@@ -110,6 +110,8 @@ else
 
     [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
     [SupplyParameterFromQuery(Name = "pagina")] private string? PageName { get; set; }
+
+    [CascadingParameter] private ShellFrame? Frame { get; set; }
 
     private string _vault = "", _kind = "", _severity = "", _state = "", _rule = "", _page = "";
     private bool _accepted, _outdated = true, _running;
@@ -127,6 +129,12 @@ else
             (_loaded, _vault, _page) = (key, VaultName ?? "", PageName ?? "");
             Load();
         }
+    }
+
+    private void Reload()
+    {
+        Load();
+        Frame?.Refresh();
     }
 
     private void Load()
@@ -164,6 +172,6 @@ else
         {
             _running = false;
         }
-        Load();
+        Reload();
     }
 }

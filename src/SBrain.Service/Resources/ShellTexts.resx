@@ -9,7 +9,7 @@
   <data name="MainNavigation" xml:space="preserve"><value>Navegación principal</value></data>
   <data name="TopBar" xml:space="preserve"><value>Barra superior</value></data>
   <data name="Nav_Vaults" xml:space="preserve"><value>Vaults</value></data>
-  <data name="Nav_VaultHome" xml:space="preserve"><value>Inicio del vault</value></data>
+  <data name="Nav_VaultHome" xml:space="preserve"><value>Portada</value></data>
   <data name="Nav_Sources" xml:space="preserve"><value>Fuentes</value></data>
   <data name="Nav_Proposals" xml:space="preserve"><value>Propuestas</value></data>
   <data name="Nav_Conflicts" xml:space="preserve"><value>Conflictos</value></data>
@@ -85,4 +85,16 @@
   <data name="Home_Index_Current" xml:space="preserve"><value>al día</value></data>
   <data name="Home_Index_Outdated" xml:space="preserve"><value>desactualizado</value></data>
   <data name="Home_Index_Unavailable" xml:space="preserve"><value>no disponible</value></data>
+  <data name="Nav_Explore" xml:space="preserve"><value>Explorar</value></data>
+  <data name="Nav_Review" xml:space="preserve"><value>Revisión</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>Ajustes</value></data>
+  <data name="Nav_Toggle" xml:space="preserve"><value>Navegación</value></data>
+  <data name="Nav_Pending" xml:space="preserve"><value>{0} pendientes</value></data>
+  <data name="Nav_Recent" xml:space="preserve"><value>Vistas hace poco</value></data>
+  <data name="Nav_Tree" xml:space="preserve"><value>Páginas</value></data>
+  <data name="Nav_Tree_Empty" xml:space="preserve"><value>El vault no tiene páginas.</value></data>
+  <data name="Nav_Folder_Pages" xml:space="preserve"><value>{0} páginas</value></data>
+  <data name="Bell_Label" xml:space="preserve"><value>Avisos de la instalación</value></data>
+  <data name="Bell_Count" xml:space="preserve"><value>{0} activos</value></data>
+  <data name="Bell_Empty" xml:space="preserve"><value>No hay avisos.</value></data>
 </root>

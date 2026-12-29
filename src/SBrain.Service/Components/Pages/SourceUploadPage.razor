@@ -9,7 +9,7 @@
    subcarpeta de raw/ y su nota de ingest. Cada fichero se registra por separado con el mismo núcleo que
    ops/register_source (mismos límites y Git LFS) y enseña su propio resultado. No admite URLs (ING-005). *@
 <ViewHeader Title="@Text["Upload_Title"].Value" Subtitle="@Text["Upload_Subtitle"].Value"
-            Crumbs="@([new BreadcrumbItemModel(Shell["View_Sources"].Value, ShellRoutes.Sources)])" />
+            Crumbs="@([new BreadcrumbItemModel(Shell["View_Sources"].Value, ShellRoutes.In(ShellRoutes.Sources, VaultName))])" />
 
 @if (_vaults.Count == 0)
 {

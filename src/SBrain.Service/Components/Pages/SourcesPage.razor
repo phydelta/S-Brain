@@ -10,8 +10,8 @@
    filtro «solo pendientes», que enseña además las páginas que ya citan cada fuente pendiente (de cualquier vault). *@
 <ViewHeader Title="@Shell["View_Sources"].Value" Subtitle="@Text["Sources_Subtitle"].Value">
     <Actions>
-        <Button Href="@ShellRoutes.SourceUpload()" Variant="ButtonVariant.Outline">@Text["Sources_Upload"]</Button>
-        <Button Href="@ShellRoutes.SourcePaste()" Variant="ButtonVariant.Outline">@Text["Sources_Paste"]</Button>
+        <Button Href="@ShellRoutes.SourceUpload(VaultName)" Variant="ButtonVariant.Outline">@Text["Sources_Upload"]</Button>
+        <Button Href="@ShellRoutes.SourcePaste(VaultName)" Variant="ButtonVariant.Outline">@Text["Sources_Paste"]</Button>
     </Actions>
 </ViewHeader>
 
@@ -133,6 +133,10 @@
 @code {
     private sealed record VaultRows(string Name, string Title, IReadOnlyList<SourceRow> Rows, IReadOnlyList<string> Images);
 
+    /// <summary>Solo las fuentes de ese vault; sin él, las de todos.</summary>
+    [SupplyParameterFromQuery(Name = "vault")] private string? VaultName { get; set; }
+    [CascadingParameter] private ShellFrame? Frame { get; set; }
+
     private IReadOnlyList<VaultRows> _vaults = [];
     private bool _pendingOnly;
 
@@ -143,15 +147,17 @@
         if (await Operations.RetireAsync(vault, path))
         {
             Load();
+            Frame?.Refresh();
         }
     }
 
-    protected override void OnInitialized() => Load();
+    protected override void OnParametersSet() => Load();
 
     private void Load()
     {
         var snapshot = Content.Read();
-        _vaults = snapshot.Vaults.Select(revision => revision.Vault).Where(vault => snapshot.Find(vault.Name) is not null)
+        _vaults = snapshot.Vaults.Select(revision => revision.Vault).Where(vault => snapshot.Find(vault.Name) is not null &&
+                (string.IsNullOrEmpty(VaultName) || vault.Name == VaultName))
             .Select(vault => new VaultRows(vault.Name, vault.Config.Title ?? vault.Name, SourceRows.Of(Content, snapshot, vault.Name),
                 snapshot.Images(snapshot.Find(vault.Name)!).Select(image => "raw/assets/" + image).ToArray()))
             .ToArray();
