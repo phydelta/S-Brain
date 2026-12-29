@@ -12,6 +12,7 @@ using System.Security.Claims;
 
 // Con ella, ASP.NET Core aceptaría X-Forwarded-For de cualquiera antes del filtro de redes (DEP-032).
 Environment.SetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED", null);
+
 var builder = WebApplication.CreateBuilder(args);
 var paths = builder.Configuration.GetSection("SBrain");
 var configDirectory = paths["ConfigDirectory"] ?? "/config";
