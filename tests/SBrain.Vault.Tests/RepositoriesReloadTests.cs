@@ -278,6 +278,28 @@ public sealed class RepositoriesReloadTests
     }
 
     [TestMethod]
+    [DataRow("github", "https://github.com/owner/notas.git", null)]
+    [DataRow("gitea", "https://gitea.invalid:3000/owner/notas.git", null)]
+    [DataRow("gitea", "ssh://git@gitea.invalid:2222/owner/notas.git", null)]
+    [DataRow("gitea", "git@gitea.invalid:owner/notas.git", null)]
+    [DataRow("gitlab", "https://gitlab.invalid/owner/notas.git", "repos[0].provider: se requiere github o gitea.")]
+    [DataRow("Gitea", "https://gitea.invalid/owner/notas.git", "repos[0].provider: se requiere github o gitea.")]
+    [DataRow("gitea", "http://gitea.invalid:3000/owner/notas.git", "repos[0].remote: no se admite http://")]
+    public void Repo006_SeAdmitenGitHubYGiteaPorSshOHttps(string proveedor, string remoto, string? error)
+    {
+        var fichero = Path.Combine(_raiz, "proveedores.yaml");
+        File.WriteAllText(fichero, $"version: 1\nrepos:\n  - id: notas\n    remote: {remoto}\n    provider: {proveedor}\n");
+        if (error is null)
+        {
+            Assert.AreEqual(remoto, InstallationOptions.LoadRepositories(fichero).Single().Remote);
+        }
+        else
+        {
+            Assert.StartsWith(error, Assert.ThrowsExactly<InvalidDataException>(() => InstallationOptions.LoadRepositories(fichero)).Message);
+        }
+    }
+
+    [TestMethod]
     [DataRow("https://github.com/owner/notas.git", "git@github.com:owner/notas.git", true)]
     [DataRow("https://github.com/owner/notas.git", "ssh://git@github.com/Owner/notas", true)]
     [DataRow("https://github.com/owner/notas.git", "https://github.com/owner/otras.git", false)]

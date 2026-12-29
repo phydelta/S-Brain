@@ -37,7 +37,6 @@
   <data name="Value_None" xml:space="preserve"><value>None</value></data>
   <data name="Value_Unpublished" xml:space="preserve"><value>{0}, the oldest for {1} min</value></data>
   <data name="Transport_Encrypted" xml:space="preserve"><value>Encrypted transport</value></data>
-  <data name="Transport_Plain" xml:space="preserve"><value>The credential and the content travel unencrypted (http://).</value></data>
   <data name="Warn_Pending" xml:space="preserve"><value>There are changes unpublished for more than 10 minutes.</value></data>
   <data name="Warn_Stopped" xml:space="preserve"><value>Synchronization is stopped.</value></data>
   <data name="Create_Title" xml:space="preserve"><value>Create a vault</value></data>

@@ -7,7 +7,7 @@
 
 @* Estado de los repositorios (UI-055, SYNC-023) y «Sincronizar ahora» de uno o de todos (UI-056, SYNC-011). Cada
    repositorio tiene el ancla repo-<id> a la que enlazan sus avisos (UI-003). El remoto sale de la configuración, que
-   nunca lleva credenciales (SEC-028); un remoto http:// lleva el aviso de SEC-005. *@
+   nunca lleva credenciales (SEC-028). *@
 <ViewHeader Title="@Shell["View_Sync"].Value" Subtitle="@Text["Sync_Subtitle"].Value">
     <Actions>
         <Button Href="@ShellRoutes.CreateVault" Variant="ButtonVariant.Outline" data-sb="create-vault">@Text["Sync_CreateVault"]</Button>
@@ -59,10 +59,6 @@ else
                             data-sb="sync-now">@Text["Sync_Now"]</Button>
                 </CardHeader>
                 <CardBody>
-                    @if (!repository.Encrypted)
-                    {
-                        <Alert Color="Color.Warning" data-sb="plain-transport">@Text["Transport_Plain"]</Alert>
-                    }
                     @if (status.Sync?.Phase == VaultSyncPhase.Stopped)
                     {
                         <Alert Color="Color.Danger" data-sb="sync-stopped">@Text["Warn_Stopped"]</Alert>
@@ -81,10 +77,7 @@ else
                         <dt class="col-sm-4 col-lg-3">@Text["Field_Remote"]</dt>
                         <dd class="col-sm-8 col-lg-9">
                             <code>@repository.Remote</code>
-                            @if (repository.Encrypted)
-                            {
-                                <Badge Color="Color.Success" Variant="BadgeVariant.Soft" Class="ms-1">@Text["Transport_Encrypted"]</Badge>
-                            }
+                            <Badge Color="Color.Success" Variant="BadgeVariant.Soft" Class="ms-1">@Text["Transport_Encrypted"]</Badge>
                         </dd>
                         <dt class="col-sm-4 col-lg-3">@Text["Field_Branch"]</dt>
                         <dd class="col-sm-8 col-lg-9"><code>@repository.Branch</code></dd>

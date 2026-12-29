@@ -114,9 +114,6 @@ internal sealed record RepositoryView(string Id, string Remote, string Branch, I
     public int Unpublished => Status.Sync?.Unpublished.Count ?? 0;
 
     public int OpenConflicts => Status.Sync?.OpenConflicts.Count ?? 0;
-
-    /// <summary>Si el remoto cifra el transporte (SEC-005): SSH, <c>usuario@servidor:ruta</c> o HTTPS.</summary>
-    public bool Encrypted => !Remote.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>Resultado de pedir una sincronización (UI-056).</summary>

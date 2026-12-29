@@ -11,7 +11,7 @@ Este repositorio es público y contiene la especificación aprobada del sistema,
 - v0 (`v0 — primera entrega usable`): entregado. Núcleo del vault, servicio ASP.NET con API HTTP, adaptador MCP, web mínima en Blazor y despliegue con Docker.
 - `v0.1 — web con Ph4Blazor y vault de ejemplo`: entregado. La web usa la librería de componentes Ph4Blazor y hay un vault de ejemplo completo desplegable con Docker.
 - `v1 — producto completo`: funcionalidad entregada en la 1.0.0-rc.1. Añade las propuestas y la política de escritura, renombrar, borrar y retirar, el lint semántico y la web completa. Lo que falta para la 1.0.0 está en las issues de su milestone.
-- Proveedor de colaboración y remotos del producto: GitHub, según [ADR-0116](docs/adr/0116-github-como-remoto-de-contenido.md).
+- Colaboración: GitHub. Repositorios de contenido: GitHub o Gitea, según [ADR-0123](docs/adr/0123-gitea-como-proveedor-de-contenido.md).
 - Idioma de colaboración: castellano.
 
 ## Documentación principal

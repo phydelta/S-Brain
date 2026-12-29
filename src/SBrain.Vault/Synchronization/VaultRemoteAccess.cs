@@ -43,6 +43,9 @@ public sealed record VaultRemoteAccess(IReadOnlyList<KeyValuePair<string, string
         // Tendrían prioridad sobre core.sshCommand.
         environment.Remove("GIT_SSH_COMMAND");
         environment.Remove("GIT_SSH");
+        // Anularían la verificación del certificado o la autoridad configurada (SEC-005).
+        environment.Remove("GIT_SSL_NO_VERIFY");
+        environment.Remove("GIT_SSL_CAINFO");
         var count = environment.TryGetValue("GIT_CONFIG_COUNT", out var value) && int.TryParse(value, out var existing)
             ? existing : 0;
         foreach (var (key, setting) in connect ? Configuration : Offline)

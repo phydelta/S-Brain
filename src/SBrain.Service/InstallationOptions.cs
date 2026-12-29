@@ -138,11 +138,15 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
                 {
                     errors.Add($"{field}.id: se requiere un identificador único de hasta 64 caracteres.");
                 }
-                if (provider is not null and not "github")
+                if (provider is not null and not ("github" or "gitea"))
                 {
-                    errors.Add($"{field}.provider: se requiere github.");
+                    errors.Add($"{field}.provider: se requiere github o gitea.");
                 }
-                if (remote is not null && !ValidRemote(remote))
+                if (remote?.StartsWith("http://", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    errors.Add($"{field}.remote: no se admite http://, que envía la credencial sin cifrar; use https:// o SSH.");
+                }
+                else if (remote is not null && !ValidRemote(remote))
                 {
                     errors.Add($"{field}.remote: se requiere una URL Git sin credenciales ni parámetros.");
                 }

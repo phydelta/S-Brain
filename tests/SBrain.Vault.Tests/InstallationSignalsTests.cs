@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Security;
 using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -195,6 +197,72 @@ public sealed class InstallationSignalsTests
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    // Git para Windows da otro mensaje (schannel); el servicio se despliega en Linux.
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public async Task Sec005_UnCertificadoSinVerificarDejaElRepositorioNoDisponibleConSuMotivo(bool conClon)
+    {
+        using var certificado = GitCredentialsTests.Certificados().Servidor;
+        using var remoto = new TcpListener(IPAddress.Loopback, 0);
+        remoto.Start();
+        var atender = SaludarConTlsAsync(remoto, certificado);
+        var url = $"https://127.0.0.1:{((IPEndPoint)remoto.LocalEndpoint).Port}/demo.git";
+        var opciones = Opciones(remoto: url);
+        if (conClon)
+        {
+            using var mundo = ReadingWorld.CreateSynthetic();
+            ReadingInstallation.Seed(mundo.Repo, opciones.DataDirectory);
+            ReadingInstallation.Git(Path.Combine(opciones.DataDirectory, "repos", "demo"), "remote", "set-url", "origin", url);
+        }
+        using var estado = new InstallationState(opciones.DataDirectory);
+        using var instalacion = new VaultInstallation(opciones, estado, TimeProvider.System, NullLogger<VaultInstallation>.Instance);
+        var fuente = new ServiceSignalSource(instalacion, opciones, estado, Recarga(), Amplio, NullLogger<ServiceSignalSource>.Instance);
+        await instalacion.StartAsync(CancellationToken.None);
+        try
+        {
+            var limite = DateTime.UtcNow.AddSeconds(60);
+            RepositorySignal senal;
+            while ((senal = (await fuente.ReadAsync(CancellationToken.None)).Repositories.Single()).Error?.Contains("certificado HTTPS") != true)
+            {
+                Assert.IsLessThan(limite, DateTime.UtcNow, $"No se explicó el fallo: {senal.Error}");
+                await Task.Delay(100);
+            }
+            Assert.IsFalse(senal.Available);
+            Assert.IsFalse(senal.CredentialFailed);
+            Assert.AreEqual(conClon, instalacion.Repositories[0].Failure is null, "Con clon, el fallo llega por la sincronización.");
+        }
+        finally
+        {
+            await instalacion.StopAsync(CancellationToken.None);
+            remoto.Stop();
+            await atender;
+        }
+    }
+
+    private static async Task SaludarConTlsAsync(TcpListener remoto, X509Certificate2 certificado)
+    {
+        while (true)
+        {
+            try
+            {
+                using var cliente = await remoto.AcceptTcpClientAsync();
+                await using var tls = new SslStream(cliente.GetStream());
+                await tls.AuthenticateAsServerAsync(certificado);
+                await tls.ReadAsync(new byte[1]);
+            }
+            catch (Exception error) when (error is IOException or AuthenticationException)
+            {
+                // Git corta al no poder verificar el certificado.
+            }
+            catch (Exception error) when (error is SocketException or ObjectDisposedException)
+            {
+                return;
+            }
+        }
+    }
+
+    [TestMethod]
     public async Task Sec030_UnRemotoInaccesibleAvisaDeNoDisponibleYNoDeLaCredencial()
     {
         var aviso = (await LeerAsync(Opciones(remoto: "http://127.0.0.1:1/demo.git"), preparar: CopiaCorrecta, esperarFallo: true))
@@ -213,6 +281,12 @@ public sealed class InstallationSignalsTests
     [DataRow("fatal: unable to access 'https://github.com/': The requested URL returned error: 500", false)]
     [DataRow("remote: Repository not found.", false)]
     [DataRow("Host key verification failed.", false)]
+    // Gitea 29: token o clave de solo lectura, clave de otro repositorio y repositorio que no existe.
+    [DataRow("remote: error: User permission denied for writing.", true)]
+    [DataRow("error: User key 1:(DeployKey) has no \"write\" permission for sistema/kb", true)]
+    [DataRow("error: Deploy-key 2:(DeployKey) has no \"read\" permission for sistema/kb", true)]
+    [DataRow("remote: Failed to authenticate user\nfatal: Authentication failed for 'https://gitea.invalid/o/r.git/'", true)]
+    [DataRow("error: Cannot find repository sistema/kb", false)]
     [DataRow(null, false)]
     public void Sec030_SoloLosRechazosDeCredencialSeReconocenComoTales(string? error, bool esperado) =>
         Assert.AreEqual(esperado, GitCredentials.IsRejection(error));
