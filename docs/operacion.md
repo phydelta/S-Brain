@@ -1,4 +1,4 @@
-# Operación de v0
+# Manual de operación
 
 Este procedimiento aplica al contenedor único de S-Brain. El contenido de los
 repositorios vive en GitHub; `/data` contiene clones y estado reconstruible,
@@ -8,7 +8,8 @@ contiene secretos montados en solo lectura.
 ## Demostración local
 
 `compose.yaml` y `deploy/docker-demo` forman una demostración de una sola
-orden con el vault de ejemplo «Huerto urbano». **No es un despliegue real**:
+orden con el vault de ejemplo «Huerto urbano». La activa el punto de entrada
+`sbrain-demo`, que solo indica ese `compose.yaml`. **No es un despliegue real**:
 usa HTTP sin cifrar, una contraseña pública y un remoto ficticio con el que
 la sincronización no puede completarse.
 
@@ -35,7 +36,8 @@ la sincronización no puede completarse.
   propios en el puerto 18080. Comprueba `/api/v1/status`, inicia sesión y lee
   una página con diagramas Mermaid, y verifica que la imagen no contiene
   configuración ni caché de NuGet. También cambia la contraseña con
-  `sbrain password set`, con la entrada redirigida y en una terminal. Al terminar lo elimina todo. El workflow
+  `sbrain password set`, con la entrada redirigida y en una terminal, y arranca el Compose de
+  referencia para comprobar que no siembra la demostración. Al terminar lo elimina todo. El workflow
   **PR validation** la ejecuta en cada pull request.
 
 El contenedor de la demo tiene el sistema de ficheros de solo lectura,
@@ -45,19 +47,65 @@ propio servicio, sin red externa.
 
 ## Despliegue seguro
 
-1. Prepare `/config/settings.yaml`, `/config/repos.yaml` y
-   `/config/known_hosts`.
-2. Monte `/run/secrets/tls.crt` y `/run/secrets/tls.key` para HTTPS. HTTPS es
-   el modo por defecto. Los dos ficheros van en PEM: el certificado con su
-   cadena intermedia y la clave sin contraseña. El servicio
-   los vuelve a leer en menos de un minuto cuando cambian, sin reiniciar. Si
-   los monta sueltos, escriba el contenido nuevo en los mismos ficheros, como
-   con las [credenciales git](#credenciales-git). No exponga el puerto HTTPS a Internet.
-3. Monte las credenciales git como se explica en
+La imagen arranca solo el servicio: no crea ningún vault ni fija ninguna
+contraseña. El fichero de referencia es
+[`deploy/docker-compose.yml`](../deploy/docker-compose.yml).
+
+1. **Construya la imagen** desde el código de la versión que va a instalar:
+
+   ```sh
+   docker build -t sbrain:1.0.0-rc.1 .
+   ```
+
+2. **Prepare la carpeta de la instalación** con una copia de
+   `deploy/docker-compose.yml` y dos carpetas:
+
+   ```text
+   docker-compose.yml
+   config/repos.yaml        repositorios de contenido
+   config/known_hosts       claves de los servidores SSH, si usa SSH
+   config/settings.yaml     opcional; sin él rigen los valores por defecto
+   secrets/tls.crt          certificado, con su cadena intermedia
+   secrets/tls.key          clave privada
+   secrets/git-default.key  credencial git, o git-default.token con HTTPS
+   ```
+
+   `config/repos.yaml` indica al menos un repositorio de GitHub que ya exista:
+
+   ```yaml
+   version: 1
+   repos:
+     - id: personal
+       provider: github
+       remote: git@github.com:usuario/mi-vault.git
+       branch: main
+   ```
+
+3. **Prepare el certificado.** HTTPS es el modo por defecto. Los dos ficheros van
+   en PEM y la clave, sin contraseña. El servicio los vuelve a leer en menos de un
+   minuto cuando cambian, sin reiniciar. No exponga el puerto HTTPS a Internet.
+4. **Prepare las credenciales git** como se explica en
    [Credenciales git](#credenciales-git).
-4. Monte volúmenes independientes en `/data` y `/backups`.
-5. Ejecute `docker compose up -d` y espere a que la comprobación de salud
-   indique que el servicio está listo.
+5. **Dé permiso de lectura** sobre las dos carpetas al usuario del contenedor,
+   `10001`. En Linux:
+
+   ```sh
+   sudo chown -R 10001 config secrets
+   sudo chmod -R u=rX,go= secrets
+   ```
+
+6. **Arranque** y espere a que el contenedor esté sano:
+
+   ```sh
+   docker compose up -d --wait
+   ```
+
+   Con `/data` vacío, el servicio clona los repositorios de `repos.yaml`.
+7. **Fije la contraseña** como se indica a continuación y abra
+   `https://<servidor>:8443`. Para usar otro puerto, defina `SBRAIN_HTTPS_PORT`.
+
+El Compose de referencia guarda las copias en un volumen de Docker. Es mejor
+ponerlas en otro disco, en una carpeta en la que pueda escribir el usuario `10001`.
 
 HTTP plano solo puede habilitarse con `server.allow_http: true` en
 `settings.yaml`. Debe considerarse una excepción explícita de laboratorio o
@@ -308,8 +356,12 @@ git log --oneline recovery/main
 
 ## Actualización y parada
 
-Actualice cambiando la etiqueta versionada de la imagen en `compose.yaml` y
-ejecutando `docker compose up -d --remove-orphans`. No use `latest`.
+Construya la imagen de la versión nueva, cambie su etiqueta en el
+`docker-compose.yml` de la instalación y ejecute
+`docker compose up -d --remove-orphans`. No use `latest`.
+
+Hasta la `1.0.0-rc.1`, el punto de entrada de la imagen era la demostración. Si lo
+sustituyó en su Compose para arrancar solo el servicio, ya puede quitarlo.
 
 Pasar de v0 a v1 no necesita migración: los vaults no cambian y la base del
 estado se amplía al arrancar. Las páginas que los agentes escribieron con v0

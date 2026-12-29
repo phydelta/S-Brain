@@ -80,4 +80,4 @@ Abre `http://localhost:8080` e inicia sesión con la contraseña de `deploy/dock
 
 Para usar otro puerto, define `SBRAIN_DEMO_PORT` (por ejemplo, `SBRAIN_DEMO_PORT=8081`). El reinicio, el borrado y la prueba de humo están en [la sección de la demo del manual de operación](docs/operacion.md#demostración-local).
 
-En un despliegue real, consulta [el manual de operación](docs/operacion.md) para HTTPS, secretos, copias, restauración y bundles.
+Para una instalación real, parte de [`deploy/docker-compose.yml`](deploy/docker-compose.yml) y sigue [el manual de operación](docs/operacion.md): HTTPS, secretos, copias, restauración y bundles.

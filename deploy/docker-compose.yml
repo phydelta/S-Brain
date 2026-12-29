@@ -1,0 +1,40 @@
+# Compose de referencia para una instalación real (DEP-020). La demostración es el compose.yaml de la raíz.
+# Cópielo a la carpeta de la instalación y siga docs/operacion.md:
+#
+#   docker-compose.yml
+#   config/    repos.yaml, known_hosts (con SSH) y settings.yaml (opcional)
+#   secrets/   tls.crt, tls.key y las credenciales git
+#
+# El contenedor usa el usuario 10001, que debe poder leer las dos carpetas.
+name: s-brain
+
+services:
+  s-brain:
+    image: sbrain:1.0.0-rc.1
+    ports:
+      - "${SBRAIN_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - data:/data
+      # Mejor en otro disco: sustituya «backups» por una carpeta del anfitrión en la que pueda escribir 10001.
+      - backups:/backups
+      - ./config:/config:ro
+      - ./secrets:/run/secrets:ro
+    # La comprobación de salud es la de la imagen (DEP-018).
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  data:
+  backups:
