@@ -69,6 +69,40 @@ for import in $imports; do
   curl -fsS -o /dev/null "$base/$import" || fail "el servicio no sirve $import"
 done
 
+echo "== Orden sbrain password set"
+# Inicia sesión desde cero con la contraseña $1; sin éxito, la redirección vuelve a /login.
+can_sign_in() {
+  local jar="$work/cookies-$RANDOM.txt" token location
+  curl -fsS -c "$jar" "$base/login" -o "$work/again.html" || return 1
+  token="$(sed -n 's/.*name="__RequestVerificationToken" value="\([^"]*\)".*/\1/p' "$work/again.html" | head -n 1)"
+  location="$(curl -sS -o /dev/null -w '%{redirect_url}' -c "$jar" -b "$jar" \
+    --data-urlencode "_handler=signin" --data-urlencode "__RequestVerificationToken=$token" \
+    --data-urlencode "Input.Password=$1" "$base/login")" || return 1
+  case "$location" in *"/login"*|"") return 1 ;; esac
+}
+new="clave-de-humo-$$-larga"
+if printf '%s\n%s\n' "$new" "otra-$new" | "${compose[@]}" exec -T s-brain sbrain password set 2> "$work/mismatch.txt"; then
+  fail "sbrain password set acepta dos contraseñas distintas"
+fi
+grep -q 'no coinciden' "$work/mismatch.txt" || fail "mensaje inesperado: $(cat "$work/mismatch.txt")"
+if grep -qE 'Exception|^ +at ' "$work/mismatch.txt"; then fail "sbrain password set muestra la traza de la excepción"; fi
+if "${compose[@]}" exec -T s-brain sbrain password set "$new" < /dev/null 2> /dev/null; then
+  fail "sbrain password set admite la contraseña como argumento"
+fi
+if can_sign_in "$new"; then fail "la contraseña ha cambiado sin deber hacerlo"; fi
+printf '%s\n%s\n' "$new" "$new" | "${compose[@]}" exec -T s-brain sbrain password set ||
+  fail "sbrain password set falla con el servicio en marcha"
+can_sign_in "$new" || fail "no se puede iniciar sesión con la contraseña nueva"
+
+# En una terminal (la crea «script»), la contraseña no aparece en la salida.
+typed="$new-terminal"
+{ sleep 3; printf '%s\r' "$typed"; sleep 1; printf '%s\r' "$typed"; sleep 3; } |
+  "${compose[@]}" exec -T s-brain sh -c 'script -qec "sbrain password set" /dev/null' > "$work/terminal.txt" ||
+  fail "sbrain password set falla en una terminal: $(cat "$work/terminal.txt")"
+grep -q 'Repita' "$work/terminal.txt" || fail "sbrain password set no pide la contraseña: $(cat "$work/terminal.txt")"
+if grep -qF "$new" "$work/terminal.txt"; then fail "la contraseña se muestra al escribirla"; fi
+can_sign_in "$typed" || fail "no se puede iniciar sesión con la contraseña escrita en la terminal"
+
 echo "== Imagen sin credenciales de NuGet"
 image="$("${compose[@]}" images -q s-brain | head -n 1)"
 found="$(docker run --rm --entrypoint sh "$image" -c \

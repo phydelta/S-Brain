@@ -38,7 +38,6 @@ nunca con datos reales; en un despliegue real, sigue docs/operacion.md.
 AVISO
 
 password="$(cat /run/secrets/owner-password)"
-printf '%s\n%s\n' "$password" "$password" |
-  dotnet /app/SBrain.Service.dll password set
+printf '%s\n%s\n' "$password" "$password" | sbrain password set
 
 exec dotnet /app/SBrain.Service.dll
