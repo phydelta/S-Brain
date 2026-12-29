@@ -38,7 +38,7 @@ Ficheros locales:
 
 - `register_source` y `add_asset` (dentro de `submit_ingest`) admiten `file_path`. El adaptador sube el fichero a `/uploads` y envía el identificador resultante.
 - `get_source_file` admite `save_to` para guardar el fichero en disco.
-- Las rutas deben ser absolutas y estar dentro de `allowed_read_dirs` o `allowed_write_dirs`, según el caso.
+- Las rutas deben ser absolutas. Si se indican `allowed_read_dirs` o `allowed_write_dirs`, deben estar además dentro de una de esas carpetas; sin ellas se admite cualquier ruta no oculta, así que conviene configurarlas.
 - Se rechazan con `local-file-error`:
   - los componentes ocultos;
   - el propio fichero del token;

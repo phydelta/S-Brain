@@ -70,7 +70,8 @@ contraseña. El fichero de referencia es
    secrets/git-default.key  credencial git, o git-default.token con HTTPS
    ```
 
-   `config/repos.yaml` indica al menos un repositorio de GitHub que ya exista:
+   `config/repos.yaml` indica al menos un repositorio de GitHub. Debe existir y tener
+   algún commit en la rama indicada: si está vacío, no se puede clonar.
 
    ```yaml
    version: 1
@@ -85,7 +86,8 @@ contraseña. El fichero de referencia es
    en PEM y la clave, sin contraseña. El servicio los vuelve a leer en menos de un
    minuto cuando cambian, sin reiniciar. No exponga el puerto HTTPS a Internet.
 4. **Prepare las credenciales git** como se explica en
-   [Credenciales git](#credenciales-git).
+   [Credenciales git](#credenciales-git). Deben tener permiso de escritura; en
+   GitHub, una *deploy key* es de solo lectura si no se marca lo contrario.
 5. **Dé permiso de lectura** sobre las dos carpetas al usuario del contenedor,
    `10001`. En Linux:
 
@@ -103,13 +105,15 @@ contraseña. El fichero de referencia es
    Con `/data` vacío, el servicio clona los repositorios de `repos.yaml`.
 7. **Fije la contraseña** como se indica a continuación y abra
    `https://<servidor>:8443`. Para usar otro puerto, defina `SBRAIN_HTTPS_PORT`.
+   Si el repositorio aún no tiene ningún vault, créelo desde la web.
 
 El Compose de referencia guarda las copias en un volumen de Docker. Es mejor
 ponerlas en otro disco, en una carpeta en la que pueda escribir el usuario `10001`.
 
 HTTP plano solo puede habilitarse con `server.allow_http: true` en
 `settings.yaml`. Debe considerarse una excepción explícita de laboratorio o
-LAN aislada; la web muestra el aviso de transporte inseguro.
+LAN aislada; la web muestra el aviso de transporte inseguro. El servicio pasa a
+escuchar solo en el 8080: sustituya `8443` por `8080` en los puertos de su Compose.
 
 La contraseña inicial y los restablecimientos se hacen dentro del contenedor:
 
@@ -360,8 +364,9 @@ Construya la imagen de la versión nueva, cambie su etiqueta en el
 `docker-compose.yml` de la instalación y ejecute
 `docker compose up -d --remove-orphans`. No use `latest`.
 
-Hasta la `1.0.0-rc.1`, el punto de entrada de la imagen era la demostración. Si lo
-sustituyó en su Compose para arrancar solo el servicio, ya puede quitarlo.
+Las imágenes construidas antes del cambio de la issue #94, también con la etiqueta
+`1.0.0-rc.1`, arrancan la demostración: vuelva a construirlas. Si sustituyó el
+punto de entrada en su Compose para evitarlo, ya puede quitarlo.
 
 Pasar de v0 a v1 no necesita migración: los vaults no cambian y la base del
 estado se amplía al arrancar. Las páginas que los agentes escribieron con v0

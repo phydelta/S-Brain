@@ -134,7 +134,9 @@ public sealed class WebOwnerTests
         var dockerfile = File.ReadAllText(Path.Combine(root, "Dockerfile"));
         var compose = File.ReadAllText(Path.Combine(root, "compose.yaml"));
         var settings = File.ReadAllText(Path.Combine(root, "deploy", "docker-demo", "config", "settings.yaml"));
-        Assert.IsTrue(File.Exists(Path.Combine(root, "docker", "docker-entrypoint.sh")));
+        Assert.IsTrue(File.Exists(Path.Combine(root, "docker", "demo-entrypoint.sh")));
+        Assert.Contains("entrypoint: [\"sbrain-demo\"]", compose);
+        Assert.Contains("ENTRYPOINT [\"dotnet\", \"/app/SBrain.Service.dll\"]", dockerfile, "La demostración solo se activa de forma expresa.");
         Assert.IsTrue(File.Exists(Path.Combine(root, "deploy", "docker-demo", "owner-password.txt")));
         Assert.IsTrue(File.Exists(Path.Combine(root, "deploy", "docker-demo", "vault", "demo", "vault.yaml")));
         Assert.Contains("USER 10001:10001", dockerfile);

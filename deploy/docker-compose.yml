@@ -6,7 +6,8 @@
 #   secrets/   tls.crt, tls.key y las credenciales git
 #
 # El contenedor usa el usuario 10001, que debe poder leer las dos carpetas.
-name: s-brain
+# Distinto del nombre que Compose da a la demostración (s-brain), para que nunca compartan contenedor.
+name: sbrain
 
 services:
   s-brain:
