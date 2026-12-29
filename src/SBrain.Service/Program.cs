@@ -10,25 +10,17 @@ using Microsoft.AspNetCore.Server.Kestrel.Https;
 using System.Net.Security;
 using System.Security.Claims;
 
-var builder = WebApplication.CreateBuilder(args);
+// Los argumentos de la orden no son configuración: leerlos como tal podría fallar y mostrar una contraseña.
+var builder = WebApplication.CreateBuilder(PasswordCommand.Matches(args) ? [] : args);
 var paths = builder.Configuration.GetSection("SBrain");
+if (PasswordCommand.Matches(args))
+{
+    return PasswordCommand.Run(args, paths["DataDirectory"] ?? "/data");
+}
 var configDirectory = paths["ConfigDirectory"] ?? "/config";
 var options = InstallationOptions.Load(Path.Combine(configDirectory, "repos.yaml"),
     Path.Combine(configDirectory, "settings.yaml"), paths["DataDirectory"] ?? "/data",
     paths["SecretsDirectory"] ?? "/run/secrets");
-if (args is ["password", "set"])
-{
-    var state = new InstallationState(options.DataDirectory);
-    var first = Console.ReadLine();
-    var second = Console.ReadLine();
-    if (string.IsNullOrEmpty(first) || first != second)
-    {
-        throw new InvalidOperationException("Las dos entradas de contraseña deben coincidir.");
-    }
-    state.SetOwnerPassword(first, TimeProvider.System.GetUtcNow());
-    state.Dispose();
-    return;
-}
 var certificate = options.AllowHttp ? ServiceCertificate.None : ServiceCertificate.Load(options.SecretsDirectory);
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
@@ -327,6 +319,7 @@ app.MapPost("/owner/repositories/{id}/adopt", async (string id, HttpContext cont
 app.MapRazorComponents<SBrain.Service.Components.App>()
     .AddInteractiveServerRenderMode();
 await app.RunAsync();
+return 0;
 
 static IResult StorageFull() =>
     Results.Json(new { error = "storage-full" }, statusCode: StatusCodes.Status507InsufficientStorage);

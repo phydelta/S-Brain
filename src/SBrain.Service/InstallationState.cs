@@ -6,14 +6,23 @@ namespace SBrain.Service;
 
 internal sealed class InstallationState : IDisposable
 {
-    private readonly FileStream _lease;
+    private readonly FileStream? _lease;
     private readonly string _connection;
 
-    internal InstallationState(string directory)
+    internal InstallationState(string directory) : this(directory, exclusive: true)
+    {
+    }
+
+    /// <summary>Abre la base sin reservar el volumen (ARQ-012), para una orden de administración con el servicio en marcha.</summary>
+    internal static InstallationState OpenShared(string directory) => new(directory, exclusive: false);
+
+    private InstallationState(string directory, bool exclusive)
     {
         Directory.CreateDirectory(directory);
-        _lease = new FileStream(Path.Combine(directory, ".installation.lock"), FileMode.OpenOrCreate,
-            FileAccess.ReadWrite, FileShare.None);
+        _lease = exclusive
+            ? new FileStream(Path.Combine(directory, ".installation.lock"), FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None)
+            : null;
         try
         {
             Database = Path.Combine(directory, "state.db");
@@ -61,7 +70,7 @@ internal sealed class InstallationState : IDisposable
         }
         catch
         {
-            _lease.Dispose();
+            _lease?.Dispose();
             throw;
         }
     }
@@ -401,7 +410,7 @@ internal sealed class InstallationState : IDisposable
         }
     }
 
-    public void Dispose() => _lease.Dispose();
+    public void Dispose() => _lease?.Dispose();
 }
 
 internal sealed record ApiAgentStatus(string Name, long IssuedAt, long? ExpiresAt, long? LastUsedAt, bool Revoked);

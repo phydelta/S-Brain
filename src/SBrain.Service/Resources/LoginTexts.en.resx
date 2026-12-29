@@ -11,5 +11,5 @@
   <data name="PasswordLabel" xml:space="preserve"><value>Password</value></data>
   <data name="Submit" xml:space="preserve"><value>Sign in</value></data>
   <data name="InvalidCredentials" xml:space="preserve"><value>Invalid credentials.</value></data>
-  <data name="PasswordNotSet" xml:space="preserve"><value>The password has not been set yet. Run `sbrain password set` inside the service.</value></data>
+  <data name="PasswordNotSet" xml:space="preserve"><value>The password has not been set yet. Run `sbrain password set` inside the service container.</value></data>
 </root>
