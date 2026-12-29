@@ -140,3 +140,5 @@ Estados posibles: `Propuesta` · `Aceptada` · `Rechazada` · `Obsoleta` · `Sus
 | [0121](0121-render-de-mermaid-con-el-componente-de-ph4blazor.md) | La web dibuja Mermaid con el componente de Ph4Blazor y filtra la configuración de cada bloque | Aceptada | 2026-12-06 | #42 |
 | [0122](0122-aplicar-repos-yaml-en-caliente.md) | Los cambios de `repos.yaml` se aplican releyendo el fichero, y un repositorio retirado conserva su clon | Propuesta | 2026-12-27 | #75 |
 | [0123](0123-gitea-como-proveedor-de-contenido.md) | Los repositorios de contenido pueden estar en GitHub o en Gitea, siempre por SSH o HTTPS verificado | Aceptada | 2026-12-29 | #92 |
+| [0124](0124-estilo-y-navegacion-de-la-web.md) | Estilo «tinta y marcador» y navegación centrada en el contenido, con los avisos en una campana | Propuesta | 2026-12-29 | #96 |
+| [0125](0125-pagina-de-entrada-en-vault-yaml.md) | La página de entrada de un vault se declara en la clave opcional `home` de `vault.yaml` | Propuesta | 2026-12-29 | #96 |
