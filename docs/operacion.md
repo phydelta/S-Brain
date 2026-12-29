@@ -71,6 +71,45 @@ docker compose exec s-brain sbrain password set
 La contraseña se introduce dos veces por entrada estándar. No se acepta como
 argumento ni se registra.
 
+### Redes permitidas
+
+El servicio rechaza con un 403, sin procesarlas, las peticiones que llegan de
+fuera de las redes permitidas, y lo anota en su registro. Se configura en
+`settings.yaml` y se aplica al reiniciar:
+
+```yaml
+network:
+  allowed: [192.168.1.0/24, "fd00:1234::/64"]
+  trusted_proxies: [192.168.1.5]
+```
+
+- **`allowed`:** redes CIDR o direcciones sueltas. La lista sustituye a la de por
+  defecto: *loopback*, las privadas (`10.0.0.0/8`, `172.16.0.0/12`,
+  `192.168.0.0/16`, `fc00::/7`), las de enlace local y `100.64.0.0/10`. La
+  comprobación de salud de la imagen funciona aunque no incluya *loopback*.
+- **`trusted_proxies`:** proxies inversos de los que se acepta `X-Forwarded-For`;
+  por defecto, ninguno. Si la conexión llega de uno, cuenta como origen la última
+  dirección de la cabecera que no sea de otro proxy de la lista. En los demás
+  casos la cabecera se ignora. Indique solo la dirección del proxy: quien esté en
+  esta lista puede hacerse pasar por cualquier origen.
+
+Configure el proxy para que se conecte al servicio por HTTPS y conserve la
+cabecera `Host`. Con un proxy que termine TLS y se conecte por HTTP, el servicio
+rechaza hoy el inicio de sesión, porque el origen `https://` del navegador no
+coincide con el suyo.
+
+La misma dirección sirve para limitar los intentos de inicio de sesión.
+
+**Con Docker, el servicio puede no ver la dirección real.** En Linux, un puerto
+publicado conserva normalmente la del cliente. Con Docker Desktop, con Docker sin
+privilegios o al entrar por IPv6 a un contenedor que solo tiene IPv4, Docker la
+traduce y el servicio ve la puerta de enlace de su red, que es privada y está
+permitida por defecto. Entonces el filtro no distingue a los clientes y todos
+comparten el límite de intentos: restrinja el acceso con el cortafuegos del
+anfitrión o publique el puerto solo en la interfaz de la LAN
+(`"192.168.1.10:8443:8443"`). Para saber qué dirección ve, excluya la suya de
+`allowed` y mire el aviso `Petición rechazada` en `docker compose logs s-brain`.
+
 ### Credenciales git
 
 Cada repositorio usa la credencial que indica su campo `credential` en

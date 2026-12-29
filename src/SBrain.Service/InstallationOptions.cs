@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using SBrain.Vault;
 using YamlDotNet.Core;
@@ -14,7 +15,8 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
     int RawFileMib = 100, int SourceInlineMib = 5, bool AllowHttp = false, int HttpsPort = 8443,
     int HttpPort = 8080, string BackupDirectory = "/backups", string BackupTime = "03:00", int BackupKeep = 14,
     int StorageReserveGib = 2, int StorageReservePercent = 5, string SecretsDirectory = "/run/secrets",
-    string? RepositoriesFile = null)
+    string? RepositoriesFile = null, IReadOnlyList<IPNetwork>? AllowedNetworks = null,
+    IReadOnlyList<IPNetwork>? TrustedProxies = null)
 {
     private static readonly Regex Identifier = new(@"\A[a-z0-9]+(-[a-z0-9]+)*\z", RegexOptions.CultureInvariant);
     private static readonly Regex ScpRemote = new(@"\A[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[^\s]+\z", RegexOptions.CultureInvariant);
@@ -22,6 +24,8 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
     /// <summary>Claves de los servidores SSH (SEC-006), junto a <c>repos.yaml</c>.</summary>
     internal string KnownHostsFile =>
         Path.Combine(Path.GetDirectoryName(RepositoriesFile) is { Length: > 0 } config ? config : "/config", "known_hosts");
+
+    internal NetworkAccess Network => new(AllowedNetworks ?? NetworkAccess.DefaultAllowed, TrustedProxies ?? []);
 
     internal static bool IsScpRemote(string remote) => ScpRemote.IsMatch(remote);
 
@@ -46,6 +50,12 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
             "storage", "backup", "log", "telemetry", "sync", "git", "time_zone");
         var server = Section(settings, "server", errors, "https_port", "allow_http", "http_port");
         var network = Section(settings, "network", errors, "allowed", "trusted_proxies");
+        var allowed = Networks(network, "allowed", errors);
+        if (allowed is { Count: 0 })
+        {
+            errors.Add("network.allowed: se requiere al menos una red.");
+        }
+        var proxies = Networks(network, "trusted_proxies", errors);
         var backup = Section(settings, "backup", errors, "time", "keep");
         var storage = Section(settings, "storage", errors, "reserve_gib", "reserve_percent");
         var sync = Section(settings, "sync", errors, "interval_seconds", "retry_max_seconds");
@@ -78,7 +88,7 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         }
         return new(Path.GetFullPath(dataDirectory), repositories, interval, retry, full, owner, email,
             responseChars, rawFile, inline, allowHttp, httpsPort, httpPort, "/backups", backupTime, backupKeep,
-            reserveGib, reservePercent, secretsDirectory, repositoriesFile);
+            reserveGib, reservePercent, secretsDirectory, repositoriesFile, allowed, proxies);
     }
 
     /// <summary>Lee y valida solo <c>repos.yaml</c> (REPO-003).</summary>
@@ -247,6 +257,35 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         }
         errors.Add($"{field}.{key}: se requiere texto no vacío y sin caracteres de control.");
         return null;
+    }
+
+    /// <returns>Las redes de la lista, o <c>null</c> si la clave no está o no es válida.</returns>
+    private static List<IPNetwork>? Networks(YamlMappingNode map, string key, List<string> errors)
+    {
+        if (Get(map, key) is not { } value)
+        {
+            return null;
+        }
+        if (value is not YamlSequenceNode items)
+        {
+            errors.Add($"network.{key}: se requiere una lista de redes.");
+            return null;
+        }
+        var networks = new List<IPNetwork>();
+        var valid = true;
+        for (var i = 0; i < items.Children.Count; i++)
+        {
+            if (items.Children[i] is YamlScalarNode { Value: { } text } && NetworkAccess.TryParse(text, out var network))
+            {
+                networks.Add(network);
+            }
+            else
+            {
+                valid = false;
+                errors.Add($"network.{key}[{i}]: se requiere una dirección IP o una red CIDR, como 192.168.1.0/24.");
+            }
+        }
+        return valid ? networks : null;
     }
 
     private static int Integer(YamlMappingNode map, string key, string field, int fallback, int min, int max,

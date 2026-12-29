@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Server.Kestrel.Https;
 using System.Net.Security;
 using System.Security.Claims;
 
+// Con ella, ASP.NET Core aceptaría X-Forwarded-For de cualquiera antes del filtro de redes (DEP-032).
+Environment.SetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED", null);
 var builder = WebApplication.CreateBuilder(args);
 var paths = builder.Configuration.GetSection("SBrain");
 var configDirectory = paths["ConfigDirectory"] ?? "/config";
@@ -136,6 +138,9 @@ builder.Services.AddScoped<LintLauncher>();
 builder.Services.AddScoped<NewPageLauncher>();
 builder.Services.AddScoped<OperationLauncher>();
 var app = builder.Build();
+// Lo primero: una petición de una red no permitida no llega a nada más, tampoco a los ficheros estáticos ni a Blazor.
+var network = options.Network;
+app.Use((HttpContext context, RequestDelegate next) => network.InvokeAsync(context, next, app.Logger));
 app.Use(async (context, next) =>
 {
     var nonce = CspPolicy.NewNonce();
