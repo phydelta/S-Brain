@@ -6,7 +6,6 @@
     <AssemblyName>sbrain-mcp</AssemblyName>
     <RootNamespace>SBrain.Mcp</RootNamespace>
     <VersionPrefix>1.0.0</VersionPrefix>
-    <VersionSuffix>rc.1</VersionSuffix>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <InvariantGlobalization>true</InvariantGlobalization>

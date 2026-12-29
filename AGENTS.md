@@ -2,7 +2,7 @@
 
 Repositorio público del producto de conocimiento personal ("second brain") versionado en git. La especificación 1.0.0 está aprobada y gobierna el desarrollo de v0 y v1.
 
-**Fase actual: v0 entregado; en curso v0.1 (web con Ph4Blazor y vault de ejemplo).** El desarrollo está autorizado, pero solo se inicia desde una issue técnica preparada y asignada. No implementes código ni configures una factoría multiagente sin una solicitud o issue explícita.
+**Fase actual: v1 entregada en la 1.0.0.** El desarrollo está autorizado, pero solo se inicia desde una issue técnica preparada y asignada. No implementes código ni configures una factoría multiagente sin una solicitud o issue explícita.
 
 ## Idioma
 
