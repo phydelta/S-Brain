@@ -63,11 +63,11 @@ public sealed class WebTokensTests : BunitContext
         return cut;
     }
 
-    private static void Emitir(IRenderedComponent<TokensPage> cut, string nombre, string caducidad = "90")
+    private static async Task EmitirAsync(IRenderedComponent<TokensPage> cut, string nombre, string caducidad = "90")
     {
-        cut.Find("#nombre-token").Change(nombre);
-        cut.Find("#caducidad").Change(caducidad);
-        cut.Find("form").Submit();
+        await cut.Find("#nombre-token").ChangeAsync(new() { Value = nombre });
+        await cut.Find("#caducidad").ChangeAsync(new() { Value = caducidad });
+        await cut.Find("form").SubmitAsync();
     }
 
     private static IElement Fila(IRenderedComponent<TokensPage> cut, string nombre) =>
@@ -75,10 +75,10 @@ public sealed class WebTokensTests : BunitContext
 
     [TestMethod]
     [Description("SEC-017, SEC-019, DEP-035: el token emitido se ve una sola vez, con los pasos y la orden de registro; la lista enseña sus fechas y no su valor")]
-    public void Sec017_ElTokenEmitidoSeVeUnaSolaVezConLosPasosYLaListaNoLoEnseña()
+    public async Task Sec017_ElTokenEmitidoSeVeUnaSolaVezConLosPasosYLaListaNoLoEnseña()
     {
         var cut = Abrir();
-        Emitir(cut, "emitido", "30");
+        await EmitirAsync(cut, "emitido", "30");
 
         var token = cut.Find("[data-sb=token-value]").TextContent;
         StringAssert.StartsWith(token, "sbk_");
@@ -101,10 +101,10 @@ public sealed class WebTokensTests : BunitContext
 
     [TestMethod]
     [Description("SEC-019: un token sin caducidad no caduca, y uno caducado se señala")]
-    public void Sec019_SinCaducidadYCaducadoSeDistinguen()
+    public async Task Sec019_SinCaducidadYCaducadoSeDistinguen()
     {
         var cut = Abrir();
-        Emitir(cut, "eterno", "0");
+        await EmitirAsync(cut, "eterno", "0");
         Assert.IsNull(s_running.State.ListAgents().Single(agente => agente.Name == "eterno").ExpiresAt);
         s_running.State.IssueAgent("viejo", 30, DateTimeOffset.UtcNow.AddDays(-31));
 
@@ -134,23 +134,23 @@ public sealed class WebTokensTests : BunitContext
 
     [TestMethod]
     [Description("SEC-016: un nombre repetido, también el de un token revocado, o no válido da un error comprensible y no emite nada")]
-    public void Sec016_UnNombreRepetidoONoValidoDaUnErrorComprensible()
+    public async Task Sec016_UnNombreRepetidoONoValidoDaUnErrorComprensible()
     {
         s_running.State.IssueAgent("repetido", null, DateTimeOffset.UtcNow);
         s_running.State.RevokeAgent("repetido");
         var antes = s_running.State.ListAgents().Count;
         var cut = Abrir();
-        Emitir(cut, "repetido");
+        await EmitirAsync(cut, "repetido");
         Assert.AreEqual(Textos["Problem_NameTaken"].Value, cut.Find("[data-sb=token-problem]").TextContent.Trim());
         foreach (var nombre in new[] { "", "-guion", "con/barra", "autor <a@b.invalid>", "salto\nS-Brain-Actor: owner", new string('a', 65) })
         {
-            Emitir(cut, nombre);
+            await EmitirAsync(cut, nombre);
             Assert.AreEqual(Textos["Problem_Invalid"].Value, cut.Find("[data-sb=token-problem]").TextContent.Trim(), nombre);
         }
         Assert.IsEmpty(cut.FindAll("[data-sb=token-issued]"));
         Assert.HasCount(antes, s_running.State.ListAgents());
 
-        Emitir(cut, "Portátil de casa_2");
+        await EmitirAsync(cut, "Portátil de casa_2");
         Assert.IsEmpty(cut.FindAll("[data-sb=token-problem]"));
     }
 
@@ -218,12 +218,12 @@ public sealed class WebTokensTests : BunitContext
 
     [TestMethod]
     [Description("SEC-008, SEC-011: una pestaña abierta antes de cambiar la contraseña no emite ni revoca; lleva a iniciar sesión")]
-    public void Sec011_UnaSesionInvalidadaNoEmiteTokens()
+    public async Task Sec011_UnaSesionInvalidadaNoEmiteTokens()
     {
         var cut = Abrir();
         _sesion.SetClaims(new Claim("sbrain_epoch", (s_running.State.PasswordEpoch() - 1).ToString()));
         var antes = s_running.State.ListAgents().Count;
-        Emitir(cut, "pestana-antigua");
+        await EmitirAsync(cut, "pestana-antigua");
         Assert.HasCount(antes, s_running.State.ListAgents());
         StringAssert.EndsWith(Services.GetRequiredService<NavigationManager>().Uri, "/login");
     }
