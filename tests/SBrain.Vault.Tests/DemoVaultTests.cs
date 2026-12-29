@@ -18,7 +18,7 @@ public sealed class DemoVaultTests
     {
         s_fixture = new DerivedFixture();
         CopyDirectory(DemoDirectory(), s_fixture.Repo);
-        // docker/docker-entrypoint.sh renombra las reglas LFS antes del git add.
+        // docker/demo-entrypoint.sh renombra las reglas LFS antes del git add.
         File.Move(Path.Combine(s_fixture.Repo, "gitattributes.demo"), Path.Combine(s_fixture.Repo, ".gitattributes"));
         // El contenedor ejecuta «git lfs install --local» (filtro completo); SourceRepository exige esa configuración.
         // DerivedFixture la dejó con --skip-smudge, que SourceRepository no acepta; el entorno ya evita descargar objetos.

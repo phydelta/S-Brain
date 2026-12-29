@@ -1,4 +1,5 @@
 #!/bin/sh
+# Punto de entrada de la demostración: siembra el vault de ejemplo y fija la contraseña pública.
 set -eu
 
 if [ ! -d /data/repos/demo/.git ]; then

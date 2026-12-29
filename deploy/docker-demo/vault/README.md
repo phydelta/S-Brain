@@ -2,7 +2,7 @@
 
 Repositorio de contenido de demostración de S-Brain. Contiene un único vault, `demo`, con un tema inventado y neutro («huerto urbano») que enseña todas las capacidades del formato: tipos de página, enlaces, citas, fuentes, Markdown variado y diagramas Mermaid. No contiene datos reales ni de personas.
 
-Este `README.md` está en la raíz del repositorio y no dentro del vault porque `demo/` solo admite los ficheros del formato (`vault.yaml`, `index.md`, `log.md`, `schema/`, `wiki/` y `raw/`). La imagen Docker lo copia al clon de demostración (`docker/docker-entrypoint.sh`).
+Este `README.md` está en la raíz del repositorio y no dentro del vault porque `demo/` solo admite los ficheros del formato (`vault.yaml`, `index.md`, `log.md`, `schema/`, `wiki/` y `raw/`). La imagen Docker lo copia al clon de demostración (`docker/demo-entrypoint.sh`).
 
 ## Estructura
 

@@ -1,3 +1,4 @@
 # Scripts y ficheros que se leen dentro del contenedor o con bash: siempre LF, también en Windows.
 *.sh text eol=lf
 deploy/docker-demo/owner-password.txt text eol=lf
+deploy/docker-compose.yml text eol=lf

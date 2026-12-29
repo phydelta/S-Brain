@@ -25,11 +25,11 @@ WORKDIR /app
 COPY --from=build /app/publish .
 COPY --from=build /mermaid /app/mermaid
 COPY --from=mermaid /usr/local/bin/node /usr/local/bin/node
-COPY docker/docker-entrypoint.sh /usr/local/bin/sbrain-entrypoint
+COPY docker/demo-entrypoint.sh /usr/local/bin/sbrain-demo
 COPY docker/sbrain.sh /usr/local/bin/sbrain
 COPY deploy/docker-demo/vault /demo-source
-RUN chmod 0755 /usr/local/bin/sbrain-entrypoint /usr/local/bin/sbrain \
-    && sed -i 's/\r$//' /usr/local/bin/sbrain-entrypoint /usr/local/bin/sbrain \
+RUN chmod 0755 /usr/local/bin/sbrain-demo /usr/local/bin/sbrain \
+    && sed -i 's/\r$//' /usr/local/bin/sbrain-demo /usr/local/bin/sbrain \
     && mkdir -p /config /data /backups /run/secrets \
     && groupadd --gid 10001 sbrain \
     && useradd --uid 10001 --gid sbrain --no-create-home --home-dir /app sbrain \
@@ -45,4 +45,5 @@ EXPOSE 8443 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -kf https://127.0.0.1:8443/api/v1/status || curl -f http://127.0.0.1:8080/api/v1/status
 USER 10001:10001
-ENTRYPOINT ["/usr/local/bin/sbrain-entrypoint"]
+# La demostración se activa de forma expresa, con sbrain-demo como punto de entrada (compose.yaml).
+ENTRYPOINT ["dotnet", "/app/SBrain.Service.dll"]

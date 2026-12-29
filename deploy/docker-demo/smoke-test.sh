@@ -21,6 +21,9 @@ compose=(docker compose -p "$project")
 fail() { echo "FALLO: $*" >&2; "${compose[@]}" logs --tail 80 >&2 || true; exit 1; }
 
 cleanup() {
+  if [ -f "$work/real/docker-compose.yml" ]; then
+    (cd "$work/real" && docker compose -p "$project-real" down -v --remove-orphans >/dev/null 2>&1) || true
+  fi
   rm -rf "$work"
   if [ "${SMOKE_KEEP:-0}" != "1" ]; then
     "${compose[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
@@ -111,5 +114,24 @@ image="$("${compose[@]}" images -q s-brain | head -n 1)"
 found="$(docker run --rm --entrypoint sh "$image" -c \
   'find / -xdev \( -iname nuget.config -o -iname "*.nupkg" -o -path "*/.nuget/*" \) 2>/dev/null | head -n 5')"
 [ -z "$found" ] || fail "la imagen contiene configuración o caché de NuGet: $found"
+
+echo "== Compose de referencia, sin demostración"
+real="$work/real"
+https="https://127.0.0.1:${SMOKE_HTTPS_PORT:-18443}"
+mkdir -p "$real/config" "$real/secrets"
+sed "s|image: sbrain:.*|image: $image|" deploy/docker-compose.yml > "$real/docker-compose.yml"
+cp deploy/docker-demo/config/repos.yaml "$real/config/"
+cp deploy/docker-demo/git-default.token "$real/secrets/"
+(cd "$real/secrets" && MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
+  -keyout tls.key -out tls.crt 2>/dev/null) || fail "no se puede crear el certificado de prueba"
+chmod -R a+rX "$work"
+reference() { (cd "$real" && SBRAIN_HTTPS_PORT="${SMOKE_HTTPS_PORT:-18443}" docker compose -p "$project-real" "$@"); }
+reference up -d --wait --wait-timeout 90 || { reference logs --tail 60 >&2; fail "el Compose de referencia no llega a estar sano"; }
+curl -kfsS "$https/login" -o "$work/first.html" || fail "el Compose de referencia no sirve /login por HTTPS"
+grep -q 'sbrain password set' "$work/first.html" || fail "el primer arranque no indica cómo fijar la contraseña"
+if reference exec -T s-brain sh -c 'test -e /data/repos/demo/demo/vault.yaml'; then fail "la imagen siembra el vault de ejemplo"; fi
+printf '%s\n%s\n' "$new" "$new" | reference exec -T s-brain sbrain password set || fail "no se puede fijar la primera contraseña"
+curl -kfsS "$https/login" -o "$work/login-real.html" || fail "el Compose de referencia deja de servir /login"
+grep -q 'type="password"' "$work/login-real.html" || fail "/login no ofrece el formulario tras fijar la contraseña"
 
 echo "Prueba de humo correcta"
