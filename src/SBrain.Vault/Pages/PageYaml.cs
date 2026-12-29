@@ -189,7 +189,8 @@ internal static partial class PageYaml
         try
         {
             using var events = ExtraEvents(nodes).GetEnumerator();
-            new YamlStream().Load(new EventParser(events));
+            // YamlDotNet cuenta además como nivel el texto más interior.
+            new YamlStream { MaxDepth = MaxExtraNesting + 1 }.Load(new EventParser(events));
             return true;
         }
         catch (YamlException ex)

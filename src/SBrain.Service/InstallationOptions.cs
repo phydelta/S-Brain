@@ -186,8 +186,7 @@ internal sealed record InstallationOptions(string DataDirectory, IReadOnlyList<R
         try
         {
             using var reader = File.OpenText(path);
-            var stream = new YamlStream();
-            stream.Load(reader);
+            var stream = GuardedYaml.Load(reader);
             if (stream.Documents is [{ RootNode: YamlMappingNode root }])
             {
                 return root;
