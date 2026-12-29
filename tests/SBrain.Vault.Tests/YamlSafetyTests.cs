@@ -97,8 +97,12 @@ public sealed class YamlSafetyTests
     public void VaultYaml_LosAliasQueNoSonClavesDeColeccionSeSiguenAdmitiendo()
     {
         var config = new VaultLoader().LoadText(
-            "version: 1\nlanguage: &i es\ntitle: *i\npolicy:\n  operations: &o {ingest: propose}\n  page_types: {}\n").Config;
+            "version: 1\nlanguage: &i es\ntitle: *i\npolicy:\n  operations: {ingest: propose}\n  page_types: {}\n").Config;
         Assert.AreEqual("es", config?.Title);
+
+        var valorMapa = new VaultLoader().LoadText(
+            "version: 1\nlanguage: es\npolicy:\n  operations: &o {}\n  page_types: *o\n");
+        Assert.IsNotNull(valorMapa.Config, "Un alias a un mapa sirve de valor.");
 
         var claveTexto = new VaultLoader().LoadText("version: 1\nlanguage: &k title\n*k : Casa\n").Config;
         Assert.AreEqual("Casa", claveTexto?.Title, "Un alias a un texto sirve de clave.");
@@ -124,7 +128,7 @@ public sealed class YamlSafetyTests
     {
         // El propio mapa extra cuenta como un nivel.
         static PageDocument Pagina(int niveles) => PageDocument.Parse("wiki/a.md",
-            $"---\ntype: concept\ntitle: Nota\nextra: {{k: {new string('[', niveles - 1)}{new string(']', niveles - 1)}}}\n---\n", "casa");
+            $"---\ntype: concept\ntitle: Nota\nextra: {{k: {new string('[', niveles - 1)}uno{new string(']', niveles - 1)}}}\n---\n", "casa");
 
         Assert.IsEmpty(Pagina(256).Diagnostics);
         Assert.AreEqual("El mapa YAML supera la profundidad de lectura admitida.", Assert.ContainsSingle(Pagina(257).Diagnostics).Message);
