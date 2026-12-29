@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Aceptada |
+| Estado | Aceptada; sustituida en parte por ADR-0126 |
 | Fecha | 2026-11-10 |
 | Decisor | phydelta |
 | Issue | Gitea \#23 (histórico) |

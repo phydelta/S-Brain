@@ -31,7 +31,8 @@ Los milestones agrupan incrementos funcionales, no fechas. Se consultan en la [l
 
 - `v0 — primera entrega usable`;
 - `v0.1 — web con Ph4Blazor y vault de ejemplo`;
-- `v1 — producto completo`.
+- `v1 — producto completo`;
+- `v1.1 — rediseño de la web`.
 
 ## Flujo orquestador → desarrollo → tests
 

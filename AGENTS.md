@@ -23,7 +23,7 @@ Todo el trabajo se realiza en castellano: documentación, issues, PR, mensajes d
 - `docs/especificacion.md`: fuente de verdad de los requisitos y decisiones vigentes.
 - `docs/arquitectura-knowledge-base.md`: borrador histórico v0.6. Si contradice la especificación o un ADR vigente, no prevalece.
 - `docs/adr/`: registro de decisiones, gobernado por `docs/adr/README.md`.
-- `docs/estilo-web.md`: paleta, tipografía y reglas de uso del rediseño de la web (versión `Futuro`).
+- `docs/estilo-web.md`: paleta, tipografía y reglas de uso del rediseño de la web (versión `v1.1`).
 - `docs/flujo-de-colaboracion.md`: labels, milestones, estados del trabajo y flujo orquestador → desarrollo → tests.
 
 ## Proceso de cambio de la especificación
