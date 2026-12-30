@@ -177,12 +177,12 @@ mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.acti
   .sb-bell .nav-link .sb-count { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
 }
 
-/* Página de lectura (UI-063, UI-068 a UI-071): columna de 43 rem y, si cabe al lado, el índice. */
+/* Página de lectura (UI-063, UI-068 a UI-071): el texto ocupa todo el ancho y, si cabe al lado, va el índice. */
 .sb-reader { container: sb-reader / inline-size; }
-.sb-reader-columns { display: grid; grid-template-columns: minmax(0, 43rem); justify-content: center; }
+.sb-reader-columns { display: grid; grid-template-columns: minmax(0, 1fr); }
 .sb-reader-rail { display: none; }
 @container sb-reader (min-width: 59rem) {
-  .sb-reader-columns { grid-template-columns: minmax(0, 43rem) 13.5rem; gap: 2.5rem; }
+  .sb-reader-columns { grid-template-columns: minmax(0, 1fr) 13.5rem; gap: 2.5rem; }
   .sb-reader-rail { display: block; }
   .sb-toc-folded { display: none; }
 }
@@ -251,7 +251,7 @@ mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.acti
 .sb-cover :is(h1, .breadcrumb-item, .breadcrumb-item a) { color: inherit; }
 .sb-cover .sb-content-header { margin-bottom: 0 !important; }
 .sb-cover .sb-content-header p { font-family: var(--bs-body-font-family); font-size: 0.9375rem; }
-.sb-cover-summary { max-width: 43rem; margin: 1rem 0 0; font-family: var(--sb-font-content); font-size: 1.1875rem; line-height: 1.5; color: var(--sb-cover-soft); }
+.sb-cover-summary { margin: 1rem 0 0; font-family: var(--sb-font-content); font-size: 1.1875rem; line-height: 1.5; color: var(--sb-cover-soft); }
 .sb-cover-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
 .sb-cover-links:empty { display: none; }
 .sb-cover-links .btn { max-width: 100%; white-space: normal; border-color: var(--sb-on-cover); color: var(--sb-on-cover); }
