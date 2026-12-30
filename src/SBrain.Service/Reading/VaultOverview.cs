@@ -30,8 +30,16 @@ public sealed record TimelineEntry(DateOnly Date, string Operation, string Title
 /// <param name="PendingSources">Fuentes registradas todavía sin página de resumen (ING-019).</param>
 /// <param name="Findings">Hallazgos vigentes del lint por severidad; <c>null</c> si el lint aún no tiene resultados.</param>
 /// <param name="Unreviewed">Páginas no revisadas (FM-021).</param>
+/// <param name="Entry">Página de entrada (UI-072): <c>null</c> si el vault no declara <c>home</c> (REPO-023) o si no corresponde a
+/// exactamente una página.</param>
+/// <param name="Folders">Páginas agrupadas por carpeta (UI-072).</param>
 public sealed record VaultHomeData(string Name, string Title, string Language, int PageCount, int PendingSources,
-    IReadOnlyDictionary<string, int>? Findings, IReadOnlyList<TimelineEntry> LastEntries, int Unreviewed = 0);
+    IReadOnlyDictionary<string, int>? Findings, IReadOnlyList<TimelineEntry> LastEntries, int Unreviewed,
+    VaultPage? Entry, IReadOnlyList<FolderPages> Folders);
+
+/// <summary>Páginas de una carpeta, sin las de sus subcarpetas.</summary>
+/// <param name="Folder">Ruta bajo <c>wiki/</c>; vacía en la raíz.</param>
+public sealed record FolderPages(string Folder, IReadOnlyList<CatalogNode> Pages);
 
 /// <summary>Datos de lectura de un vault (inicio, catálogo y cronología) calculados con el modelo del núcleo.</summary>
 internal static class VaultOverview
@@ -78,6 +86,22 @@ internal static class VaultOverview
             ? (pages.ElementAtOrDefault(index - 1), pages.ElementAtOrDefault(index + 1))
             : tree.Where(node => node.IsFolder).Select(node => Neighbours(node.Children, slug))
                 .FirstOrDefault(found => found != default);
+    }
+
+    /// <summary>Páginas agrupadas por carpeta, en el orden en que se leen en el árbol desplegado (UI-072).</summary>
+    internal static IEnumerable<FolderPages> ByFolder(IReadOnlyList<CatalogNode> tree, string folder = "")
+    {
+        foreach (var child in tree.Where(node => node.IsFolder))
+        {
+            foreach (var group in ByFolder(child.Children, folder.Length == 0 ? child.Name : $"{folder}/{child.Name}"))
+            {
+                yield return group;
+            }
+        }
+        if (tree.Where(node => !node.IsFolder).ToArray() is { Length: > 0 } pages)
+        {
+            yield return new(folder, pages);
+        }
     }
 
     /// <summary>Orden de carpetas y títulos (UI-061): sin distinguir mayúsculas ni diacríticos, y el mismo en cualquier idioma de
@@ -160,6 +184,7 @@ internal static class VaultOverview
         var findings = lint?.Snapshot is { } done ? LintListing.Counts([.. done.Findings, .. semantic ?? []], target.Vault.Name) : null;
         return new(target.Vault.Name, target.Vault.Config.Title ?? target.Vault.Name, target.Vault.Config.Language,
             catalog.Pages.Count, pending, findings, Timeline(snapshot, target, HomeEntries).Take(HomeEntries).ToArray(),
-            Unreviewed(snapshot, target));
+            Unreviewed(snapshot, target), target.Vault.Config.Home is { } home ? catalog.Find(home) : null,
+            ByFolder(snapshot.Tree(target)).ToArray());
     }
 }

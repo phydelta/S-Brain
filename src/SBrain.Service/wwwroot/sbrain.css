@@ -240,3 +240,40 @@ mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.acti
 .sb-map a { text-decoration: none; }
 .sb-map a text:not(.sb-map-soft) { fill: var(--bs-link-color); }
 .sb-map a:hover text:not(.sb-map-soft) { text-decoration: underline; }
+
+/* Portada del vault (UI-072). Dentro de la cabecera, las variables del tema pasan a ser las de la portada. */
+.sb-home { container: sb-home / inline-size; }
+.sb-cover {
+  --bs-emphasis-color: var(--sb-on-cover); --bs-heading-color: var(--sb-on-cover); --bs-body-color: var(--sb-on-cover);
+  --bs-secondary-color: var(--sb-cover-soft); --bs-tertiary-color: var(--sb-cover-soft); --bs-breadcrumb-divider-color: var(--sb-cover-soft);
+  margin-bottom: 2rem; padding: clamp(1rem, 4cqi, 2.5rem); border-radius: var(--bs-border-radius-lg); background: var(--sb-cover); color: var(--sb-on-cover); overflow-wrap: anywhere;
+}
+.sb-cover :is(h1, .breadcrumb-item, .breadcrumb-item a) { color: inherit; }
+.sb-cover .sb-content-header { margin-bottom: 0 !important; }
+.sb-cover .sb-content-header p { font-family: var(--bs-body-font-family); font-size: 0.9375rem; }
+.sb-cover-summary { max-width: 43rem; margin: 1rem 0 0; font-family: var(--sb-font-content); font-size: 1.1875rem; line-height: 1.5; color: var(--sb-cover-soft); }
+.sb-cover-links { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+.sb-cover-links:empty { display: none; }
+.sb-cover-links .btn { max-width: 100%; white-space: normal; border-color: var(--sb-on-cover); color: var(--sb-on-cover); }
+.sb-cover-links .btn:hover { background: var(--sb-on-cover); color: var(--sb-cover); }
+.sb-cover-links .sb-continue { border-color: var(--sb-mark); background: var(--sb-mark); color: var(--sb-on-mark); font-weight: 600; }
+.sb-cover-links .sb-continue:hover { border-color: var(--sb-on-cover); background: var(--sb-on-cover); color: var(--sb-on-mark); }
+:root .sb-cover :is(a, .btn):focus-visible { outline-color: var(--sb-mark); }
+.sb-home-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem 4rem; }
+@container sb-home (min-width: 51rem) { .sb-home-columns { grid-template-columns: minmax(0, 1fr) 19rem; } }
+.sb-home-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1.25rem; }
+.sb-home-title h2, .sb-home-aside h2 { margin: 0; font-size: 1.0625rem; }
+.sb-home-title .btn { margin-inline-start: auto; }
+.sb-folders { columns: 2 16rem; column-gap: 3rem; }
+.sb-folder { break-inside: avoid-column; margin-bottom: 1.6rem; overflow-wrap: anywhere; }
+.sb-folder h3 { margin: 0 0 0.3rem; font-size: 0.9375rem; font-weight: 500; color: var(--bs-secondary-color); }
+.sb-folder ul, .sb-todo { margin: 0; padding: 0; list-style: none; }
+.sb-folder a { display: block; padding-block: 0.28rem; font-family: var(--sb-font-content); font-size: 1.0625rem; font-weight: 500; line-height: 1.35; text-decoration: none; }
+.sb-folder a:hover { text-decoration: underline; }
+.sb-todo { margin-block: 0.5rem; }
+.sb-todo a { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 44px; border-bottom: 1px solid var(--bs-border-color); color: var(--bs-body-color); text-decoration: none; }
+.sb-todo a:hover { color: var(--bs-link-color); }
+.sb-count-none { min-width: 1.4em; padding: 0 0.4em; font-size: 0.8125rem; text-align: center; color: var(--bs-secondary-color); }
+.sb-home-latest { margin: 2.25rem 0 1rem !important; }
+.sb-home-aside { overflow-wrap: anywhere; }
+.sb-home-aside .p4b-timeline-title { font-size: 0.9375rem; line-height: 1.35; }

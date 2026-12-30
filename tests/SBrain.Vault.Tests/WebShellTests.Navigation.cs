@@ -30,7 +30,7 @@ public sealed partial class WebShellTests
     }
 
     /// <summary>La cookie de las páginas vistas hace poco, sin navegador.</summary>
-    private sealed class CookieDelNavegador : IJSRuntime
+    internal sealed class CookieDelNavegador : IJSRuntime
     {
         public string Valor { get; set; } = "";
 
