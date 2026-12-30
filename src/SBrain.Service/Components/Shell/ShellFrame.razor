@@ -13,9 +13,12 @@
     <TopNav>
         <NavbarTop AriaLabel="@Text["TopBar"]" BrandHref="@ShellRoutes.Home">
             <Brand>@Text["AppName"]</Brand>
-            <Search><div class="sb-search"><NavigationToggle /><GlobalSearch Vault="@_currentVault" /></div></Search>
+            <Search><div class="sb-search"><NavigationToggle /><GlobalSearch Vault="@_currentVault" />
+                @QuickSearch(FeatherIcons.Command, null)</div></Search>
             <End>
                 <ul class="navbar-nav navbar-nav-icons flex-row align-items-center gap-2">
+                    @* Con menos de 992 px la barra no muestra la búsqueda. *@
+                    <li class="nav-item d-lg-none">@QuickSearch(FeatherIcons.Search, "nav-link")</li>
                     <li class="nav-item"><VaultSelector Vaults="_vaults" Current="@_currentVault" /></li>
                     <li class="nav-item"><NoticeBell Notices="_notices" /></li>
                     <li class="nav-item"><ShellCountersBar Counters="_counters" /></li>
@@ -45,7 +48,7 @@
         </div>
     </ChildContent>
     <AfterContent>
-        <ShellCommandPalette Vaults="_vaults" CurrentVault="@_currentVault" />
+        <ShellCommandPalette @ref="_palette" Vaults="_vaults" CurrentVault="@_currentVault" CurrentPage="_page" OffersBeside="@((vault, slug) => OfferBeside?.Invoke(vault, slug) == true)" />
         <Hotkey Keys="e" Group="@Text["Hotkey_Group_Editing"]" Description="@Text["Hotkey_Edit"]"
                 Enabled="@(_editTarget is not null)" OnPressed="EditCurrentPage" />
         <HotkeysHelp />
@@ -63,7 +66,9 @@
     private IReadOnlyList<ShellVault> _vaults = [];
     private ShellCounters _counters = new(0, 0);
     private string? _currentVault;
+    private (string Vault, string Slug)? _page;
     private string? _editTarget;
+    private ShellCommandPalette? _palette;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
@@ -75,7 +80,8 @@
         _boundary?.Recover();
         _path = Navigation.ToBaseRelativePath(Navigation.Uri);
         _currentVault = ShellRoutes.CurrentVault(_path);
-        _editTarget = ShellRoutes.CurrentPage(_path) is { } page ? ShellRoutes.Editor(page.Vault, page.Slug) : null;
+        _page = ShellRoutes.CurrentPage(_path);
+        _editTarget = _page is { } page ? ShellRoutes.Editor(page.Vault, page.Slug) : null;
         _vaults = Data.Vaults();
         _vault = _vaults.Any(vault => vault.Available && vault.Name == _currentVault) ? _currentVault : null;
         ReadPending();
@@ -87,6 +93,17 @@
         ReadPending();
         StateHasChanged();
     }
+
+    /// <summary>Si una página se puede abrir al lado (UI-067). Lo pone la vista de una página; en las demás, <c>null</c>.</summary>
+    internal Func<string, string, bool>? OfferBeside { get; set; }
+
+    internal Task ClosePaletteAsync() => _palette?.CloseAsync() ?? Task.CompletedTask;
+
+    private RenderFragment QuickSearch(IconSource icon, string? css) =>
+        @<button type="button" class="btn btn-link sb-quick @css" aria-label="@Text["Palette_Label"]" title="@($"{Text["Palette_Label"].Value} (Ctrl+K)")"
+                 aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" @onclick="OpenPaletteAsync"><Icon Source="icon" /></button>;
+
+    private Task OpenPaletteAsync() => _palette?.OpenAsync() ?? Task.CompletedTask;
 
     private void ReadPending()
     {

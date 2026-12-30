@@ -79,6 +79,7 @@ Los tamaños se escriben en `rem`, para respetar el del navegador. El énfasis n
 
 - Columna de lectura: 43 rem como máximo, unos 70 caracteres por línea.
 - Índice de la página: 13,5 rem, al lado de la columna si el contenido mide 59 rem o más; si no, plegado antes del texto.
+- Página al lado: de 22 a 30 rem, solo si el contenido mide 900 px o más.
 - Navegación lateral: 276 px. Por debajo de 992 px de ventana, panel que se abre con un botón.
 - Zona táctil de las entradas de navegación por debajo de 992 px: 44 px de alto como mínimo.
 - Con `prefers-reduced-motion`, sin transiciones.

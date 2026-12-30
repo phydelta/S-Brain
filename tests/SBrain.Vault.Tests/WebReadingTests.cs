@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
@@ -28,7 +27,7 @@ namespace SBrain.Vault.Tests;
 /// (UI-063 y UI-068 a UI-071).
 /// </summary>
 [TestClass]
-public sealed class WebReadingTests : BunitContext
+public sealed partial class WebReadingTests : BunitContext
 {
     private static ReadingWorld s_demo = null!;
     private static ReadingWorld s_synthetic = null!;
@@ -535,33 +534,26 @@ public sealed class WebReadingTests : BunitContext
     {
         Preparar(s_syntheticRunning);
         var cut = Pagina("personal", "inicio");
-        var metodo = typeof(VaultView).GetMethod("PreviewAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        async Task<IRenderedComponent<IComponent>> Previsualizar(string clave)
-        {
-            var fragmento = await (Task<RenderFragment?>)metodo.Invoke(cut.Instance, [clave, CancellationToken.None])!;
-            Assert.IsNotNull(fragmento, clave);
-            return Render(fragmento);
-        }
+        var enlaces = cut.FindComponent<ReadingLinks>();
 
-        var valida = await Previsualizar("page|Resolved|personal|nota-a|");
+        var valida = (await Previsualizar(enlaces, "page|Resolved|personal|nota-a|"))!;
         Assert.AreEqual("Nota A", valida.Find("strong").TextContent);
         Assert.AreEqual("Resumen de la nota A.", valida.Find("p").TextContent);
         Assert.IsEmpty(valida.FindAll(".sb-preview-reason, a"));
 
-        var rota = await Previsualizar("page|MissingTarget|personal|fantasma|");
+        var rota = (await Previsualizar(enlaces, "page|MissingTarget|personal|fantasma|"))!;
         Assert.AreEqual("fantasma", rota.Find("strong").TextContent);
         Assert.IsNotNull(rota.Find(".sb-preview-reason"));
         var crear = rota.Find("a");
         Assert.AreEqual("/editar/personal/fantasma", crear.GetAttribute("href"));
         Assert.AreEqual(Textos["Reading_Create"].Value, crear.TextContent);
 
-        var cita = await Previsualizar("cite|Resolved|personal|manual|");
+        var cita = (await Previsualizar(enlaces, "cite|Resolved|personal|manual|"))!;
         Assert.AreEqual("Resumen del manual", cita.Find("strong").TextContent);
         StringAssert.Contains(cita.Markup, "Resumen visible del manual.");
 
         // Una clave inventada no produce nada.
-        var nada = await (Task<RenderFragment?>)metodo.Invoke(cut.Instance, ["basura", CancellationToken.None])!;
-        Assert.IsNull(nada);
+        Assert.IsNull(await Previsualizar(enlaces, "basura"));
     }
 
     /// <summary>Comprueba que los elementos aparecen en el documento en el orden indicado.</summary>

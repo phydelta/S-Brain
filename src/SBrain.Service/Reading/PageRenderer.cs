@@ -29,8 +29,8 @@ public sealed record PageHeading(string Id, string Text, int Level);
 
 public sealed record RenderedPage(IReadOnlyList<PageSegment> Segments, IReadOnlyList<PageHeading> Headings);
 
-/// <summary>Título y resumen de la página de destino de una referencia.</summary>
-internal sealed record PageSummary(string Title, string? Summary);
+/// <summary>Título, resumen y tipo de la página de destino de una referencia.</summary>
+internal sealed record PageSummary(string Title, string? Summary, PageType? Type = null);
 
 /// <summary>Lo que el render necesita saber de fuera de la página: el estado ya calculado de sus referencias (lo
 /// resuelve el núcleo, no la web), los títulos de destino y el texto localizado.</summary>

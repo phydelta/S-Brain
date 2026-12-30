@@ -16,7 +16,10 @@ section { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color
 .sb-cite, .sb-embed { white-space: normal; }
 .sb-locator { font-style: italic; }
 .sb-preview { max-width: 22rem; }
-.sb-preview-reason { color: var(--bs-secondary-color); }
+.sb-preview strong { display: block; }
+.sb-preview p { margin-top: 0.35rem; }
+.sb-preview-reason, .sb-preview-kind { color: var(--bs-secondary-color); }
+.sb-preview-kind { display: block; font-size: 0.8125rem; }
 .sb-meta { font-size: 0.9375rem; display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; }
 .sb-meta dt { font-weight: 600; }
 .sb-meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -162,12 +165,13 @@ mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.acti
   .sb-nav-toggle { display: none; }
   .sb-nav.navbar-vertical .navbar-nav .nav-link, .sb-nav .p4b-treeview .p4b-treeview-text, .sb-nav-title .btn { min-block-size: 44px; }
 }
-/* A 360 px la barra superior tiene que caber entera (UI-005): se aprietan los huecos, no se quita nada. */
+/* A 360 px la barra superior tiene que caber entera (UI-005): se aprietan los huecos y solo se quita la flecha de los desplegables. */
 @media (max-width: 575.98px) {
   .navbar-top { padding-inline: 0.75rem; }
   .navbar-top .navbar-nav-icons { gap: 0 !important; }
   .navbar-top .navbar-nav-icons .d-flex { gap: 0.25rem !important; }
   .navbar-top .navbar-nav-icons .nav-link { padding-inline: 0.375rem; }
+  .navbar-top .dropdown-toggle::after { display: none; }
   .navbar-top .avatar, .navbar-top .avatar-name { width: 2rem; height: 2rem; }
   .sb-bell .nav-link { position: relative; padding-inline-end: 1rem; }
   .sb-bell .nav-link .sb-count { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
@@ -205,6 +209,21 @@ mark, .p4b-prose mark, .p4b-command-palette-mark, .p4b-command-palette-item.acti
 .sb-siblings a:hover { border-color: var(--bs-primary); }
 .sb-siblings small { display: block; margin-bottom: 0.2rem; font-family: var(--bs-body-font-family); font-size: 0.8125rem; font-weight: 400; color: var(--bs-secondary-color); }
 .sb-siblings .sb-next { grid-column: 2; text-align: end; }
+
+/* Página al lado (UI-067): columna propia, con su desplazamiento, bajo la barra superior. */
+.sb-split-open { display: grid; grid-template-columns: minmax(0, 1fr) clamp(22rem, 38%, 30rem); gap: 2rem; }
+.sb-beside { position: sticky; top: var(--p4b-navbar-top-height); align-self: start; height: calc(100dvh - var(--p4b-navbar-top-height)); overflow-y: auto; overscroll-behavior: contain; padding: 0 1.5rem 2rem; background: var(--bs-tertiary-bg); border-inline-start: 1px solid var(--bs-border-color); }
+:root .sb-beside:focus-visible { outline-offset: -2px; }
+.sb-beside-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; padding: 0.6rem 0; background: var(--bs-tertiary-bg); }
+.sb-beside .sb-content-header h2 { font-family: var(--sb-font-content); font-size: 1.75rem; font-weight: 600; line-height: 1.15; }
+.sb-beside .sb-content-header p { font-size: 1.0625rem; }
+.sb-beside .p4b-prose { font-size: 1.03125rem; line-height: 1.65; }
+.sb-beside pre { background: var(--bs-body-bg); }
+
+/* Buscador rápido (UI-065): cómo abrir al lado, en el elemento elegido y bajo el puntero. */
+.sb-quick { color: var(--bs-body-color); padding-inline: 0.5rem; }
+.sb-palette-beside { display: none; float: inline-end; font-size: 0.8125rem; }
+.active .sb-palette-beside, a:hover .sb-palette-beside { display: inline; }
 
 /* Mapa de conexiones: tamaño fijo en rem, para que el texto no baje de 12 px; si no cabe, se desplaza él. */
 .sb-map { overflow-x: auto; margin-bottom: 0.75rem; }

@@ -1,0 +1,68 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Vista previa de los enlaces a páginas (UI-066), las citas y las referencias rotas (UI-018, UI-019) de lo que envuelve. Las
+   referencias del cuerpo llevan su clave en data-sb-preview; de los demás enlaces a páginas se usa la dirección. En pantallas
+   táctiles, tocar una cita o una referencia rota la muestra; un enlace a una página se sigue. *@
+<LinkPreview @ref="_preview" ContentProvider="PreviewAsync" Selector="@Selector" ValueAttribute="data-sb-preview"
+             TapSelector="@TapSelector" Interactive="true" PanelLabel="@Text["Reading_Preview"]">@ChildContent</LinkPreview>
+
+@code {
+    internal const string Selector = "[data-sb-preview], a[href^='/vault/'][href*='/page/']";
+    internal const string TapSelector = ".sb-cite-link, .sb-broken, .sb-unavailable";
+
+    private LinkPreview? _preview;
+
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+    [CascadingParameter] private BesideSplit? Split { get; set; }
+
+    /// <summary>Página a la que pertenecen los enlaces.</summary>
+    private PageReading? _reading;
+
+    // PageReading es interno del servicio y un parámetro tiene que ser público.
+    [Parameter, EditorRequired] public object? Reading { get; set; }
+
+    protected override void OnParametersSet() => _reading = Reading as PageReading;
+
+    internal Task<RenderFragment?> PreviewAsync(string key, CancellationToken cancellationToken)
+    {
+        if (_reading?.Preview(key) is not { } preview)
+        {
+            return Task.FromResult<RenderFragment?>(null);
+        }
+        var vault = preview.Page is { } page && page.Vault != _reading.Target.Vault.Name ? page.Vault : null;
+        RenderFragment fragment = @<div class="sb-preview">
+            <strong>@preview.Title</strong>
+            @if (preview.Type is not null || vault is not null)
+            {
+                <small class="sb-preview-kind">@string.Join(" · ", new[] { preview.Type is { } type ? Text["Reading_Type_" + type].Value : null, vault }.OfType<string>())</small>
+            }
+            @if (!string.IsNullOrWhiteSpace(preview.Summary))
+            {
+                <p class="mb-1">@preview.Summary</p>
+            }
+            @if (preview.Reason is not null)
+            {
+                <p class="mb-1 sb-preview-reason">@preview.Reason</p>
+            }
+            @if (preview.CreateHref is not null)
+            {
+                <a href="@preview.CreateHref">@Text["Reading_Create"]</a>
+            }
+            @if (preview.Page is { } target && Split?.Offers(target.Vault, target.Slug) == true)
+            {
+                <Button Size="Size.Small" Color="Color.Secondary" Variant="ButtonVariant.Outline" OnClick="() => OpenBesideAsync(target, preview.Section)" title="@Text["Beside_Hint"]" data-sb="preview-beside">@Text["Beside_Open"]</Button>
+            }
+        </div>;
+        return Task.FromResult<RenderFragment?>(fragment);
+    }
+
+    private async Task OpenBesideAsync((string Vault, string Slug) page, string? section)
+    {
+        // Primero se cierra: devuelve el foco al enlace, que lo recupera al cerrar la página de al lado.
+        if (_preview is not null)
+        {
+            await _preview.CloseAsync();
+        }
+        Split?.Open(page.Vault, page.Slug, section);
+    }
+}

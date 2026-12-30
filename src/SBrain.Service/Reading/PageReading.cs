@@ -27,12 +27,16 @@ public sealed record BacklinkEntry(string Vault, string Slug, string Title, stri
 /// <summary>Referencias entrantes de un vault y una clase (enlace o <c>based_on</c>), UI-020.</summary>
 public sealed record BacklinkGroup(string Vault, ReferenceKind Kind, IReadOnlyList<BacklinkEntry> Entries);
 
-/// <summary>Contenido de la vista previa de una referencia (UI-018, UI-019).</summary>
+/// <summary>Contenido de la vista previa de una referencia (UI-018, UI-019, UI-066).</summary>
 /// <param name="Title">Título de la página de destino o de la fuente, o el destino si no existe.</param>
 /// <param name="Summary">Resumen de la página, si lo tiene.</param>
 /// <param name="Reason">Motivo si la referencia está rota o no disponible.</param>
 /// <param name="CreateHref">Si el destino no existe, enlace para crearlo con ese slug.</param>
-public sealed record ReferencePreview(string Title, string? Summary, string? Reason, string? CreateHref);
+/// <param name="Type">Tipo de la página de un enlace, si existe.</param>
+/// <param name="Page">La página del enlace, si existe.</param>
+/// <param name="Section">Ancla de la sección del enlace, si lleva a una.</param>
+public sealed record ReferencePreview(string Title, string? Summary, string? Reason, string? CreateHref,
+    PageType? Type = null, (string Vault, string Slug)? Page = null, string? Section = null);
 
 /// <summary>
 /// Todo lo que la vista de una página necesita para leerse, calculado con el modelo del núcleo: el cuerpo en
@@ -86,7 +90,7 @@ internal sealed class PageReading
 
     private static PageSummary? FindPage(ContentSnapshot snapshot, string vault, string slug) =>
         snapshot.Find(vault) is { } target && snapshot.Catalog(target).Find(slug) is { } page
-            ? new(page.Frontmatter.Title ?? page.Slug, page.Frontmatter.Summary) : null;
+            ? new(page.Frontmatter.Title ?? page.Slug, page.Frontmatter.Summary, page.Frontmatter.Type) : null;
 
     private static PageMetadata ReadMetadata(VaultRevision target, VaultPage page, VaultReference[] references,
         Func<string, string, PageSummary?> find)
@@ -164,10 +168,16 @@ internal sealed class PageReading
         }
     }
 
-    /// <summary>Vista previa de una referencia a partir de su clave (<see cref="PreviewKey"/>); <c>null</c> si la
-    /// clave no es válida.</summary>
+    /// <summary>Vista previa de una referencia a partir de su clave (<see cref="PreviewKey"/>) o de la dirección de un enlace
+    /// a una página; <c>null</c> si no es válida o si es esta misma página.</summary>
     internal ReferencePreview? Preview(string? key)
     {
+        if (key?.StartsWith('/') == true)
+        {
+            return ShellRoutes.CurrentPage(key) is { } link && link != (Target.Vault.Name, Page.Slug) &&
+                FindPage(_snapshot, link.Vault, link.Slug) is { } linked
+                ? new(linked.Title, linked.Summary, null, null, linked.Type, link, key.IndexOf('#') is >= 0 and var hash ? Uri.UnescapeDataString(key[(hash + 1)..]) : null) : null;
+        }
         if (!PreviewKey.TryParse(key, out var kind, out var state, out var vault, out var target, out var section))
         {
             return null;
@@ -195,7 +205,8 @@ internal sealed class PageReading
         var page = FindPage(_snapshot, vault, target);
         var create = state == ReferenceState.MissingTarget && !_unavailable.Contains(vault) && _snapshot.Find(vault) is not null
             ? ShellRoutes.Editor(vault, target) : null;
-        return new(page?.Title ?? target, page?.Summary, reason, create);
+        return new(page?.Title ?? target, page?.Summary, reason, create, page?.Type, page is null ? null : (vault, target),
+            state == ReferenceState.Resolved && section is not null ? PageRenderer.SectionAnchor(section) : null);
     }
 
     private string? ReasonFor(string kind, ReferenceState state, string vault, string target, string? section)
