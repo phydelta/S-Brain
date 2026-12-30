@@ -12,7 +12,7 @@
   <data name="Rename_Slug_Exists" xml:space="preserve"><value>There is already a page “{0}” in the vault.</value></data>
   <data name="Rename_Folder_Invalid" xml:space="preserve"><value>The folder is not valid.</value></data>
   <data name="Rename_NoRewrite" xml:space="preserve"><value>No reference is rewritten unless the slug changes.</value></data>
-  <data name="Rename_NoReferences" xml:space="preserve"><value>No other page references it: nothing is rewritten.</value></data>
+  <data name="Rename_NoReferences" xml:space="preserve"><value>No other page references it.</value></data>
   <data name="Rename_Rewrites" xml:space="preserve"><value>Incoming references that will be rewritten:</value></data>
   <data name="Rename_Count" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="Rename_Accept" xml:space="preserve"><value>Rename or move</value></data>

@@ -106,7 +106,7 @@
   <data name="Rules_Subtitle" xml:space="preserve"><value>Agent instructions and vault configuration.</value></data>
   <data name="Rules_Files" xml:space="preserve"><value>Rule files</value></data>
   <data name="Rules_Help_Agents" xml:space="preserve"><value>Vault-specific rules that agents read. At most 16,000 characters are recommended.</value></data>
-  <data name="Rules_Help_Config" xml:space="preserve"><value>Language, agent policy and lint exceptions.</value></data>
+  <data name="Rules_Help_Config" xml:space="preserve"><value>Language, home page, agent policy and lint exceptions.</value></data>
   <data name="Issue_ambiguous_reference" xml:space="preserve"><value>the reference is ambiguous.</value></data>
   <data name="Issue_duplicate_field" xml:space="preserve"><value>the field is repeated.</value></data>
   <data name="Issue_duplicate_item" xml:space="preserve"><value>the item is repeated.</value></data>

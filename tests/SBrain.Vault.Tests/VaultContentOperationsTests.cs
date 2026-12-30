@@ -117,6 +117,101 @@ public sealed partial class VaultSynchronizationTests
         Assert.DoesNotContain("rewritten", repo.Read(result.Revision, "personal/log.md")!);
     }
 
+    private const string ConEntrada = "# Mío\nversion: 1\nlanguage: es\nhome: 'viejo' # viejo\ntitle: viejo\n";
+
+    [TestMethod]
+    [Description("REPO-024: el renombrado actualiza home en su commit, del propietario o de un agente, sin tocar otro vault")]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task Renombrar_LaPaginaDeEntradaActualizaHomeEnElMismoCommit(bool owner)
+    {
+        using var repo = new Fixture();
+        await repo.Sync.CreateVaultAsync("trabajo", "es");
+        await repo.Write("personal/wiki/viejo.md", Page("Viejo"));
+        await repo.Write("personal/wiki/otra.md", Page("Otra"));
+        await repo.Write("personal/vault.yaml", ConEntrada);
+        await repo.Sync.WriteAsync(new VaultSyncWrite(repo.Sync.Revision, new(VaultSyncOperation.EditRules, "trabajo", Path: "vault.yaml"),
+            [new("trabajo/vault.yaml", Encoding.UTF8.GetBytes(ConEntrada))]), Valid);
+        Task<VaultSyncWriteResult> Renombrar(string slug, string? nuevo, string? carpeta = null) => owner
+            ? repo.Sync.ExecuteAsync(Rename(repo.Sync.Revision, slug, nuevo, carpeta), Candidate(repo))
+            : repo.Sync.SubmitAsync(Rename(repo.Sync.Revision, slug, nuevo, carpeta), Candidate(repo));
+
+        // Ni otra página ni mover la de entrada tocan vault.yaml.
+        foreach (var ajeno in new[] { await Renombrar("otra", "distinta"), await Renombrar("viejo", null, "wiki/tema") })
+        {
+            Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, ajeno.Outcome, string.Join("; ", ajeno.Errors ?? []));
+            Assert.AreEqual(ConEntrada, repo.Read(ajeno.Revision, "personal/vault.yaml"));
+        }
+        var head = repo.Sync.Revision;
+        var result = await Renombrar("viejo", "nuevo");
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, result.Outcome, string.Join("; ", result.Errors ?? []));
+        Assert.AreEqual(head, Git(repo.Clone, "rev-parse", result.Revision + "^").Trim());
+        Assert.AreEqual(ConEntrada.Replace("'viejo'", "'nuevo'"), repo.Read(result.Revision, "personal/vault.yaml"));
+        Assert.AreEqual(ConEntrada, repo.Read(result.Revision, "trabajo/vault.yaml"));
+    }
+
+    [TestMethod]
+    [Description("REPO-024, PERM-019: un renombrado propuesto enseña el cambio de vault.yaml y lo aplica al aprobarlo")]
+    public async Task Renombrar_PropuestoActualizaHomeAlAprobarlo()
+    {
+        using var repo = new Fixture();
+        await repo.Write("personal/wiki/viejo.md", Page("Viejo"));
+        await repo.Write("personal/vault.yaml", ConEntrada);
+
+        var proposed = await repo.Sync.SubmitAsync(Rename(repo.Sync.Revision, "viejo", "nuevo") with { Propose = true }, Candidate(repo));
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Proposed, proposed.Outcome, string.Join("; ", proposed.Errors ?? []));
+        Assert.AreEqual(ConEntrada, repo.Read(repo.Sync.Revision, "personal/vault.yaml"));
+        var review = await repo.Sync.ReviewProposalAsync(proposed.ProposalId!, Candidate(repo));
+        Assert.IsEmpty(review.Errors);
+        Assert.Contains("home: 'nuevo'", Encoding.UTF8.GetString(review.Files.Single(file => file.Path == "vault.yaml").Proposed!));
+        var approved = await repo.Sync.ApproveProposalAsync(proposed.ProposalId!, Candidate(repo));
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, approved.Outcome, string.Join("; ", approved.Errors ?? []));
+        Assert.AreEqual(ConEntrada.Replace("'viejo'", "'nuevo'"), repo.Read(approved.Revision, "personal/vault.yaml"));
+    }
+
+    [TestMethod]
+    [Description("REPO-024, SYNC-024: si vault.yaml cambió desde la base, el renombrado choca y se puede resolver")]
+    public async Task Renombrar_ConVaultYamlCambiadoPasaAConflictoYSeResuelve()
+    {
+        using var repo = new Fixture();
+        await repo.Write("personal/wiki/viejo.md", Page("Viejo"));
+        await repo.Write("personal/vault.yaml", ConEntrada);
+        var basis = repo.Sync.Revision;
+        await repo.Write("personal/vault.yaml", ConEntrada.Replace("title: viejo", "title: Casa"));
+        var head = repo.Sync.Revision;
+
+        var result = await repo.Sync.SubmitAsync(Rename(basis, "viejo", "nuevo"), Candidate(repo));
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Conflict, result.Outcome, string.Join("; ", result.Errors ?? []));
+        Assert.AreEqual("personal/vault.yaml", result.Files!.Single(file => file.Collides).Path);
+        var resolved = await repo.Sync.ResolveAsync(result.ConflictId!, head,
+            [new("personal/vault.yaml", VaultSyncChoiceKind.Incoming)], Candidate(repo));
+        Assert.AreEqual(VaultSyncWriteOutcome.Confirmed, resolved.Outcome, string.Join("; ", resolved.Errors ?? []));
+        Assert.AreEqual(ConEntrada.Replace("'viejo'", "'nuevo'").Replace("title: viejo", "title: Casa"),
+            repo.Read(resolved.Revision, "personal/vault.yaml"));
+    }
+
+    [TestMethod]
+    [Description("REPO-024: si no se puede cambiar solo home, no se renombra; SCH-016: ninguna otra operación de páginas admite vault.yaml")]
+    public async Task Renombrar_NoEscribeNadaSiHomeNoSePuedeCambiarSolo()
+    {
+        using var repo = new Fixture();
+        await repo.Write("personal/wiki/viejo.md", Page("Viejo"));
+        await repo.Write("personal/vault.yaml", "version: 1\nlanguage: es\nhome: &h viejo\ntitle: *h\n");
+        var head = repo.Sync.Revision;
+
+        var result = await repo.Sync.ExecuteAsync(Rename(head, "viejo", "nuevo"), Candidate(repo));
+
+        Assert.AreEqual(VaultSyncWriteOutcome.Invalid, result.Outcome);
+        Assert.Contains("vault.yaml", string.Join("; ", result.Errors!));
+        Assert.AreEqual(head, repo.Sync.Revision);
+        var directa = await repo.Sync.WriteAsync(new VaultSyncWrite(head, new(VaultSyncOperation.WritePage, "personal", Page: "viejo",
+            Actor: VaultSyncActor.Agent, Token: "agente"), [new("personal/vault.yaml", Encoding.UTF8.GetBytes(ConEntrada))]), Candidate(repo));
+        Assert.AreEqual(VaultSyncWriteOutcome.Invalid, directa.Outcome);
+    }
+
     [TestMethod]
     [Description("LNK-018: una página con el frontmatter no válido se reescribe sin tocar lo demás ni impedir el renombrado")]
     public async Task Renombrar_UnaPaginaNoValidaSoloCambiaSusReferencias()

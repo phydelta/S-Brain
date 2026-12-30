@@ -64,6 +64,39 @@ public sealed class DeterministicLintTests
     }
 
     [TestMethod]
+    [Description("LINT-036: home sin exactamente una página da un aviso y el vault sigue siendo válido")]
+    public void AvisaDeUnaPaginaDeEntradaQueNoExisteOEstaRepetida()
+    {
+        using var fixture = new DerivedFixture();
+        fixture.CreateVault("casa", "es");
+        fixture.CreateVault("otro", "es");
+        fixture.Write("otro/wiki/inicio.md", DerivedFixture.Note("Inicio de otro", "Texto"));
+        var lint = new DeterministicLint([new("contenido", fixture.Repo)], fixture.State);
+        LintFinding[] Evaluar(string yaml)
+        {
+            fixture.Write("casa/vault.yaml", yaml);
+            fixture.Commit();
+            var findings = Run(lint).Findings;
+            Assert.IsFalse(findings.Any(finding => finding.Rule == "vault-invalid"));
+            return findings.Where(finding => finding.Rule == "broken-home").ToArray();
+        }
+        const string Yaml = "version: 1\nlanguage: es\nhome: inicio\n";
+
+        Assert.IsEmpty(Evaluar("version: 1\nlanguage: es\n"));
+        var falta = Assert.ContainsSingle(Evaluar(Yaml));
+        Assert.AreEqual(("warning", "casa", "vault.yaml", "inicio"), (falta.Severity, falta.Vault, falta.Path, falta.Item));
+        fixture.Write("casa/wiki/inicio.md", DerivedFixture.Note("Inicio", "Texto"));
+        Assert.IsEmpty(Evaluar(Yaml));
+        fixture.Write("casa/wiki/inicio.md", [0xFF, 0xFE]);
+        Assert.IsEmpty(Evaluar(Yaml), "Existe aunque no se pueda leer.");
+        fixture.Write("casa/wiki/tema/inicio.md", DerivedFixture.Note("Otro inicio", "Texto"));
+        Assert.AreEqual(falta.Id, Assert.ContainsSingle(Evaluar(Yaml)).Id);
+        var aceptado = Assert.ContainsSingle(Evaluar(Yaml +
+            "lint:\n  exceptions:\n    - {rule: broken-home, path: vault.yaml, reason: Pendiente}\n"));
+        Assert.IsNotNull(aceptado.Accepted);
+    }
+
+    [TestMethod]
     public void ConservaHallazgosMermaidAnteFalloPorBloqueYUltimoEstadoAnteFalloCompleto()
     {
         using var fixture = new DerivedFixture();
@@ -149,7 +182,7 @@ public sealed class DeterministicLintTests
         Assert.IsEmpty(expected.Where(rule => !ids.Contains(rule)), $"Presentes: {string.Join(", ", ids.Order())}. " +
             string.Join("; ", results.Findings.Where(item => item.Rule == "check-failed")
                 .Select(item => item.Details?["reason"]).Distinct()));
-        Assert.HasCount(35, LintCatalog.Rules.Select(rule => rule.Id).Distinct());
+        Assert.HasCount(36, LintCatalog.Rules.Select(rule => rule.Id).Distinct());
         Assert.IsTrue(results.Findings.All(item => LintCatalog.Rules.Any(rule => rule.Id == item.Rule && rule.Severity == item.Severity)));
         Assert.AreEqual(commit, fixture.Git("rev-parse", "HEAD").Trim());
         Assert.AreEqual(string.Empty, fixture.Git("status", "--porcelain", "--untracked-files=all"));

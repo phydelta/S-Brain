@@ -60,7 +60,7 @@ public sealed class VaultLoader
             }
 
             var errors = new List<VaultValidationError>();
-            ValidateUnknownKeys(root, "$", ["version", "language", "title", "policy", "lint"], errors);
+            ValidateUnknownKeys(root, "$", ["version", "language", "title", "home", "policy", "lint"], errors);
 
             if (!TryGetValue(root, "version", out var versionNode))
             {
@@ -89,6 +89,22 @@ public sealed class VaultLoader
                 else if (title.Length is < 1 or > 200)
                 {
                     errors.Add(Error("title", "$.title", "title debe tener entre 1 y 200 caracteres.", "invalid_length"));
+                }
+            }
+
+            string? home = null;
+            if (TryGetValue(root, "home", out var homeNode))
+            {
+                if (!TryGetString(homeNode, out home))
+                {
+                    errors.Add(Error("home", "$.home",
+                        "home debe ser una cadena YAML; un slug que parece un número o un booleano va entre comillas.", "invalid_type"));
+                }
+                else if (!PageNames.IsValid(home))
+                {
+                    errors.Add(Error("home", "$.home",
+                        "home debe ser el slug de una página: minúsculas, dígitos y guiones simples, 80 caracteres como máximo, sin carpeta ni vault.",
+                        "invalid_format"));
                 }
             }
 
@@ -122,7 +138,7 @@ public sealed class VaultLoader
                 return VaultLoadResult.Failure(errors.Select(error => error with { Line = LineOf(root, error.Path) }).ToArray());
             }
 
-            return VaultLoadResult.Success(new VaultConfig(1, language!, title, policy, lint));
+            return VaultLoadResult.Success(new VaultConfig(1, language!, title, policy, lint, home));
         }
         // YamlDotNet lanza InvalidOperationException desde su analizador léxico (p. ej. lista sin cerrar).
         catch (Exception ex) when (ex is YamlException or InvalidOperationException)
