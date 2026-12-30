@@ -69,6 +69,17 @@ internal static class VaultOverview
         return string.Join('/', parts.Skip(1).Take(parts.Length - 2));
     }
 
+    /// <summary>Páginas anterior y siguiente de la misma carpeta, en el orden del árbol (UI-063).</summary>
+    internal static (CatalogNode? Previous, CatalogNode? Next) Neighbours(IReadOnlyList<CatalogNode> tree, string slug)
+    {
+        var pages = tree.Where(node => !node.IsFolder).ToArray();
+        var index = Array.FindIndex(pages, node => node.Slug == slug);
+        return index >= 0
+            ? (pages.ElementAtOrDefault(index - 1), pages.ElementAtOrDefault(index + 1))
+            : tree.Where(node => node.IsFolder).Select(node => Neighbours(node.Children, slug))
+                .FirstOrDefault(found => found != default);
+    }
+
     /// <summary>Orden de carpetas y títulos (UI-061): sin distinguir mayúsculas ni diacríticos, y el mismo en cualquier idioma de
     /// la interfaz.</summary>
     internal static readonly StringComparer NameOrder = StringComparer.Create(CultureInfo.InvariantCulture,

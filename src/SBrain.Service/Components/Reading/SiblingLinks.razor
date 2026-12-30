@@ -1,0 +1,21 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Página anterior y siguiente de la misma carpeta (UI-063). *@
+@if (Previous is not null || Next is not null)
+{
+    <nav class="sb-siblings" aria-label="@Text["Reading_Siblings"]" data-sb="siblings">
+        @if (Previous is not null)
+        {
+            <a href="@Previous.Href" rel="prev"><small>@Text["Reading_Previous"]</small>@Previous.Name</a>
+        }
+        @if (Next is not null)
+        {
+            <a class="sb-next" href="@Next.Href" rel="next"><small>@Text["Reading_Next"]</small>@Next.Name</a>
+        }
+    </nav>
+}
+
+@code {
+    [Parameter, EditorRequired] public CatalogNode? Previous { get; set; }
+    [Parameter, EditorRequired] public CatalogNode? Next { get; set; }
+}

@@ -1,0 +1,112 @@
+@using System.Text
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Mapa de conexiones a 1 salto (UI-071): a la izquierda lo que se refiere a la página y a la derecha aquello a lo que se
+   refiere. Es un SVG con enlaces, así que se recorre con el teclado. Si no cabe, se desplaza en su recuadro. *@
+<div class="sb-map" data-sb="map">
+    <svg viewBox="0 0 @Width @_height" role="group" aria-label="@string.Format(Text["Reading_Map_Label"].Value, Title, Map.Incoming.Count, Map.Outgoing.Count)">
+        @Side(Map.Incoming, false)
+        @Side(Map.Outgoing, true)
+        <rect class="sb-map-center" x="@(Width / 2 - Half)" y="@(_middle - 20)" width="@(Half * 2)" height="40" rx="5" />
+        <text class="sb-map-title" x="@(Width / 2)" y="@(_middle + 5)" text-anchor="middle">@Clip(Title, 21)</text>
+    </svg>
+</div>
+@if (Math.Max(Map.Incoming.Count, Map.Outgoing.Count) > MaxRows)
+{
+    <Button Size="Size.Small" Variant="ButtonVariant.Outline" Color="Color.Secondary" Class="mb-2" OnClick="Toggle" data-sb="map-all">@Text[_all ? "Reading_Map_Less" : "Reading_Map_All"]</Button>
+}
+
+@code {
+    /// <summary>Filas de cada lado antes de pedir verlas todas.</summary>
+    internal const int MaxRows = 12;
+
+    // Unidades del dibujo: a tamaño natural, 1 unidad es 1/16 rem.
+    private const int Width = 688, Half = 88, Row = 42, Top = 30, Column = 188;
+    private int _height, _middle;
+    private bool _all;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public ConnectionMap Map { get; set; } = new([], []);
+
+    protected override void OnParametersSet() => Measure();
+
+    private void Toggle()
+    {
+        _all = !_all;
+        Measure();
+    }
+
+    private void Measure()
+    {
+        var rows = Math.Max(1, Math.Max(Shown(Map.Incoming), Shown(Map.Outgoing)));
+        _height = Top + rows * Row + 8;
+        _middle = Top + rows * Row / 2;
+    }
+
+    private int Shown(IReadOnlyList<Connection> side) => _all ? side.Count : Math.Min(side.Count, MaxRows);
+
+    private RenderFragment Side(IReadOnlyList<Connection> side, bool right)
+    {
+        var shown = Shown(side);
+        var first = _middle - (shown - 1) * Row / 2;
+        var x = right ? Width - Column : Column;
+        var labelX = right ? x + 14 : x - 14;
+        var anchor = right ? "start" : "end";
+        var from = right ? Width / 2 + Half : Width / 2 - Half;
+        var to = right ? x - 10 : x + 10;
+        var bend = (from + to) / 2;
+        return @<g data-side="@(right ? "out" : "in")">
+            <text class="sb-map-soft" x="@labelX" y="14" text-anchor="@anchor">@Text[right ? "Reading_Map_Out" : "Reading_Map_In"]</text>
+            @if (shown == 0)
+            {
+                <g><text class="sb-map-soft" x="@labelX" y="@(_middle + 5)" text-anchor="@anchor">@Text["Reading_Map_Empty"]</text></g>
+            }
+            @for (var index = 0; index < shown; index++)
+            {
+                var (node, kinds) = side[index];
+                var y = first + index * Row;
+                var type = Text[LocalGraphChart.TypeKey(node.IsSource, node.Type)].Value;
+                <g @key="node.Id">
+                    @for (var line = 0; line < kinds.Count; line++)
+                    {
+                        var end = y + line * 6 - (kinds.Count - 1) * 3;
+                        <path class="sb-map-line sb-map-@kinds[line].ToString().ToLowerInvariant()" d="@($"M{from} {_middle}C{bend} {_middle} {bend} {end} {to} {end}")" />
+                    }
+                    <a href="@node.Href" aria-label="@($"{node.Label} ({type}): {string.Join(", ", kinds.Select(kind => Text["Reading_Graph_" + kind].Value))}")">
+                        <title>@node.Label</title>
+                        @if (node.IsSource)
+                        {
+                            <rect class="sb-map-source" x="@(x - 6)" y="@(y - 6)" width="12" height="12" />
+                        }
+                        else
+                        {
+                            <circle class="sb-map-page" cx="@x" cy="@y" r="6" />
+                        }
+                        <text x="@labelX" y="@(y - 1)" text-anchor="@anchor">@Clip(node.Title, 23)</text>
+                        <text class="sb-map-soft" x="@labelX" y="@(y + 14)" text-anchor="@anchor">@(node.OtherVault is { } vault ? $"{type} · {Clip(vault, 14)}" : type)</text>
+                    </a>
+                </g>
+            }
+        </g>;
+    }
+
+    /// <summary>Recorta a un ancho aproximado, en minúsculas de ancho medio: las mayúsculas y lo que no es latino ocupan más.</summary>
+    private static string Clip(string text, int width)
+    {
+        double used = 0;
+        var fits = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            used += rune.Value > 0x24F ? 1.9 : Rune.IsUpper(rune) || rune.Value is 'm' or 'w' ? 1.45 : 1;
+            if (used > width)
+            {
+                return text[..fits].TrimEnd() + "…";
+            }
+            if (used <= width - 1)
+            {
+                fits += rune.Utf16SequenceLength;
+            }
+        }
+        return text;
+    }
+}

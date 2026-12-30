@@ -10,7 +10,12 @@ public enum GraphEdgeKind { Link, BasedOn, Citation }
 /// <param name="Type">Tipo de la página; <c>null</c> si no se puede leer o si el nodo es una fuente.</param>
 /// <param name="Hops">Distancia a la página central: 0 es ella misma.</param>
 /// <param name="Folder">Carpeta de la página, desde <c>wiki</c>; solo en el grafo de un vault.</param>
-public sealed record GraphNode(string Id, string Label, bool IsSource, PageType? Type, string Href, int Hops, string? Folder = null);
+/// <param name="OtherVault">Vault del nodo si no es el de la página central.</param>
+public sealed record GraphNode(string Id, string Label, bool IsSource, PageType? Type, string Href, int Hops, string? Folder = null, string? OtherVault = null)
+{
+    /// <summary>Etiqueta sin el vault.</summary>
+    internal string Title => OtherVault is null ? Label : Label[..^(OtherVault.Length + 3)];
+}
 
 public sealed record GraphEdge(GraphNode From, GraphNode To, GraphEdgeKind Kind);
 
@@ -62,7 +67,7 @@ public sealed record LocalGraph(IReadOnlyList<GraphNode> Nodes, IReadOnlyList<Gr
             var slug = found?.Slug ?? Path.GetFileNameWithoutExtension(key.Name);
             var label = key.IsSource ? key.Name : found?.Frontmatter.Title ?? slug;
             return new("n" + index, key.Vault == vault ? label : $"{label} ({key.Vault})", key.IsSource, found?.Frontmatter.Type,
-                key.IsSource ? ShellRoutes.Source(key.Vault, key.Name) : ShellRoutes.VaultPage(key.Vault, slug), distance);
+                key.IsSource ? ShellRoutes.Source(key.Vault, key.Name) : ShellRoutes.VaultPage(key.Vault, slug), distance, OtherVault: key.Vault == vault ? null : key.Vault);
         }
     }
 

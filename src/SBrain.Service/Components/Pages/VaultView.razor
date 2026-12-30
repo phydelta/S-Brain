@@ -10,25 +10,11 @@
 @inject LintDesk Lint
 @inject ToastService Toasts
 
-@* Lectura de una página (UI-015 a UI-020). Las piezas del cuerpo vienen en el orden del documento: HTML ya saneado
+@* Lectura de una página en el orden de UI-069. Las piezas del cuerpo vienen en el orden del documento: HTML ya saneado
    (PageRenderer) y diagramas Mermaid en el sitio de su bloque. *@
-<ViewHeader Title="@(_reading?.Page.Frontmatter.Title ?? slug ?? _vaultName)" IsContent="@(_reading is not null)" Crumbs="_crumbs">
-    <Actions>
-        @if (_reading is not null)
-        {
-            <Button Href="@ShellRoutes.Editor(_vaultName, _reading.Page.Slug)">@ShellText["View_Page_Edit"]</Button>
-            @if (_reading.Metadata.Change is { IsReviewed: false })
-            {
-                <Button Variant="ButtonVariant.Outline" OnClick="MarkReviewedAsync" Loading="_marking" Disabled="_marking" data-sb="mark-reviewed">@Text["Review_Mark"]</Button>
-            }
-            <Button Variant="ButtonVariant.Outline" Color="Color.Secondary" Href="@ShellRoutes.PageHistory(_vaultName, _reading.Page.Slug)" data-sb="history">@Text["History_Action"]</Button>
-            <Button Variant="ButtonVariant.Outline" OnClick="@(() => Operations.RenameAsync(_vaultName, _reading.Page.Slug))" data-sb="rename">@OperationText["Action_Rename"]</Button>
-            <Button Variant="ButtonVariant.Outline" Color="Color.Danger" OnClick="@(() => Operations.DeleteAsync(_vaultName, _reading.Page.Slug))" data-sb="delete">@OperationText["Action_Delete"]</Button>
-        }
-    </Actions>
-</ViewHeader>
 @if (_reading is null)
 {
+    <ViewHeader Title="@(slug ?? _vaultName)" Crumbs="_crumbs" />
     <Alert Color="Color.Warning" HeadingLevel="2">
 <HeadingContent>@Text["Reading_NotFound"]</HeadingContent>
 <ChildContent>
@@ -45,23 +31,83 @@
 }
 else
 {
-    <div class="row g-4">
-        <div class="col-12 col-xl-8 order-2 order-xl-1">
-            <LinkPreview ContentProvider="PreviewAsync" Selector="[data-sb-preview]" ValueAttribute="data-sb-preview"
-                         CacheContent="true" Class="sb-reading">
-                <article lang="@_reading.Page.Language" aria-label="@(_reading.Page.Frontmatter.Title ?? _reading.Page.Slug)">
-                    <PageBody Body="_reading.Body" />
-                </article>
-            </LinkPreview>
-            <LocalGraphCard Vault="@_vaultName" Slug="@_reading.Page.Slug" />
-        </div>
-        <aside class="col-12 col-xl-4 order-1 order-xl-2" aria-label="@Text["Reading_Side"]">
-            <PageMetadataCard Metadata="_reading.Metadata" />
-            @if (_findings.Count > 0)
-            {
-                <Card Class="mb-3" data-sb="page-findings">
-                    <CardHeader>@Text["Reading_Home_Findings"]</CardHeader>
-                    <CardBody>
+    var current = _reading.Page;
+    var metadata = _reading.Metadata;
+    <div class="sb-reader">
+        <div class="sb-reader-columns">
+            <div class="sb-reader-main">
+                <ViewHeader Title="@(current.Frontmatter.Title ?? current.Slug)" Subtitle="@metadata.Summary" IsContent="true" Crumbs="_crumbs">
+                    <Actions>
+                        <Button Href="@ShellRoutes.Editor(_vaultName, current.Slug)">@ShellText["View_Page_Edit"]</Button>
+                        <Dropdown>
+                            <DropdownToggle Variant="ButtonVariant.Outline" Color="Color.Secondary" Caret="false" aria-label="@Text["Reading_Actions"]" title="@Text["Reading_Actions"]"><Icon Source="FeatherIcons.MoreHorizontal" /></DropdownToggle>
+                            <DropdownMenu Alignment="Alignment.End">
+                                <DropdownItem Href="@ShellRoutes.PageHistory(_vaultName, current.Slug)" data-sb="history">@Text["History_Action"]</DropdownItem>
+                                <DropdownItem OnClick="@(() => Operations.RenameAsync(_vaultName, current.Slug))" data-sb="rename">@OperationText["Action_Rename"]</DropdownItem>
+                                <DropdownItem OnClick="@(() => Operations.DeleteAsync(_vaultName, current.Slug))" data-sb="delete">@OperationText["Action_Delete"]</DropdownItem>
+                            </DropdownMenu>
+                        </Dropdown>
+                    </Actions>
+                </ViewHeader>
+                <PageByline Metadata="metadata">
+                    @if (metadata.Change is { IsReviewed: false })
+                    {
+                        <Button Size="Size.Small" Variant="ButtonVariant.Outline" OnClick="MarkReviewedAsync" Loading="_marking" Disabled="_marking" data-sb="mark-reviewed">@Text["Review_Mark"]</Button>
+                    }
+                    @if (_findings.Count > 0)
+                    {
+                        <a href="@(ShellRoutes.VaultPage(_vaultName, current.Slug) + "#hallazgos")">@Text["Reading_Home_Findings"]: @_findings.Count</a>
+                    }
+                </PageByline>
+                @if (metadata.Errors.Count > 0)
+                {
+                    <Alert Color="Color.Danger" HeadingLevel="2" data-sb="page-errors">
+                        <HeadingContent>@Text["Reading_Meta_Invalid"]</HeadingContent>
+                        <ChildContent>
+                            <ul class="mb-0">
+                                @foreach (var error in metadata.Errors)
+                                {
+                                    <li>@error</li>
+                                }
+                            </ul>
+                        </ChildContent>
+                    </Alert>
+                }
+                @if (_toc.Count > 1)
+                {
+                    @* Con @key, otra página empieza con el índice plegado. *@
+                    <details class="sb-toc-folded" @key="current.Path">
+                        <summary>@Text["Reading_Toc"]</summary>
+                        <TableOfContents Entries="_toc" Smooth="true" Offset="TocOffset" AriaLabel="@Text["Reading_Toc"].Value" />
+                    </details>
+                }
+                <LinkPreview ContentProvider="PreviewAsync" Selector="[data-sb-preview]" ValueAttribute="data-sb-preview"
+                             CacheContent="true" Class="sb-reading">
+                    <article lang="@current.Language" aria-label="@(current.Frontmatter.Title ?? current.Slug)">
+                        <PageBody Body="_reading.Body" />
+                    </article>
+                </LinkPreview>
+                @if (metadata.Source is not null || metadata.Sources.Count > 0)
+                {
+                    <section class="sb-after" aria-labelledby="pagina-fuentes" data-sb="page-sources">
+                        <h2 id="pagina-fuentes">@Text["Reading_Meta_Sources"]</h2>
+                        <PageSources Metadata="metadata" />
+                    </section>
+                }
+                <section class="sb-after" aria-labelledby="pagina-conexiones" data-sb="page-connections">
+                    <h2 id="pagina-conexiones">@Text["Reading_Connections"]</h2>
+                    <LocalGraphView Vault="@_vaultName" Slug="@current.Slug" />
+                    <h3 class="sb-after-title">@Text["Reading_Backlinks_Title"]</h3>
+                    <PageBacklinks Groups="_reading.Backlinks" />
+                </section>
+                <section class="sb-after" aria-labelledby="pagina-ficha" data-sb="page-details">
+                    <h2 id="pagina-ficha">@Text["Reading_Meta_Title"]</h2>
+                    <PageDetails Metadata="metadata" Path="@current.Path" />
+                </section>
+                @if (_findings.Count > 0)
+                {
+                    <section class="sb-after" aria-labelledby="hallazgos" data-sb="page-findings">
+                        <h2 id="hallazgos">@Text["Reading_Home_Findings"]</h2>
                         <ul class="list-unstyled mb-2">
                             @foreach (var finding in _findings)
                             {
@@ -71,21 +117,25 @@ else
                                 </li>
                             }
                         </ul>
-                        <a href="@(ShellRoutes.Lint(_vaultName) + "&pagina=" + Uri.EscapeDataString(_reading.Page.Slug))">@Text["Reading_Home_OpenLint"]</a>
-                    </CardBody>
-                </Card>
-            }
-            <PageBacklinksCard Groups="_reading.Backlinks" />
+                        <a href="@(ShellRoutes.Lint(_vaultName) + "&pagina=" + Uri.EscapeDataString(current.Slug))">@Text["Reading_Home_OpenLint"]</a>
+                    </section>
+                }
+                <SiblingLinks Previous="_siblings.Previous" Next="_siblings.Next" />
+            </div>
             @if (_toc.Count > 1)
             {
-                <TableOfContents Entries="_toc" MinLevel="1" MaxLevel="4" MinEntries="2" Sticky="true" Smooth="true"
-                                 Offset="16" Title="@Text["Reading_Toc"].Value" />
+                <div class="sb-reader-rail">
+                    <TableOfContents Entries="_toc" Sticky="true" Smooth="true" Offset="TocOffset" Title="@Text["Reading_Toc"].Value" />
+                </div>
             }
-        </aside>
+        </div>
     </div>
 }
 
 @code {
+    /// <summary>Alto de la barra superior fija, con un margen: una sección cuenta como visible al llegar a él.</summary>
+    private const int TocOffset = 96;
+
     [Parameter] public string? vaultName { get; set; }
     [Parameter] public string? slug { get; set; }
     [CascadingParameter] private ShellFrame? Frame { get; set; }
@@ -95,6 +145,7 @@ else
     private PageReading? _reading;
     private IReadOnlyList<TocEntry> _toc = [];
     private IReadOnlyList<LintFinding> _findings = [];
+    private (CatalogNode? Previous, CatalogNode? Next) _siblings;
     private string _commit = "";
     private bool _marking;
 
@@ -118,7 +169,9 @@ else
         _findings = Lint.OfPage(_vaultName, page.Slug);
         var unavailable = ShellData.Vaults().Where(vault => !vault.Available).Select(vault => vault.Name).ToHashSet(StringComparer.Ordinal);
         _reading = PageReading.Build(snapshot, target, page, unavailable, key => Text[key].Value);
-        _toc = _reading.Body.Headings.Select(heading => new TocEntry(heading.Id, heading.Text, heading.Level)).ToArray();
+        _siblings = VaultOverview.Neighbours(snapshot.Tree(target), page.Slug);
+        // Encabezados de nivel 2 y 3 (UI-068).
+        _toc = _reading.Body.Headings.Where(heading => heading.Level is 2 or 3).Select(heading => new TocEntry(heading.Id, heading.Text, heading.Level)).ToArray();
     }
 
     /// <summary>Marca como revisada la versión que se está viendo: si ha cambiado, no se marca (UI-021).</summary>

@@ -1,0 +1,37 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Referencias entrantes de todos los vaults (UI-020), agrupadas por vault y por clase, con el texto que rodea a cada enlace
+   (UI-070). Salen del grafo de referencias del núcleo: las mismas que los backlinks de la API. *@
+@if (Groups.Count == 0)
+{
+    <p class="mb-0">@Text["Reading_Backlinks_None"]</p>
+}
+else
+{
+    <div class="sb-backlinks" data-sb="backlinks">
+        @foreach (var vault in Groups.GroupBy(group => group.Vault))
+        {
+            <h4 class="h6">@vault.Key</h4>
+            @foreach (var group in vault)
+            {
+                <h5 class="small text-body-secondary">@Text["Reading_Backlinks_" + group.Kind].Value</h5>
+                <ul class="list-unstyled">
+                    @foreach (var entry in group.Entries)
+                    {
+                        <li>
+                            <a href="@entry.Href">@entry.Title</a>
+                            @foreach (var context in entry.Contexts ?? [])
+                            {
+                                <p>@context</p>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<BacklinkGroup> Groups { get; set; } = [];
+}

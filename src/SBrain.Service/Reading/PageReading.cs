@@ -21,7 +21,8 @@ public sealed record PageMetadata(
     VaultChangeAttribution? Change,
     IReadOnlyList<string> Errors);
 
-public sealed record BacklinkEntry(string Vault, string Slug, string Title, string Href);
+/// <param name="Contexts">Texto que rodea a cada enlace del cuerpo (UI-070), sin repetir; vacío en <c>based_on</c>.</param>
+public sealed record BacklinkEntry(string Vault, string Slug, string Title, string Href, IReadOnlyList<string>? Contexts = null);
 
 /// <summary>Referencias entrantes de un vault y una clase (enlace o <c>based_on</c>), UI-020.</summary>
 public sealed record BacklinkGroup(string Vault, ReferenceKind Kind, IReadOnlyList<BacklinkEntry> Entries);
@@ -142,13 +143,25 @@ internal sealed class PageReading
             .GroupBy(item => (item.From.Vault, item.Kind))
             .OrderBy(group => group.Key.Vault, StringComparer.Ordinal).ThenBy(group => group.Key.Kind)
             .Select(group => new BacklinkGroup(group.Key.Vault, group.Key.Kind,
-                group.Select(item => item.From).Distinct()
-                    .Select(from => new BacklinkEntry(from.Vault, from.Slug,
-                        FindPage(snapshot, from.Vault, from.Slug)?.Title ?? from.Slug,
-                        ShellRoutes.VaultPage(from.Vault, from.Slug)))
+                group.GroupBy(item => item.From)
+                    .Select(item => new BacklinkEntry(item.Key.Vault, item.Key.Slug,
+                        FindPage(snapshot, item.Key.Vault, item.Key.Slug)?.Title ?? item.Key.Slug,
+                        ShellRoutes.VaultPage(item.Key.Vault, item.Key.Slug),
+                        group.Key.Kind == ReferenceKind.Wikilink ? Contexts(item.Key, item) : []))
                     .OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase)
                     .ThenBy(entry => entry.Slug, StringComparer.Ordinal).ToArray()))
             .ToArray();
+
+        string[] Contexts(ReferencePage from, IEnumerable<VaultReference> references)
+        {
+            if (snapshot.Find(from.Vault) is not { } source ||
+                snapshot.Catalog(source).Pages.FirstOrDefault(item => item.Path == from.Path) is not { } origin)
+            {
+                return [];
+            }
+            var texts = snapshot.LinkContexts(from.Vault, origin);
+            return [.. references.Select(item => texts.GetValueOrDefault((item.Position.Line, item.Position.Column))).OfType<string>().Distinct()];
+        }
     }
 
     /// <summary>Vista previa de una referencia a partir de su clave (<see cref="PreviewKey"/>); <c>null</c> si la

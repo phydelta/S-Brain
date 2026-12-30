@@ -1,0 +1,15 @@
+@* Fuentes de la página (UI-069): la que resume, si es una página de fuente, y las de sources. *@
+<ul class="list-unstyled mb-0">
+    @if (Metadata.Source is { } source)
+    {
+        <li><MetadataLinkView Link="source" /></li>
+    }
+    @foreach (var link in Metadata.Sources.Where(link => link != Metadata.Source))
+    {
+        <li><MetadataLinkView Link="link" /></li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Metadata { get; set; } = default!;
+}

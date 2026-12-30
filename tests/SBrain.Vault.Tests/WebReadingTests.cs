@@ -24,7 +24,8 @@ namespace SBrain.Vault.Tests;
 /// Issue #42: componentes y vistas de lectura con bUnit (como <see cref="WebShellTests"/>). Las vistas se prueban con la
 /// instalación real en proceso (<see cref="RunningInstallation"/>) sobre el vault de ejemplo (#45) y sobre uno sintético,
 /// y el navegador se sustituye por respuestas de interop simuladas. Cubre UI-013, UI-015 a UI-020, IDX-013, IDX-028,
-/// DIAG-015, DIAG-017, DIAG-018 y los criterios 1, 2 y 4 de la issue.
+/// DIAG-015, DIAG-017, DIAG-018 y los criterios 1, 2 y 4 de la issue. Issue #108: lectura centrada en el contenido
+/// (UI-063 y UI-068 a UI-071).
 /// </summary>
 [TestClass]
 public sealed class WebReadingTests : BunitContext
@@ -307,40 +308,46 @@ public sealed class WebReadingTests : BunitContext
         Assert.HasCount(4, cut.FindAll("figure.sb-diagram"));
     }
 
-    // ---------- UI-016: PageMetadataCard ----------
+    // ---------- UI-016 y UI-069: PageByline, PageSources y PageDetails ----------
 
     private static PageMetadata Metadata(PageType? type = PageType.Concept, string language = "es", string? summary = "Un resumen.",
         string[]? tags = null, MetadataLink? source = null, MetadataLink[]? sources = null, MetadataLink[]? basedOn = null,
         DateTimeOffset? created = null, DateTimeOffset? updated = null, VaultChangeAttribution? change = null, string[]? errors = null) =>
         new(type, language, summary, tags ?? ["uno", "dos"], source, sources ?? [], basedOn ?? [], created, updated, change, errors ?? []);
 
+    private static string Valor<TComponent>(IRenderedComponent<TComponent> cut, string termino) where TComponent : IComponent =>
+        cut.FindAll("dt").Single(dt => dt.TextContent == termino).NextElementSibling!.TextContent.Trim();
+
     [TestMethod]
-    [Description("Issue #42, UI-016: la tarjeta muestra tipo, idioma, resumen, etiquetas como Badge, fuentes y based_on como enlaces y fechas")]
-    public void Ui016_LaTarjetaMuestraTipoIdiomaResumenEtiquetasEnlacesYFechas()
+    [Description("Issue #42 y #108, UI-016 y UI-069: la línea del título da tipo, último cambio, autor y revisión; las fuentes, sus enlaces; la ficha, idioma, etiquetas, based_on, creación y fichero")]
+    public void Ui016_LaLineaLasFuentesYLaFichaRepartenLosMetadatos()
     {
         Preparar();
         var creada = new DateTimeOffset(2026, 3, 1, 9, 30, 0, TimeSpan.Zero);
-        var cut = Render<PageMetadataCard>(p => p.Add(c => c.Metadata, Metadata(
-            summary: "Resumen de prueba.", tags: ["alfa", "beta"], source: new("fuente-x", "/fuentes#fuente-v-x", false),
-            sources: [new("manual", "/fuentes#fuente-v-manual", false)], basedOn: [new("Base", "/vault/v/page/base", false)],
-            created: creada, updated: creada.AddDays(2), change: new(VaultSyncActor.Agent, "mi-token", false, false))));
+        var metadata = Metadata(tags: ["alfa", "beta"], source: new("fuente-x", "/fuentes#fuente-v-x", false),
+            sources: [new("fuente-x", "/fuentes#fuente-v-x", false), new("manual", "/fuentes#fuente-v-manual", false)],
+            basedOn: [new("Base", "/vault/v/page/base", false)], created: creada, updated: creada.AddDays(2),
+            change: new(VaultSyncActor.Agent, "mi-token", false, false));
 
-        string Valor(string clave) => cut.FindAll("dt").Single(dt => dt.TextContent == Textos[clave].Value).NextElementSibling!.TextContent.Trim();
-        Assert.AreEqual(Textos["Reading_Type_Concept"].Value, Valor("Reading_Meta_Type"));
-        Assert.AreEqual("es", Valor("Reading_Meta_Language"));
-        Assert.AreEqual("Resumen de prueba.", Valor("Reading_Meta_Summary"));
-        CollectionAssert.AreEqual(new[] { "alfa", "beta" }, cut.FindAll("dd .badge").Where(badge => badge.ClassName!.Contains("secondary")).Select(badge => badge.TextContent).ToArray());
-        Assert.AreEqual("/fuentes#fuente-v-x", cut.Find("a[href='/fuentes#fuente-v-x']").GetAttribute("href"));
-        Assert.AreEqual("manual", cut.Find("a[href='/fuentes#fuente-v-manual']").TextContent);
-        Assert.AreEqual("Base", cut.Find("a[href='/vault/v/page/base']").TextContent);
-        Assert.AreEqual(creada.ToString("O"), cut.FindAll("time")[0].GetAttribute("datetime"));
-        Assert.AreEqual(creada.AddDays(2).ToString("O"), cut.FindAll("time")[1].GetAttribute("datetime"));
-        // Último cambio: el agente con su token y sin revisar (SEC-043, FM-021).
-        StringAssert.Contains(Valor("Reading_Meta_ChangedBy"), Textos["Reading_Actor_Agent"].Value);
-        StringAssert.Contains(Valor("Reading_Meta_ChangedBy"), "mi-token");
-        Assert.AreEqual(Textos["Reading_No"].Value, Valor("Reading_Meta_Reviewed"));
-        Assert.IsEmpty(cut.FindAll(".alert"), "Sin errores de frontmatter no hay aviso.");
-        Assert.IsEmpty(cut.FindAll(".badge").Where(badge => badge.TextContent == Textos["Reading_Meta_External"].Value));
+        var linea = Render<PageByline>(p => p.Add(c => c.Metadata, metadata));
+        var texto = linea.Find("[data-sb=byline]").TextContent;
+        StringAssert.Contains(texto, Textos["Reading_Type_Concept"].Value);
+        StringAssert.Contains(texto, Textos["Reading_Actor_Agent"].Value);
+        StringAssert.Contains(texto, "mi-token");
+        Assert.AreEqual(creada.AddDays(2).ToString("O"), linea.Find("time").GetAttribute("datetime"));
+        Assert.AreEqual(Textos["Reading_Unreviewed"].Value, linea.Find(".sb-pending").TextContent);
+        Assert.IsEmpty(linea.FindAll(".badge").Where(badge => badge.TextContent == Textos["Reading_Meta_External"].Value));
+
+        var fuentes = Render<PageSources>(p => p.Add(c => c.Metadata, metadata));
+        CollectionAssert.AreEqual(new[] { "/fuentes#fuente-v-x", "/fuentes#fuente-v-manual" },
+            fuentes.FindAll("li a").Select(a => a.GetAttribute("href")!).ToArray(), "La fuente resumida sale una vez, la primera.");
+
+        var ficha = Render<PageDetails>(p => p.Add(c => c.Metadata, metadata).Add(c => c.Path, "wiki/notas/a.md"));
+        Assert.AreEqual("es", Valor(ficha, Textos["Reading_Meta_Language"].Value));
+        CollectionAssert.AreEqual(new[] { "alfa", "beta" }, ficha.FindAll("dd .badge").Select(badge => badge.TextContent).ToArray());
+        Assert.AreEqual("Base", ficha.Find("a[href='/vault/v/page/base']").TextContent);
+        Assert.AreEqual(creada.ToString("O"), ficha.Find("time").GetAttribute("datetime"));
+        Assert.AreEqual("wiki/notas/a.md", Valor(ficha, Textos["Reading_Meta_Path"].Value));
     }
 
     [TestMethod]
@@ -348,24 +355,32 @@ public sealed class WebReadingTests : BunitContext
     public void Ui016_UnCambioExternoSeSenalaYElPropietarioFiguraComoTal()
     {
         Preparar();
-        var cut = Render<PageMetadataCard>(p => p.Add(c => c.Metadata, Metadata(change: new(VaultSyncActor.Owner, null, true, true))));
-        var cambio = cut.FindAll("dt").Single(dt => dt.TextContent == Textos["Reading_Meta_ChangedBy"].Value).NextElementSibling!;
-        StringAssert.Contains(cambio.TextContent, Textos["Reading_Actor_Owner"].Value);
-        StringAssert.Contains(cambio.TextContent, Textos["Reading_Meta_External"].Value);
-        Assert.DoesNotContain("(", cambio.TextContent.Replace(Textos["Reading_Meta_External"].Value, ""), "El propietario no lleva nombre de token.");
-        Assert.AreEqual(Textos["Reading_Yes"].Value, cut.FindAll("dt").Single(dt => dt.TextContent == Textos["Reading_Meta_Reviewed"].Value).NextElementSibling!.TextContent.Trim());
+        var cut = Render<PageByline>(p => p.Add(c => c.Metadata, Metadata(change: new(VaultSyncActor.Owner, null, true, true))));
+        var linea = cut.Find("[data-sb=byline]").TextContent;
+        StringAssert.Contains(linea, Textos["Reading_Actor_Owner"].Value);
+        StringAssert.Contains(linea, Textos["Reading_Meta_External"].Value);
+        Assert.DoesNotContain("(", linea, "El propietario no lleva nombre de token.");
+        StringAssert.Contains(linea, Textos["Reading_Meta_Reviewed"].Value);
+        Assert.DoesNotContain(Textos["Reading_Unreviewed"].Value, linea);
+        Assert.IsEmpty(cut.FindAll(".sb-pending"));
     }
 
     [TestMethod]
-    [Description("Issue #42, UI-016 y FM-006: con frontmatter inválido la tarjeta lista sus errores y dice que no hay tipo")]
-    public void Ui016_ConFrontmatterInvalidoLaTarjetaListaLosErrores()
+    [Description("Issue #108, UI-069 y FM-006: con frontmatter inválido la vista lista sus errores antes del contenido y dice que no hay tipo")]
+    public void Ui069_ConFrontmatterInvalidoLosErroresVanAntesDelContenido()
     {
-        Preparar();
-        var cut = Render<PageMetadataCard>(p => p.Add(c => c.Metadata, Metadata(type: null, errors: ["type: valor no válido", "title: obligatorio"])));
-        var errores = cut.FindAll(".alert li").Select(li => li.TextContent).ToArray();
-        CollectionAssert.AreEqual(new[] { "type: valor no válido", "title: obligatorio" }, errores);
-        StringAssert.Contains(cut.Find(".alert").TextContent, Textos["Reading_Meta_Invalid"].Value);
-        Assert.AreEqual(Textos["Reading_Meta_NoType"].Value, cut.FindAll("dt").Single(dt => dt.TextContent == Textos["Reading_Meta_Type"].Value).NextElementSibling!.TextContent.Trim());
+        Preparar(s_syntheticRunning);
+        var cut = Pagina("personal", "averiada");
+        var snapshot = s_syntheticRunning.Content.Read();
+        var esperados = PageReading.Build(snapshot, snapshot.Find("personal")!, snapshot.Catalog(snapshot.Find("personal")!).Find("averiada")!,
+            new HashSet<string>(), key => key).Metadata.Errors;
+        Assert.IsNotEmpty(esperados);
+        CollectionAssert.AreEqual(esperados.ToArray(), cut.FindAll("[data-sb=page-errors] li").Select(li => li.TextContent).ToArray());
+        StringAssert.Contains(cut.Find("[data-sb=page-errors]").TextContent, Textos["Reading_Meta_Invalid"].Value);
+        StringAssert.Contains(cut.Find("[data-sb=byline]").TextContent, Textos["Reading_Meta_NoType"].Value);
+        AssertEnOrden(cut, "h1", "[data-sb=byline]", "[data-sb=page-errors]", "article");
+        // Control positivo: una página válida no tiene el aviso.
+        Assert.IsEmpty(Pagina("personal", "nota-a").FindAll("[data-sb=page-errors]"));
     }
 
     [TestMethod]
@@ -373,37 +388,41 @@ public sealed class WebReadingTests : BunitContext
     public void Ui016_UnEnlaceDeMetadatosRotoSeMarcaYNoNavegaYLosCamposVaciosNoSeMuestran()
     {
         Preparar();
-        var cut = Render<PageMetadataCard>(p => p.Add(c => c.Metadata, Metadata(summary: null, tags: [],
-            sources: [new("falsa", null, true)], basedOn: [new("fantasma", null, true)])));
-        var roto = cut.FindAll("span.sb-broken");
-        Assert.AreEqual(2, roto.Count);
-        Assert.IsTrue(roto.All(item => item.QuerySelector(".sb-mark")!.TextContent == "⚠" && item.QuerySelector(".visually-hidden")!.TextContent.Contains(Textos["Reading_Broken"].Value)));
-        Assert.IsEmpty(cut.FindAll("dd a"), "Un enlace roto no navega.");
-        Assert.IsEmpty(cut.FindAll("dt").Where(dt => dt.TextContent is var texto && (texto == Textos["Reading_Meta_Summary"].Value || texto == Textos["Reading_Meta_Tags"].Value)));
+        var metadata = Metadata(tags: [], sources: [new("falsa", null, true)], basedOn: [new("fantasma", null, true)]);
+        var fuentes = Render<PageSources>(p => p.Add(c => c.Metadata, metadata));
+        var ficha = Render<PageDetails>(p => p.Add(c => c.Metadata, metadata).Add(c => c.Path, "wiki/a.md"));
+        var rotos = fuentes.FindAll("span.sb-broken").Concat(ficha.FindAll("span.sb-broken")).ToArray();
+        Assert.HasCount(2, rotos);
+        Assert.IsTrue(rotos.All(item => item.QuerySelector(".sb-mark")!.TextContent == "⚠" && item.QuerySelector(".visually-hidden")!.TextContent.Contains(Textos["Reading_Broken"].Value)));
+        Assert.IsEmpty(fuentes.FindAll("a"), "Un enlace roto no navega.");
+        Assert.IsEmpty(ficha.FindAll("a"), "Un enlace roto no navega.");
+        Assert.IsEmpty(ficha.FindAll("dt").Where(dt => dt.TextContent is var texto && (texto == Textos["Reading_Meta_Tags"].Value || texto == Textos["Reading_Meta_Created"].Value)));
     }
 
-    // ---------- UI-020: PageBacklinksCard ----------
+    // ---------- UI-020 y UI-070: PageBacklinks ----------
 
     [TestMethod]
-    [Description("Issue #42, UI-020: los enlaces entrantes se agrupan por vault y clase en un ListGroup con el título de cada origen")]
-    public void Ui020_LaTarjetaAgrupaLosEnlacesEntrantesPorVaultYClase()
+    [Description("Issue #42 y #108, UI-020 y UI-070: los enlaces entrantes se agrupan por vault y clase, con el título de cada origen y un párrafo por contexto")]
+    public void Ui020_LosEnlacesEntrantesSeAgrupanPorVaultYClaseConSuContexto()
     {
         Preparar();
         BacklinkGroup[] grupos =
         [
-            new("personal", ReferenceKind.Wikilink, [new("personal", "a", "Página A", "/vault/personal/page/a"), new("personal", "b", "Página B", "/vault/personal/page/b")]),
-            new("personal", ReferenceKind.BasedOn, [new("personal", "c", "Página C", "/vault/personal/page/c")]),
+            new("personal", ReferenceKind.Wikilink, [new("personal", "a", "Página A", "/vault/personal/page/a", ["Uno <b>.", "Dos."]), new("personal", "b", "Página B", "/vault/personal/page/b", ["Tres."])]),
+            new("personal", ReferenceKind.BasedOn, [new("personal", "c", "Página C", "/vault/personal/page/c", [])]),
             new("vecino", ReferenceKind.Wikilink, [new("vecino", "d", "Page D", "/vault/vecino/page/d")])
         ];
-        var cut = Render<PageBacklinksCard>(p => p.Add(c => c.Groups, grupos));
-        CollectionAssert.AreEqual(new[] { "personal", "vecino" }, cut.FindAll("h3").Select(h => h.TextContent).ToArray());
+        var cut = Render<PageBacklinks>(p => p.Add(c => c.Groups, grupos));
+        CollectionAssert.AreEqual(new[] { "personal", "vecino" }, cut.FindAll("h4").Select(h => h.TextContent).ToArray());
         CollectionAssert.AreEqual(new[] { Textos["Reading_Backlinks_Wikilink"].Value, Textos["Reading_Backlinks_BasedOn"].Value, Textos["Reading_Backlinks_Wikilink"].Value },
-            cut.FindAll("h4").Select(h => h.TextContent).ToArray());
-        var enlaces = cut.FindAll(".list-group a.list-group-item");
+            cut.FindAll("h5").Select(h => h.TextContent).ToArray());
+        var enlaces = cut.FindAll("li > a");
         CollectionAssert.AreEqual(new[] { "Página A", "Página B", "Página C", "Page D" }, enlaces.Select(a => a.TextContent).ToArray());
         CollectionAssert.AreEqual(new[] { "/vault/personal/page/a", "/vault/personal/page/b", "/vault/personal/page/c", "/vault/vecino/page/d" },
             enlaces.Select(a => a.GetAttribute("href")!).ToArray());
-        Assert.IsEmpty(cut.FindAll("p"), "Con entrantes no se muestra el aviso de vacío.");
+        CollectionAssert.AreEqual(new[] { "Uno <b>.|Dos.", "Tres.", "", "" },
+            cut.FindAll("li").Select(li => string.Join('|', li.QuerySelectorAll("p").Select(p => p.TextContent))).ToArray());
+        Assert.IsEmpty(cut.FindAll("b"), "El contexto es texto, no marcado.");
     }
 
     [TestMethod]
@@ -411,7 +430,7 @@ public sealed class WebReadingTests : BunitContext
     public void Ui020_SinEnlacesEntrantesSeDiceQueNoHay()
     {
         Preparar();
-        var cut = Render<PageBacklinksCard>(p => p.Add(c => c.Groups, []));
+        var cut = Render<PageBacklinks>(p => p.Add(c => c.Groups, []));
         Assert.AreEqual(Textos["Reading_Backlinks_None"].Value, cut.Find("p").TextContent);
         Assert.IsEmpty(cut.FindAll("a"));
     }
@@ -545,28 +564,117 @@ public sealed class WebReadingTests : BunitContext
         Assert.IsNull(nada);
     }
 
+    /// <summary>Comprueba que los elementos aparecen en el documento en el orden indicado.</summary>
+    private static void AssertEnOrden(IRenderedComponent<VaultView> cut, params string[] selectores)
+    {
+        var todos = cut.Find(".sb-reader-main").QuerySelectorAll("*").ToList();
+        var posiciones = selectores.Select(selector =>
+        {
+            var elemento = cut.Find(".sb-reader-main").QuerySelector(selector);
+            Assert.IsNotNull(elemento, selector);
+            return todos.IndexOf(elemento);
+        }).ToArray();
+        CollectionAssert.AreEqual(posiciones.Order().ToArray(), posiciones,
+            "Orden en el documento: " + string.Join(", ", selectores.Zip(posiciones, (selector, posicion) => $"{selector}={posicion}")));
+    }
+
     [TestMethod]
-    [Description("Issue #42, UI-016, UI-020 y UI-015: la vista de una página muestra metadatos, enlaces entrantes, índice de encabezados y botón de edición")]
-    public void Ui020_LaVistaMuestraMetadatosEnlacesEntrantesIndiceYEdicion()
+    [Description("Issue #42 y #108, UI-015, UI-016, UI-020 y UI-069: título y resumen, línea de datos, índice plegado, contenido, fuentes, conexiones y ficha, en ese orden y con todos los metadatos")]
+    public void Ui069_LaVistaPresentaLaPaginaEnSuOrdenConTodosSusDatos()
     {
         Preparar(s_syntheticRunning);
         var cut = Pagina("personal", "nota-a");
         Assert.AreEqual("Nota A", cut.Find("h1").TextContent);
         Assert.AreEqual("/editar/personal/nota-a", cut.Find("a.btn[href^='/editar']").GetAttribute("href"));
-        var lateral = cut.Find("aside");
-        Assert.AreEqual(Textos["Reading_Side"].Value, lateral.GetAttribute("aria-label"));
-        // Metadatos y enlaces entrantes de todos los vaults.
-        StringAssert.Contains(lateral.TextContent, "Resumen de la nota A.");
-        CollectionAssert.AreEqual(new[] { "personal", "vecino" }, lateral.QuerySelectorAll("h3").Select(h => h.TextContent).Distinct().ToArray());
-        Assert.IsNotNull(lateral.QuerySelector("a[href='/vault/vecino/page/enlaza-dos-veces']"));
-        Assert.IsNull(lateral.QuerySelector("a[href='/vault/personal/page/nota-a']"), "La propia página no es un enlace entrante.");
-        // Índice con los encabezados (anclas con prefijo sec-).
-        var indice = lateral.QuerySelectorAll("nav.p4b-toc a").Select(a => a.GetAttribute("href")!).ToArray();
-        CollectionAssert.AreEqual(new[] { "#sec-nota-a", "#sec-sección-uno", "#sec-sección-dos" }, indice.Select(Uri.UnescapeDataString).ToArray());
-        Assert.IsTrue(cut.FindAll("article [id]").Select(e => e.Id).Where(id => id!.StartsWith("sec-")).Count() >= 3);
+        AssertEnOrden(cut, "h1", "[data-sb=byline]", "details.sb-toc-folded", "article", "[data-sb=page-sources]",
+            "[data-sb=page-connections]", "[data-sb=page-details]");
+        // Resumen con el título, antes de la línea de datos.
+        var todo = cut.Find(".sb-reader-main").TextContent;
+        Assert.IsGreaterThanOrEqualTo(0, todo.IndexOf("Resumen de la nota A.", StringComparison.Ordinal));
+        Assert.IsLessThan(todo.IndexOf(Textos["Reading_Type_Concept"].Value, StringComparison.Ordinal),
+            todo.IndexOf("Resumen de la nota A.", StringComparison.Ordinal));
+        var linea = cut.Find("[data-sb=byline]");
+        StringAssert.Contains(linea.TextContent, Textos["Reading_Type_Concept"].Value);
+        StringAssert.Contains(linea.TextContent, Textos["Reading_Meta_Updated"].Value);
+        StringAssert.Contains(linea.TextContent, Textos["Reading_Actor_Owner"].Value);
+        Assert.IsNotNull(linea.QuerySelector("time"));
+        Assert.IsNotNull(cut.Find("[data-sb=page-sources] a[href='/fuentes/personal/manual']"));
+        var ficha = cut.Find("[data-sb=page-details]");
+        CollectionAssert.AreEqual(new[] { "Reading_Meta_Language", "Reading_Meta_Tags", "Reading_Meta_BasedOn", "Reading_Meta_Created", "Reading_Meta_Path" }
+            .Select(clave => Textos[clave].Value).ToArray(), ficha.QuerySelectorAll("dt").Select(dt => dt.TextContent).ToArray());
+        Assert.IsNotNull(ficha.QuerySelector("a[href='/vault/personal/page/base']"));
+        Assert.AreEqual(s_syntheticRunning.Content.Read().Catalog(s_syntheticRunning.Content.Read().Find("personal")!).Find("nota-a")!.Path,
+            ficha.QuerySelector("code")!.TextContent);
+        // Enlaces entrantes de todos los vaults, con su contexto.
+        var conexiones = cut.Find("[data-sb=page-connections]");
+        CollectionAssert.AreEqual(new[] { "personal", "vecino" }, conexiones.QuerySelectorAll("[data-sb=backlinks] h4").Select(h => h.TextContent).ToArray());
+        Assert.IsNotNull(conexiones.QuerySelector("[data-sb=backlinks] a[href='/vault/vecino/page/enlaza-dos-veces']"));
+        Assert.IsNull(conexiones.QuerySelector("[data-sb=backlinks] a[href='/vault/personal/page/nota-a']"), "La propia página no es un enlace entrante.");
+        Assert.IsNotEmpty(conexiones.QuerySelectorAll("[data-sb=backlinks] li p"));
+        Assert.IsEmpty(cut.FindAll("aside"), "Ya no hay columna de metadatos.");
         // El área de lectura tiene el idioma de la página.
         Assert.AreEqual("es", cut.Find("article").GetAttribute("lang"));
         Assert.AreEqual("en", Pagina("vecino", "guia-vecino").Find("article").GetAttribute("lang"));
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-069 y UI-021: la acción de marcar como revisada va en la línea de datos solo si no está revisada; una página de fuente lista su source")]
+    public void Ui069_LaAccionDeRevisarVaEnLaLineaYLaPaginaDeFuenteListaSuSource()
+    {
+        Preparar(s_syntheticRunning);
+        var sinRevisar = Pagina("personal", "escrita-por-agente");
+        Assert.IsNotNull(sinRevisar.Find("[data-sb=byline] [data-sb=mark-reviewed]"));
+        StringAssert.Contains(sinRevisar.Find("[data-sb=byline]").TextContent, Textos["Reading_Unreviewed"].Value);
+        Assert.IsEmpty(sinRevisar.FindAll("[data-sb=page-sources]"), "Sin fuentes no hay sección.");
+        Assert.IsEmpty(Pagina("personal", "escrita-por-propietario").FindAll("[data-sb=mark-reviewed]"));
+        Assert.IsNotNull(Pagina("personal", "manual-resumen").Find("[data-sb=page-sources] a[href='/fuentes/personal/manual']"));
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-068: el índice lista solo los encabezados de nivel 2 y 3, plegado antes del artículo y al lado; con menos de dos no hay índice")]
+    public async Task Ui068_ElIndiceTieneLosNivelesDosYTresYSoloApareceConDos()
+    {
+        using var mundo = ReadingWorld.CreateLecture();
+        await using var instalacion = await RunningInstallation.StartAsync(mundo);
+        Preparar(instalacion);
+        var cut = Pagina("personal", "indice-niveles");
+        var esperadas = new[] { "#sec-dos", "#sec-tres", "#sec-otra-de-dos" };
+        string[] Anclas(string selector) => [.. cut.FindAll(selector + " nav.p4b-toc a").Select(a => Uri.UnescapeDataString(a.GetAttribute("href")!))];
+        CollectionAssert.AreEqual(esperadas, Anclas("details.sb-toc-folded"));
+        CollectionAssert.AreEqual(esperadas, Anclas(".sb-reader-rail"));
+        Assert.IsFalse(cut.Find("details.sb-toc-folded").HasAttribute("open"), "Empieza plegado.");
+        AssertEnOrden(cut, "details.sb-toc-folded", "article");
+        Assert.IsTrue(esperadas.All(ancla => cut.FindAll("article [id]").Any(e => "#" + e.Id == ancla)), "Cada entrada lleva a su encabezado.");
+
+        var uno = Pagina("personal", "indice-uno");
+        Assert.IsNotEmpty(uno.FindAll("article h2"));
+        Assert.IsEmpty(uno.FindAll("details.sb-toc-folded, .sb-reader-rail, nav.p4b-toc"));
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-063: cada página del vault de ejemplo enlaza la anterior y la siguiente de su carpeta, en el orden del árbol")]
+    public void Ui063_CadaPaginaEnlazaLaAnteriorYLaSiguienteDeSuCarpeta()
+    {
+        Preparar(s_demoRunning);
+        var snapshot = s_demoRunning.Content.Read();
+        IEnumerable<CatalogNode[]> Carpetas(IReadOnlyList<CatalogNode> nodos) =>
+            nodos.Where(nodo => nodo.IsFolder).SelectMany(nodo => Carpetas(nodo.Children))
+                .Prepend([.. nodos.Where(nodo => !nodo.IsFolder)]);
+        var comprobadas = 0;
+        foreach (var carpeta in Carpetas(snapshot.Tree(snapshot.Find("demo")!)))
+        {
+            for (var indice = 0; indice < carpeta.Length; indice++)
+            {
+                var cut = Pagina("demo", carpeta[indice].Slug!);
+                Assert.AreEqual(indice > 0 ? carpeta[indice - 1].Href : null,
+                    cut.FindAll("[data-sb=siblings] a[rel=prev]").SingleOrDefault()?.GetAttribute("href"), carpeta[indice].Slug);
+                Assert.AreEqual(indice < carpeta.Length - 1 ? carpeta[indice + 1].Href : null,
+                    cut.FindAll("[data-sb=siblings] a[rel=next]").SingleOrDefault()?.GetAttribute("href"), carpeta[indice].Slug);
+                Assert.HasCount(carpeta.Length > 1 ? 1 : 0, cut.FindAll("[data-sb=siblings]"), carpeta[indice].Slug);
+                comprobadas++;
+            }
+        }
+        Assert.AreEqual(19, comprobadas);
     }
 
     [TestMethod]
@@ -630,7 +738,8 @@ public sealed class WebReadingTests : BunitContext
             cut.WaitForAssertion(() => Assert.AreEqual(esperados, cut.FindAll("article figure.sb-diagram").Count, $"{pagina.Slug}: diagramas dibujados"));
             Assert.IsEmpty(cut.FindAll(".alert"), $"{pagina.Slug}: no debe haber avisos de error");
             Assert.AreEqual(pagina.Frontmatter.Title, cut.Find("h1").TextContent, pagina.Slug);
-            Assert.IsNotEmpty(cut.FindAll("aside .card"), $"{pagina.Slug}: metadatos");
+            Assert.IsNotEmpty(cut.FindAll("[data-sb=byline]"), $"{pagina.Slug}: línea de datos");
+            Assert.IsNotEmpty(cut.FindAll("[data-sb=page-details] dl.sb-meta"), $"{pagina.Slug}: ficha");
             var prosa = string.Concat(cut.FindAll("article > .p4b-prose").Select(item =>
             {
                 // El texto de una cita renderizada lleva corchetes alrededor del enlace: se descartan para buscar sintaxis cruda.
@@ -837,21 +946,27 @@ public sealed class WebReadingTests : BunitContext
     // ---------- UI-027: grafo local ----------
 
     [TestMethod]
-    [Description("Issue #47, UI-027: la página ofrece su grafo con una lista equivalente de enlaces, se amplía a 2 saltos y pulsar un nodo lleva a su vista")]
+    [Description("Issue #47 y #108, UI-027 y UI-071: a 1 salto la página ofrece el mapa con una lista equivalente de enlaces; a 2, el grafo, donde pulsar un nodo lleva a su vista; y se vuelve al mapa")]
     public async Task Ui027_LaPaginaOfreceSuGrafoLocal()
     {
         Preparar(s_syntheticRunning, new ShellVault("personal", "Personal"), new ShellVault("vecino", "Vecino"));
         var cut = Pagina("personal", "nota-a");
-        var tarjeta = cut.FindComponent<LocalGraphCard>();
-        var grafico = tarjeta.FindComponent<EChart>();
-        StringAssert.Contains(grafico.Instance.AriaLabel, "Nota A");
+        var tarjeta = cut.FindComponent<LocalGraphView>();
+        Assert.IsEmpty(tarjeta.FindComponents<EChart>());
+        StringAssert.Contains(tarjeta.Find("[data-sb=map] svg").GetAttribute("aria-label"), "Nota A");
+        CollectionAssert.Contains(tarjeta.FindAll("[data-side=out] a").Select(a => a.GetAttribute("href")).ToArray(), ShellRoutes.VaultPage("personal", "base"));
+        CollectionAssert.Contains(tarjeta.FindAll("[data-side=out] a").Select(a => a.GetAttribute("href")).ToArray(), ShellRoutes.Source("personal", "manual"));
+        CollectionAssert.Contains(tarjeta.FindAll("[data-side=in] a").Select(a => a.GetAttribute("href")).ToArray(), ShellRoutes.VaultPage("vecino", "enlaza-dos-veces"));
         var enlaces = tarjeta.FindAll("details a").Select(enlace => enlace.GetAttribute("href")).ToArray();
         CollectionAssert.Contains(enlaces, ShellRoutes.VaultPage("personal", "base"));
         CollectionAssert.Contains(enlaces, ShellRoutes.Source("personal", "manual"));
 
-        var antes = grafico.Instance.Options;
-        tarjeta.FindAll("button").Single(boton => boton.TextContent.Trim() == Textos["Reading_Graph_Hops_2"].Value).Click();
-        Assert.AreNotSame(antes, grafico.Instance.Options);
+        void Saltos(int saltos) => tarjeta.FindAll("button")
+            .Single(boton => boton.TextContent.Trim() == Textos["Reading_Graph_Hops_" + saltos].Value).Click();
+        Saltos(2);
+        var grafico = tarjeta.FindComponent<EChart>();
+        StringAssert.Contains(grafico.Instance.AriaLabel, "Nota A");
+        Assert.IsEmpty(tarjeta.FindAll("[data-sb=map]"));
         Assert.IsGreaterThan(enlaces.Length, tarjeta.FindAll("details a").Count);
         Assert.AreEqual("true", tarjeta.FindAll("button").Last().GetAttribute("aria-pressed"));
 
@@ -867,9 +982,117 @@ public sealed class WebReadingTests : BunitContext
         await Pulsar("node");
         StringAssert.EndsWith(navegacion.Uri, ShellRoutes.Source("personal", "manual"));
 
+        Saltos(1);
+        Assert.IsEmpty(tarjeta.FindComponents<EChart>());
+        Assert.HasCount(1, tarjeta.FindAll("[data-sb=map]"));
+
+        Saltos(2);
         tarjeta.Render(p => p.Add(c => c.Vault, "personal").Add(c => c.Slug, "base"));
         Assert.AreEqual("true", tarjeta.FindAll("button").First().GetAttribute("aria-pressed"), "Otra página empieza a 1 salto.");
-        StringAssert.Contains(grafico.Instance.AriaLabel, "«Base»");
+        StringAssert.Contains(tarjeta.Find("[data-sb=map] svg").GetAttribute("aria-label"), "«Base»");
+    }
+
+    private static Connection[] Lado(string prefijo, int numero, params GraphEdgeKind[] clases) =>
+        [.. Enumerable.Range(0, numero).Select(indice => new Connection(
+            new GraphNode($"{prefijo}{indice}", $"{prefijo} {indice}", false, PageType.Concept, $"/vault/v/page/{prefijo}{indice}", 1),
+            clases.Length == 0 ? [GraphEdgeKind.Link] : clases))];
+
+    [TestMethod]
+    [Description("Issue #108, UI-071 y UI-027: el mapa separa los dos lados, repite el nodo que está en ambos, distingue fuentes de páginas, da el tipo y dibuja una línea por clase de referencia")]
+    public void Ui071_ElMapaSeparaLosDosLadosYDistingueClasesYFuentes()
+    {
+        Preparar();
+        var ambas = new GraphNode("n1", "Ambas", false, PageType.Entity, "/vault/v/page/ambas", 1);
+        var fuente = new GraphNode("n2", "manual", true, null, "/fuentes/v/manual", 1);
+        var cut = Render<ConnectionMapView>(p => p.Add(c => c.Title, "Centro").Add(c => c.Map, new ConnectionMap(
+            [new(ambas, [GraphEdgeKind.Link, GraphEdgeKind.BasedOn])], [new(ambas, [GraphEdgeKind.Link]), new(fuente, [GraphEdgeKind.Citation])])));
+        CollectionAssert.AreEqual(new[] { "/vault/v/page/ambas" }, cut.FindAll("[data-side=in] a").Select(a => a.GetAttribute("href")!).ToArray());
+        CollectionAssert.AreEqual(new[] { "/vault/v/page/ambas", "/fuentes/v/manual" }, cut.FindAll("[data-side=out] a").Select(a => a.GetAttribute("href")!).ToArray());
+        CollectionAssert.AreEquivalent(new[] { "sb-map-line sb-map-link", "sb-map-line sb-map-basedon" },
+            cut.FindAll("[data-side=in] path").Select(path => path.GetAttribute("class")!).ToArray());
+        Assert.HasCount(1, cut.FindAll("[data-side=out] path.sb-map-citation"));
+        Assert.HasCount(1, cut.FindAll("[data-side=out] rect.sb-map-source"));
+        Assert.HasCount(1, cut.FindAll("[data-side=out] circle.sb-map-page"));
+        var etiqueta = cut.Find("[data-side=in] a").GetAttribute("aria-label")!;
+        StringAssert.Contains(etiqueta, "Ambas");
+        StringAssert.Contains(etiqueta, Textos["Reading_Type_Entity"].Value);
+        StringAssert.Contains(etiqueta, Textos["Reading_Graph_Link"].Value);
+        StringAssert.Contains(etiqueta, Textos["Reading_Graph_BasedOn"].Value);
+        Assert.AreEqual(string.Format(Textos["Reading_Map_Label"].Value, "Centro", 1, 2), cut.Find("svg").GetAttribute("aria-label"));
+        Assert.IsEmpty(cut.FindAll("[data-sb=map-all]"));
+
+        var vacio = Render<ConnectionMapView>(p => p.Add(c => c.Title, "Centro").Add(c => c.Map, new ConnectionMap(Lado("a", 1), [])));
+        StringAssert.Contains(vacio.Find("[data-side=out]").TextContent, Textos["Reading_Map_Empty"].Value);
+        Assert.DoesNotContain(Textos["Reading_Map_Empty"].Value, vacio.Find("[data-side=in]").TextContent);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-071: con más de 12 conexiones en un lado se muestran 12 y un botón alterna entre todas y menos")]
+    [DataRow(12, false)]
+    [DataRow(13, true)]
+    [DataRow(30, true)]
+    public void Ui071_ConMuchasConexionesSePuedenMostrarTodas(int numero, bool limitado)
+    {
+        Preparar();
+        var cut = Render<ConnectionMapView>(p => p.Add(c => c.Title, "Centro").Add(c => c.Map, new ConnectionMap(Lado("e", numero), Lado("s", 2))));
+        Assert.HasCount(Math.Min(numero, 12), cut.FindAll("[data-side=in] a"));
+        Assert.HasCount(limitado ? 1 : 0, cut.FindAll("[data-sb=map-all]"));
+        if (limitado)
+        {
+            string Boton() => cut.Find("[data-sb=map-all]").TextContent.Trim();
+            Assert.AreEqual(Textos["Reading_Map_All"].Value, Boton());
+            cut.Find("[data-sb=map-all]").Click();
+            Assert.HasCount(numero, cut.FindAll("[data-side=in] a"));
+            Assert.HasCount(2, cut.FindAll("[data-side=out] a"));
+            Assert.AreEqual(Textos["Reading_Map_Less"].Value, Boton());
+            cut.Find("[data-sb=map-all]").Click();
+            Assert.HasCount(12, cut.FindAll("[data-side=in] a"));
+            Assert.AreEqual(Textos["Reading_Map_All"].Value, Boton());
+        }
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-071: los títulos largos se recortan (las mayúsculas ocupan más) con el completo en title; un nodo de otro vault lo nombra en la línea del tipo y no en el título")]
+    public void Ui071_LosTitulosSeRecortanYElVaultAjenoVaConElTipo()
+    {
+        Preparar();
+        GraphNode Nodo(string id, string titulo, string? vault = null) =>
+            new(id, vault is null ? titulo : $"{titulo} ({vault})", false, PageType.Concept, "/vault/v/page/" + id, 1, OtherVault: vault);
+        var minusculas = new string('a', 60);
+        var mayusculas = new string('A', 60);
+        var cut = Render<ConnectionMapView>(p => p.Add(c => c.Title, "Centro").Add(c => c.Map, new ConnectionMap(
+            [new(Nodo("1", minusculas), [GraphEdgeKind.Link]), new(Nodo("2", mayusculas), [GraphEdgeKind.Link])],
+            [new(Nodo("3", "Ajena", "vecino"), [GraphEdgeKind.Link]), new(Nodo("4", "Corta"), [GraphEdgeKind.Link])])));
+        var entrantes = cut.FindAll("[data-side=in] a");
+        var titulos = entrantes.Select(a => a.QuerySelector("text")!.TextContent).ToArray();
+        Assert.IsTrue(titulos.All(titulo => titulo.EndsWith('…') && titulo.Length < 30), string.Join(" | ", titulos));
+        Assert.IsLessThan(titulos[0].Length, titulos[1].Length);
+        CollectionAssert.AreEqual(new[] { minusculas, mayusculas }, entrantes.Select(a => a.QuerySelector("title")!.TextContent).ToArray());
+        var salientes = cut.FindAll("[data-side=out] a").Select(a => a.QuerySelectorAll("text").Select(t => t.TextContent).ToArray()).ToArray();
+        CollectionAssert.AreEqual(new[] { "Ajena", $"{Textos["Reading_Type_Concept"].Value} · vecino" }, salientes[0]);
+        CollectionAssert.AreEqual(new[] { "Corta", Textos["Reading_Type_Concept"].Value }, salientes[1]);
+        Assert.AreEqual("Ajena (vecino)", cut.Find("[data-side=out] a title").TextContent);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070 y UI-071: dos páginas con el mismo slug basadas en otra no impiden abrirla, y al pasar entre dos páginas del mismo título el mapa vuelve a empezar plegado")]
+    public async Task Ui071_SlugsRepetidosYTitulosRepetidos()
+    {
+        using var mundo = ReadingWorld.CreateLecture();
+        await using var instalacion = await RunningInstallation.StartAsync(mundo);
+        Preparar(instalacion);
+        var doble = Pagina("personal", "doble-slug");
+        Assert.AreEqual("Doble slug", doble.Find("h1").TextContent);
+        // Las dos entradas salen. Con un slug repetido no se puede elegir su título (UI-020) y se muestra el slug.
+        Assert.HasCount(2, doble.FindAll("[data-sb=backlinks] li a"));
+
+        var tarjeta = Pagina("personal", "gemela-a").FindComponent<LocalGraphView>();
+        Assert.HasCount(12, tarjeta.FindAll("[data-side=in] a"));
+        tarjeta.Find("[data-sb=map-all]").Click();
+        Assert.HasCount(13, tarjeta.FindAll("[data-side=in] a"));
+        tarjeta.Render(p => p.Add(c => c.Vault, "personal").Add(c => c.Slug, "gemela-b"));
+        Assert.HasCount(12, tarjeta.FindAll("[data-side=in] a"));
+        Assert.AreEqual(Textos["Reading_Map_All"].Value, tarjeta.Find("[data-sb=map-all]").TextContent.Trim());
     }
 
     [TestMethod]
@@ -877,9 +1100,10 @@ public sealed class WebReadingTests : BunitContext
     public void Ui027_UnaPaginaSinReferenciasNoDibujaElGrafo()
     {
         Preparar(s_syntheticRunning, new ShellVault("personal", "Personal"));
-        var tarjeta = Pagina("personal", "huerfana").FindComponent<LocalGraphCard>();
+        var tarjeta = Pagina("personal", "huerfana").FindComponent<LocalGraphView>();
         StringAssert.Contains(tarjeta.Markup, Textos["Reading_Graph_None"].Value);
         Assert.IsEmpty(tarjeta.FindComponents<EChart>());
+        Assert.IsEmpty(tarjeta.FindAll("[data-sb=map]"));
     }
 
     [TestMethod]
@@ -890,5 +1114,6 @@ public sealed class WebReadingTests : BunitContext
         var cut = Pagina("personal", "nota-a");
         Assert.IsNotNull(cut.Find("[data-sb=rename]"));
         Assert.IsNotNull(cut.Find("[data-sb=delete]"));
+        Assert.IsNotNull(cut.Find("[data-sb=history]"));
     }
 }
