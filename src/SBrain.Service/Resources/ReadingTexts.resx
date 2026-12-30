@@ -67,15 +67,18 @@
   <data name="Reading_Op_rename" xml:space="preserve"><value>Renombrado</value></data>
   <data name="Reading_Op_delete" xml:space="preserve"><value>Borrado</value></data>
   <data name="Reading_Home_Subtitle" xml:space="preserve"><value>Vault «{0}» · idioma {1}</value></data>
+  <data name="Reading_Home_Continue" xml:space="preserve"><value>Seguir con «{0}»</value></data>
+  <data name="Reading_Home_Entry" xml:space="preserve"><value>Página de entrada</value></data>
+  <data name="Reading_Home_Pending" xml:space="preserve"><value>Por atender</value></data>
+  <data name="Reading_Home_NoFolder" xml:space="preserve"><value>Sin carpeta</value></data>
+  <data name="Reading_Home_NoPages" xml:space="preserve"><value>El vault todavía no tiene páginas.</value></data>
   <data name="Reading_Home_Pages" xml:space="preserve"><value>Páginas</value></data>
   <data name="Reading_Home_OpenIndex" xml:space="preserve"><value>Ver el catálogo</value></data>
   <data name="Reading_Home_PendingSources" xml:space="preserve"><value>Fuentes pendientes de ingerir</value></data>
-  <data name="Reading_Home_OpenSources" xml:space="preserve"><value>Ver las fuentes</value></data>
   <data name="Reading_Home_Findings" xml:space="preserve"><value>Hallazgos del lint</value></data>
   <data name="Reading_Home_NoLint" xml:space="preserve"><value>El lint todavía no ha producido resultados.</value></data>
   <data name="Reading_Home_NoFindings" xml:space="preserve"><value>Sin hallazgos.</value></data>
   <data name="Reading_Home_Proposals" xml:space="preserve"><value>Propuestas pendientes</value></data>
-  <data name="Reading_Home_OpenProposals" xml:space="preserve"><value>Ver propuestas</value></data>
   <data name="Reading_Home_Latest" xml:space="preserve"><value>Últimas entradas de la cronología</value></data>
   <data name="Reading_Home_OpenTimeline" xml:space="preserve"><value>Ver la cronología completa</value></data>
   <data name="Reading_Severity_error" xml:space="preserve"><value>Errores</value></data>
@@ -104,7 +107,6 @@
   <data name="Reading_Severity_One_warning" xml:space="preserve"><value>Aviso</value></data>
   <data name="Reading_Severity_One_info" xml:space="preserve"><value>Informativo</value></data>
   <data name="Reading_Home_OpenLint" xml:space="preserve"><value>Ver los hallazgos</value></data>
-  <data name="Reading_Home_OpenUnreviewed" xml:space="preserve"><value>Ver las páginas sin revisar</value></data>
   <data name="Reading_Home_LastClose" xml:space="preserve"><value>Último lint semántico: {0}</value></data>
   <data name="Reading_Home_NeverClosed" xml:space="preserve"><value>Aún no se ha cerrado ningún lint semántico.</value></data>
   <data name="Review_Mark" xml:space="preserve"><value>Marcar como revisada</value></data>

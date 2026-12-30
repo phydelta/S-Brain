@@ -2,116 +2,141 @@
 @attribute [Authorize]
 @inject ServiceContent Content
 @inject VaultInstallation Installation
+@inject RecentPages Recent
 @inject IStringLocalizer<ReadingTexts> Text
 @inject IStringLocalizer<EditingTexts> EditText
 @inject NewPageLauncher NewPage
 
-@* Inicio de un vault (UI-013): título, idioma, páginas, fuentes pendientes, páginas no revisadas,
-   hallazgos y último lint semántico cerrado, propuestas pendientes y últimas entradas de la cronología. *@
-<ViewHeader Title="@(_home?.Title ?? _vaultName)" Subtitle="@Subtitle">
-    <Actions>
-        @if (_home is not null)
-        {
-            <Button OnClick="() => NewPage.OpenAsync(_vaultName)">@EditText["New_Button"]</Button>
-        }
-    </Actions>
-</ViewHeader>
+@* Portada de un vault. UI-013: título, idioma, páginas, fuentes pendientes, páginas no revisadas, hallazgos y último lint
+   semántico cerrado, propuestas pendientes y últimas entradas de la cronología. UI-072: página de entrada, seguir con la
+   última página vista y páginas por carpeta. *@
 @if (_home is null)
 {
+    <ViewHeader Title="@_vaultName" />
     <Alert Color="Color.Warning" HeadingLevel="2">
-<HeadingContent>@Text["Reading_Vault_NotFound"]</HeadingContent>
-<ChildContent>
-        <a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a>
-    </ChildContent>
-</Alert>
+        <HeadingContent>@Text["Reading_Vault_NotFound"]</HeadingContent>
+        <ChildContent><a href="@ShellRoutes.Home">@Text["Reading_NotFound_Home"]</a></ChildContent>
+    </Alert>
 }
 else
 {
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-md-6 col-xl-3">
-            <Card Class="h-100"><CardBody>
-                <h2 class="h6">@Text["Reading_Home_Pages"]</h2>
-                <p class="display-6 mb-1">@_home.PageCount</p>
-                <a href="@ShellRoutes.VaultIndex(_vaultName)">@Text["Reading_Home_OpenIndex"]</a>
-            </CardBody></Card>
-        </div>
-        <div class="col-12 col-md-6 col-xl-3">
-            <Card Class="h-100"><CardBody>
-                <h2 class="h6">@Text["Reading_Home_PendingSources"]</h2>
-                <p class="display-6 mb-1">@_home.PendingSources</p>
-                <a href="@ShellRoutes.In(ShellRoutes.Sources, _vaultName)">@Text["Reading_Home_OpenSources"]</a>
-            </CardBody></Card>
-        </div>
-        <div class="col-12 col-md-6 col-xl-3">
-            <Card Class="h-100"><CardBody>
-                <h2 class="h6">@Text["Unreviewed_Title"]</h2>
-                <p class="display-6 mb-1" data-sb="home-unreviewed">@_home.Unreviewed</p>
-                <a href="@ShellRoutes.Unreviewed(_vaultName)">@Text["Reading_Home_OpenUnreviewed"]</a>
-            </CardBody></Card>
-        </div>
-        <div class="col-12 col-md-6 col-xl-3">
-            <Card Class="h-100" data-sb="home-findings"><CardBody>
-                <h2 class="h6">@Text["Reading_Home_Findings"]</h2>
-                @if (_home.Findings is null)
+    <div class="sb-home">
+        <div class="sb-cover" data-sb="home-cover">
+            <ViewHeader Title="@_home.Title" IsContent="true"
+                        Subtitle="@string.Format(Text["Reading_Home_Subtitle"].Value, _home.Name, _home.Language)" />
+            @if (_home.Entry?.Frontmatter.Summary is { Length: > 0 } summary)
+            {
+                <p class="sb-cover-summary" lang="@_home.Entry.Language" data-sb="home-entry-summary">@summary</p>
+            }
+            <div class="sb-cover-links">
+                @if (LastSeen is { } last)
                 {
-                    <p class="mb-0">@Text["Reading_Home_NoLint"]</p>
+                    <a class="btn sb-continue" href="@ShellRoutes.VaultPage(_vaultName, last.Slug)" data-sb="home-continue">@string.Format(Text["Reading_Home_Continue"].Value, TitleOf(last))</a>
                 }
-                else if (_home.Findings.Count == 0)
+                @if (_home.Entry is { } entry)
                 {
-                    <p class="mb-0">@Text["Reading_Home_NoFindings"]</p>
+                    <a class="btn" href="@ShellRoutes.VaultPage(_vaultName, entry.Slug)" data-sb="home-entry">@Text["Reading_Home_Entry"]: @TitleOf(entry)</a>
                 }
-                else
-                {
-                    <ul class="list-unstyled mb-0">
-                        @foreach (var severity in _home.Findings.OrderBy(pair => Severity.OrderOf(pair.Key)))
-                        {
-                            <li>
-                                <Badge Color="@Severity.ColorOf(severity.Key)" Variant="BadgeVariant.Soft">@severity.Value</Badge>
-                                @SeverityLabel(severity.Key)
-                            </li>
-                        }
-                    </ul>
-                }
-                <p class="small my-1" data-sb="home-last-close">
-                    @(_lastClose is { } closed ? string.Format(Text["Reading_Home_LastClose"].Value, SourceRows.Date(closed)) : Text["Reading_Home_NeverClosed"].Value)
-                </p>
-                <a href="@ShellRoutes.Lint(_vaultName)">@Text["Reading_Home_OpenLint"]</a>
-            </CardBody></Card>
+            </div>
         </div>
-        <div class="col-12 col-md-6 col-xl-3">
-            <Card Class="h-100"><CardBody>
-                <h2 class="h6">@Text["Reading_Home_Proposals"]</h2>
-                <p class="display-6 mb-1" data-sb="home-proposals">@_pendingProposals</p>
-                <a href="@ShellRoutes.In(ShellRoutes.Proposals, _vaultName)">@Text["Reading_Home_OpenProposals"]</a>
-            </CardBody></Card>
+        <div class="sb-home-columns">
+            <div>
+                <div class="sb-home-title">
+                    <h2>@Text["Reading_Home_Pages"]: <span data-sb="home-pages">@_home.PageCount</span></h2>
+                    <a href="@ShellRoutes.VaultIndex(_vaultName)">@Text["Reading_Home_OpenIndex"]</a>
+                    <Button Size="Size.Small" OnClick="() => NewPage.OpenAsync(_vaultName)">@EditText["New_Button"]</Button>
+                </div>
+                @if (_home.Folders.Count == 0)
+                {
+                    <p>@Text["Reading_Home_NoPages"]</p>
+                }
+                <div class="sb-folders" data-sb="home-folders">
+                    @foreach (var group in _home.Folders)
+                    {
+                        <div class="sb-folder" @key="group.Folder">
+                            <h3>@(group.Folder.Length == 0 ? Text["Reading_Home_NoFolder"].Value : group.Folder)</h3>
+                            <ul>
+                                @foreach (var node in group.Pages)
+                                {
+                                    <li><a href="@node.Href">@node.Name</a></li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="sb-home-aside">
+                <h2>@Text["Reading_Home_Pending"]</h2>
+                <ul class="sb-todo" data-sb="home-pending">
+                    @Pending("unreviewed", Text["Unreviewed_Title"].Value, _home.Unreviewed, ShellRoutes.Unreviewed(_vaultName))
+                    @Pending("proposals", Text["Reading_Home_Proposals"].Value, _pendingProposals, ShellRoutes.In(ShellRoutes.Proposals, _vaultName))
+                    @Pending("sources", Text["Reading_Home_PendingSources"].Value, _home.PendingSources, ShellRoutes.In(ShellRoutes.Sources, _vaultName))
+                    @foreach (var severity in (_home.Findings ?? NoFindings).OrderBy(pair => Severity.OrderOf(pair.Key)))
+                    {
+                        @Pending("findings-" + severity.Key, $"{Text["Reading_Home_Findings"].Value}: {SeverityLabel(severity.Key)}", severity.Value,
+                            ShellRoutes.Lint(_vaultName), severity.Key != "info")
+                    }
+                </ul>
+                <div class="small" data-sb="home-findings">
+                    @if (_home.Findings is not { Count: > 0 })
+                    {
+                        <p class="mb-1">@Text["Reading_Home_Findings"]: @Text[_home.Findings is null ? "Reading_Home_NoLint" : "Reading_Home_NoFindings"]</p>
+                    }
+                    <p class="mb-1" data-sb="home-last-close">
+                        @(_lastClose is { } closed ? string.Format(Text["Reading_Home_LastClose"].Value, SourceRows.Date(closed)) : Text["Reading_Home_NeverClosed"].Value)
+                    </p>
+                    <a href="@ShellRoutes.Lint(_vaultName)">@Text["Reading_Home_OpenLint"]</a>
+                </div>
+                <h2 class="sb-home-latest">@Text["Reading_Home_Latest"]</h2>
+                <TimelineEntries Entries="_home.LastEntries" />
+                <p><a href="@ShellRoutes.VaultTimeline(_vaultName)">@Text["Reading_Home_OpenTimeline"]</a></p>
+            </div>
         </div>
     </div>
-    <section aria-labelledby="ultimas">
-        <h2 id="ultimas" class="h4">@Text["Reading_Home_Latest"]</h2>
-        <TimelineEntries Entries="_home.LastEntries" />
-        <p><a href="@ShellRoutes.VaultTimeline(_vaultName)">@Text["Reading_Home_OpenTimeline"]</a></p>
-    </section>
 }
 
 @code {
+    private static readonly IReadOnlyDictionary<string, int> NoFindings = new Dictionary<string, int>();
+
     [Parameter] public string? vaultName { get; set; }
     private string _vaultName = "";
     private VaultHomeData? _home;
+    private VaultPageCatalog? _catalog;
+    private IReadOnlyList<RecentPage> _recent = [];
+    private string? _recentVault;
     private int _pendingProposals;
     private DateTimeOffset? _lastClose;
 
-    private string? Subtitle => _home is null ? null : string.Format(Text["Reading_Home_Subtitle"].Value, _home.Name, _home.Language);
+    /// <summary>Última página vista del vault, entre las que todavía existen. Las vistas las guarda el navegador (UI-076).</summary>
+    private VaultPage? LastSeen => _recent.Where(page => page.Vault == _vaultName).Select(page => _catalog?.Find(page.Slug))
+        .FirstOrDefault(page => page is not null);
 
     protected override void OnParametersSet()
     {
         _vaultName = vaultName ?? "";
         var snapshot = Content.Read();
-        _home = snapshot.Find(_vaultName) is { } target
-            ? VaultOverview.Home(snapshot, target, Installation.Lint.Status, Installation.Semantic.List(Installation.ReadVaults())) : null;
+        var target = snapshot.Find(_vaultName);
+        _catalog = target is null ? null : snapshot.Catalog(target);
+        _home = target is null ? null
+            : VaultOverview.Home(snapshot, target, Installation.Lint.Status, Installation.Semantic.List(Installation.ReadVaults()));
         _lastClose = Installation.Semantic.LastClose(_vaultName)?.ClosedAt;
-        _pendingProposals = Installation.Proposals.List()
-            .Count(item => item.Vault == _vaultName && item.State == VaultProposalState.Pending);
+        _pendingProposals = Installation.Proposals.CountPending(_vaultName);
     }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_recentVault != _vaultName)
+        {
+            _recentVault = _vaultName;
+            _recent = await Recent.ReadAsync();
+            StateHasChanged();
+        }
+    }
+
+    private static string TitleOf(VaultPage page) => page.Frontmatter.Title ?? page.Slug;
+
+    private static RenderFragment Pending(string name, string label, int count, string href, bool attention = true) =>
+        @<li><a href="@href">@label <span class="@(count > 0 && attention ? "sb-count" : "sb-count-none")" data-sb="@("home-" + name)">@count</span></a></li>;
 
     private string SeverityLabel(string severity) =>
         Text["Reading_Severity_" + severity] is { ResourceNotFound: false } label ? label.Value : severity;

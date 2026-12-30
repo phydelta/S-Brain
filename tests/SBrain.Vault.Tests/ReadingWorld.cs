@@ -178,6 +178,25 @@ internal sealed class ReadingWorld : IDisposable
         return world;
     }
 
+    /// <summary>Portadas (#111): <c>valida</c> declara una página de entrada que existe; <c>ausente</c>, una que no; <c>repetida</c>,
+    /// un slug con dos páginas; y <c>sin-home</c>, ninguna.</summary>
+    internal static ReadingWorld CreateHomes()
+    {
+        var world = new ReadingWorld();
+        var f = world._fixture;
+        f.Git("lfs", "install", "--local", "--skip-repo", "--force");
+        foreach (var (vault, home) in new[] { ("valida", "home: entrada\n"), ("ausente", "home: no-existe\n"), ("repetida", "home: doble\n"), ("sin-home", "") })
+        {
+            f.CreateVault(vault, "es");
+            f.Write($"{vault}/vault.yaml", "version: 1\nlanguage: es\n" + home);
+            f.Write($"{vault}/wiki/entrada.md", Note("Empieza aquí", "Texto.\n", "summary: Por dónde empezar.\n"));
+            f.Write($"{vault}/wiki/a/doble.md", Note("Doble uno", "Uno.\n", "summary: Resumen uno.\n"));
+            f.Write($"{vault}/wiki/b/doble.md", Note("Doble dos", "Dos.\n", "summary: Resumen dos.\n"));
+        }
+        world.Commit();
+        return world;
+    }
+
     /// <summary>Palabras distintas, para comprobar que un recorte no parte ninguna.</summary>
     internal static string Palabras(string prefijo, int numero) =>
         string.Join(' ', Enumerable.Range(0, numero).Select(indice => $"{prefijo}{indice:000}"));

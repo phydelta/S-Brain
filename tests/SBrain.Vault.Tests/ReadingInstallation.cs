@@ -20,7 +20,10 @@ internal static class ReadingInstallation
         .AddSingleton(new PageReview(running.Content, running.Installation))
         .AddSingleton(new VaultRulesEditing(running.Content, running.Installation))
         .AddSingleton(new ImageIntake(running.Content, running.Installation, running.Options))
-        .AddScoped<LintLauncher>();
+        .AddScoped<LintLauncher>()
+        // bUnit no simula la lectura de document.cookie.
+        .AddSingleton<WebShellTests.CookieDelNavegador>()
+        .AddScoped(services => new RecentPages(services.GetRequiredService<WebShellTests.CookieDelNavegador>()));
 
     internal const string RepositoryId = "demo";
     internal const string RemoteUrl = "https://example.invalid/demo-vault.git";

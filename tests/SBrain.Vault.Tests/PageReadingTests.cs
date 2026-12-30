@@ -639,6 +639,16 @@ public sealed class PageReadingTests
         Assert.IsNull(VaultOverview.Home(s_demo.Snapshot, s_demo.Demo, new LintRunResult(null, "falló")).Findings);
     }
 
+    [TestMethod]
+    [Description("Issue #111, UI-072: las páginas salen agrupadas por carpeta, en el orden del árbol, y las de una subcarpeta en su propio grupo")]
+    public void Ui072_LasPaginasSeAgrupanPorCarpetaEnElOrdenDelArbol()
+    {
+        var grupos = VaultOverview.Home(Lectura108.Snapshot, Lectura108.Snapshot.Find("orden")!, null).Folders;
+        CollectionAssert.AreEqual(new[] { "dir/sub: Sola", "dir: álamo, Beta, Gamma", "otra: Aaa en otra carpeta", ": Alfa, Árbol, zeta" },
+            grupos.Select(grupo => $"{grupo.Folder}: {string.Join(", ", grupo.Pages.Select(pagina => pagina.Name))}").ToArray());
+        Assert.IsEmpty(VaultOverview.ByFolder([]).ToArray());
+    }
+
     // ---------- Textos y rutas ----------
 
     private static Dictionary<string, string> Claves(string fichero) =>

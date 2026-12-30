@@ -799,19 +799,21 @@ public sealed partial class WebReadingTests : BunitContext
         var cut = Render<VaultHome>(p => p.Add(c => c.vaultName, "demo"));
         Assert.AreEqual("Huerto urbano (vault de ejemplo)", cut.Find("h1").TextContent);
         Assert.AreEqual(string.Format(Textos["Reading_Home_Subtitle"].Value, "demo", "es"), cut.Find("header p").TextContent);
-        string Tarjeta(string clave) => cut.FindAll(".card").Single(card => card.QuerySelector("h2")!.TextContent == Textos[clave].Value).TextContent;
-        StringAssert.Contains(Tarjeta("Reading_Home_Pages"), "19");
-        StringAssert.Contains(Tarjeta("Reading_Home_PendingSources"), "1");
-        // Los hallazgos reflejan el estado real del lint: sin resultados, el aviso; con ellos, un Badge por severidad.
+        Assert.AreEqual("19", cut.Find("[data-sb=home-pages]").TextContent);
+        Assert.AreEqual("1", cut.Find("[data-sb=home-sources]").TextContent);
+        Assert.IsTrue(cut.Find("[data-sb=home-sources]").ClassList.Contains("sb-count"), "Lo pendiente va con marcador.");
+        Assert.IsFalse(cut.Find("[data-sb=home-proposals]").ClassList.Contains("sb-count"), "Sin nada pendiente, sin marcador.");
+        Assert.IsNotNull(cut.Find($"a[href='{ShellRoutes.Unreviewed("demo")}'] [data-sb=home-unreviewed]"));
+        // Los hallazgos reflejan el estado real del lint: sin resultados, el aviso; con ellos, un contador por severidad.
         var estado = s_demoRunning.Installation.Lint.Status.Snapshot;
         if (estado is null)
         {
-            StringAssert.Contains(Tarjeta("Reading_Home_Findings"), Textos["Reading_Home_NoLint"].Value);
+            StringAssert.Contains(cut.Find("[data-sb=home-findings]").TextContent, Textos["Reading_Home_NoLint"].Value);
         }
         else
         {
-            Assert.IsNotEmpty(cut.FindAll(".card").Single(card => card.QuerySelector("h2")!.TextContent == Textos["Reading_Home_Findings"].Value).QuerySelectorAll(".badge")
-                .Concat(cut.FindAll(".card p").Where(p => p.TextContent == Textos["Reading_Home_NoFindings"].Value)));
+            Assert.IsTrue(cut.FindAll("[data-sb^=home-findings-]").Count > 0 ||
+                cut.Find("[data-sb=home-findings]").TextContent.Contains(Textos["Reading_Home_NoFindings"].Value, StringComparison.Ordinal));
         }
         Assert.AreEqual("0", cut.Find("[data-sb=home-proposals]").TextContent);
         // UI-060: las listas de la instalación abiertas desde la portada conservan el vault.
@@ -826,7 +828,7 @@ public sealed partial class WebReadingTests : BunitContext
     }
 
     [TestMethod]
-    [Description("Issue #42, UI-013 y LINT-035: con resultados del lint, el inicio los cuenta por severidad con un Badge cada una")]
+    [Description("Issue #42, UI-013 y LINT-035: con resultados del lint, el inicio los cuenta por severidad")]
     public void Ui013_ElInicioMuestraLosHallazgosPorSeveridadCuandoElLintTieneResultados()
     {
         // La instalación en proceso no ejecuta el lint de forma determinista; se comprueba la presentación con el modelo.
@@ -909,8 +911,61 @@ public sealed partial class WebReadingTests : BunitContext
         Preparar(s_syntheticRunning);
         var cut = Render<VaultHome>(p => p.Add(c => c.vaultName, "vecino"));
         Assert.AreEqual("vecino", cut.Find("h1").TextContent);
-        Assert.AreEqual(Textos["Reading_Timeline_Empty"].Value, cut.Find("section p").TextContent);
+        Assert.AreEqual(Textos["Reading_Timeline_Empty"].Value, cut.Find(".sb-home-latest + p").TextContent);
         Assert.IsEmpty(cut.FindAll(".p4b-timeline-item"));
+    }
+
+    [TestMethod]
+    [Description("Issue #111, UI-072: con home válido la portada enseña el resumen y el enlace de esa página; sin él, si no existe o si está repetido, no destaca ninguna")]
+    public async Task Ui072_LaPortadaSoloDestacaUnaPaginaDeEntradaValida()
+    {
+        using var mundo = ReadingWorld.CreateHomes();
+        await using var instalacion = await RunningInstallation.StartAsync(mundo);
+        Preparar(instalacion);
+
+        var valida = Render<VaultHome>(p => p.Add(c => c.vaultName, "valida"));
+        Assert.AreEqual("Por dónde empezar.", valida.Find("[data-sb=home-entry-summary]").TextContent);
+        Assert.AreEqual(ShellRoutes.VaultPage("valida", "entrada"), valida.Find("[data-sb=home-entry]").GetAttribute("href"));
+        StringAssert.Contains(valida.Find("[data-sb=home-entry]").TextContent, "Empieza aquí");
+        Assert.AreEqual("es", valida.Find("[data-sb=home-entry-summary]").GetAttribute("lang"));
+
+        // UI-013: con resultados del lint, un contador por severidad, y con marcador los que piden atención.
+        using var limite = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        var lint = await instalacion.Installation.Lint.RequestAsync(limite.Token);
+        var esperados = LintListing.Counts(lint.Snapshot!.Findings, "ausente");
+        Assert.IsGreaterThan(0, esperados["warning"], "Al menos broken-home.");
+        var conHallazgos = Render<VaultHome>(p => p.Add(c => c.vaultName, "ausente"));
+        CollectionAssert.AreEquivalent(esperados.Select(par => $"{par.Key}: {par.Value}, {par.Key != "info"}").ToArray(),
+            conHallazgos.FindAll("[data-sb^=home-findings-]").Select(contador =>
+                $"{contador.GetAttribute("data-sb")!["home-findings-".Length..]}: {contador.TextContent}, {contador.ClassList.Contains("sb-count")}").ToArray());
+
+        foreach (var vault in new[] { "ausente", "repetida", "sin-home" })
+        {
+            var cut = Render<VaultHome>(p => p.Add(c => c.vaultName, vault));
+            Assert.AreEqual(vault, cut.Find("h1").TextContent);
+            Assert.IsEmpty(cut.FindAll("[data-sb=home-entry], [data-sb=home-entry-summary], [data-sb=home-continue]"), vault);
+            CollectionAssert.AreEqual(new[] { "a", "b", Textos["Reading_Home_NoFolder"].Value }, cut.FindAll("[data-sb=home-folders] h3").Select(h => h.TextContent).ToArray());
+        }
+    }
+
+    [TestMethod]
+    [Description("Issue #111, UI-072: «Seguir con…» lleva a la última página vista del vault que todavía existe, y cambia con el vault")]
+    public void Ui072_SeguirConLaUltimaPaginaVista()
+    {
+        Preparar(s_syntheticRunning);
+        var cookie = Services.GetRequiredService<WebShellTests.CookieDelNavegador>();
+        cookie.Poner(new("vecino", "guia-vecino"), new("vecino", "base"), new("personal", "ya-no-existe"), new("personal", "nota-a"), new("personal", "base"));
+
+        var cut = Render<VaultHome>(p => p.Add(c => c.vaultName, "personal"));
+        cut.WaitForAssertion(() => Assert.AreEqual(ShellRoutes.VaultPage("personal", "nota-a"), cut.Find("[data-sb=home-continue]").GetAttribute("href")));
+        Assert.AreEqual(string.Format(Textos["Reading_Home_Continue"].Value, "Nota A"), cut.Find("[data-sb=home-continue]").TextContent);
+
+        cut.Render(p => p.Add(c => c.vaultName, "vecino"));
+        cut.WaitForAssertion(() => Assert.AreEqual(ShellRoutes.VaultPage("vecino", "guia-vecino"), cut.Find("[data-sb=home-continue]").GetAttribute("href")));
+
+        cookie.Poner(new RecentPage("personal", "ya-no-existe"));
+        var sinPaginas = Render<VaultHome>(p => p.Add(c => c.vaultName, "personal"));
+        Assert.IsEmpty(sinPaginas.FindAll("[data-sb=home-continue]"));
     }
 
     [TestMethod]
@@ -923,7 +978,7 @@ public sealed partial class WebReadingTests : BunitContext
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
             Preparar(s_demoRunning);
             var cut = Render<VaultHome>(p => p.Add(c => c.vaultName, "demo"));
-            Assert.AreEqual("Pages", cut.FindAll("h2.h6")[0].TextContent);
+            Assert.AreEqual("Pages: 19", cut.Find(".sb-home-title h2").TextContent);
             Assert.AreEqual("Pages", Textos["Reading_Home_Pages"].Value);
             var pagina = Pagina("demo", "control-biologico");
             StringAssert.Contains(pagina.Markup, "Incoming links");
