@@ -17,12 +17,12 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor" Version="3.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Icons" Version="3.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Themes.Bootstrap" Version="3.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.CodeEditor" Version="3.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.Diagrams" Version="3.0.0" />
-    <PackageReference Include="Phydelta.Ph4Blazor.Charts" Version="3.0.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor" Version="3.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Icons" Version="3.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Themes.Bootstrap" Version="3.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.CodeEditor" Version="3.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Integrations.Diagrams" Version="3.1.0" />
+    <PackageReference Include="Phydelta.Ph4Blazor.Charts" Version="3.1.0" />
   </ItemGroup>
 
 </Project>

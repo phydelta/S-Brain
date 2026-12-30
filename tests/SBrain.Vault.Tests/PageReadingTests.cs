@@ -413,6 +413,24 @@ public sealed class PageReadingTests
         Assert.AreEqual("Resumen de la nota A.", vista.Summary);
         Assert.IsNull(vista.Reason);
         Assert.IsNull(vista.CreateHref);
+        Assert.AreEqual(("personal", "nota-a"), vista.Page);
+        Assert.IsNotNull(vista.Type);
+        Assert.IsNull(vista.Section);
+    }
+
+    [TestMethod]
+    [Description("Issue #109, UI-066 y UI-067: la dirección de un enlace a otra página da lo mismo que su clave, con su sección")]
+    public void Ui066_LaVistaPreviaAdmiteLaDireccionDeUnEnlace()
+    {
+        var lectura = Lectura();
+        Assert.AreEqual(lectura.Preview("page|Resolved|personal|nota-a|"), lectura.Preview("/vault/personal/page/nota-a"));
+        var seccion = lectura.Preview("page|Resolved|personal|nota-a|Sección dos")!;
+        Assert.IsNotNull(seccion.Section);
+        Assert.AreEqual(seccion, lectura.Preview("/vault/personal/page/nota-a#" + Uri.EscapeDataString(seccion.Section)));
+        Assert.IsNull(lectura.Preview("page|MissingSection|personal|nota-a|No está")!.Section);
+        Assert.IsNull(lectura.Preview("/vault/personal/page/inicio"), "Es la propia página.");
+        Assert.IsNull(lectura.Preview("/vault/personal/page/no-existe"));
+        Assert.IsNull(lectura.Preview("/fuentes/personal/manual"));
     }
 
     [TestMethod]

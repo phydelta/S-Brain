@@ -117,7 +117,7 @@ public sealed partial class WebShellTests : BunitContext
         Services.AddScoped<NewPageLauncher>();
         Services.AddScoped<OperationLauncher>();
         Services.AddSingleton<IShellData>(new DatosSimulados(vaults ?? Vaults, contadores ?? new(0, 0)));
-        Services.AddSingleton<IShellSearch>(new BusquedaSimulada());
+        Services.AddSingleton(_busqueda);
         Services.AddSingleton<IInstallationNotices>(avisos ?? new AvisosSimulados());
         Services.AddSingleton(reloj ?? TimeProvider.System);
         Services.AddSingleton<IVaultNavigation>(_navegacion);

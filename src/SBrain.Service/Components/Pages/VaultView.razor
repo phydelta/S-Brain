@@ -33,9 +33,9 @@ else
 {
     var current = _reading.Page;
     var metadata = _reading.Metadata;
-    <div class="sb-reader">
+    <BesideSplit Vault="@_vaultName" Slug="@current.Slug">
         <div class="sb-reader-columns">
-            <div class="sb-reader-main">
+            <div class="sb-reader-main"><ReadingLinks Reading="_reading" @key="(_vaultName, current.Slug)">
                 <ViewHeader Title="@(current.Frontmatter.Title ?? current.Slug)" Subtitle="@metadata.Summary" IsContent="true" Crumbs="_crumbs">
                     <Actions>
                         <Button Href="@ShellRoutes.Editor(_vaultName, current.Slug)">@ShellText["View_Page_Edit"]</Button>
@@ -81,12 +81,11 @@ else
                         <TableOfContents Entries="_toc" Smooth="true" Offset="TocOffset" AriaLabel="@Text["Reading_Toc"].Value" />
                     </details>
                 }
-                <LinkPreview ContentProvider="PreviewAsync" Selector="[data-sb-preview]" ValueAttribute="data-sb-preview"
-                             CacheContent="true" Class="sb-reading">
+                <div class="sb-reading">
                     <article lang="@current.Language" aria-label="@(current.Frontmatter.Title ?? current.Slug)">
                         <PageBody Body="_reading.Body" />
                     </article>
-                </LinkPreview>
+                </div>
                 @if (metadata.Source is not null || metadata.Sources.Count > 0)
                 {
                     <section class="sb-after" aria-labelledby="pagina-fuentes" data-sb="page-sources">
@@ -121,7 +120,7 @@ else
                     </section>
                 }
                 <SiblingLinks Previous="_siblings.Previous" Next="_siblings.Next" />
-            </div>
+            </ReadingLinks></div>
             @if (_toc.Count > 1)
             {
                 <div class="sb-reader-rail">
@@ -129,7 +128,7 @@ else
                 </div>
             }
         </div>
-    </div>
+    </BesideSplit>
 }
 
 @code {
@@ -188,29 +187,5 @@ else
         }
         Load();
         Frame?.Refresh();
-    }
-
-    private Task<RenderFragment?> PreviewAsync(string key, CancellationToken cancellationToken)
-    {
-        if (_reading?.Preview(key) is not { } preview)
-        {
-            return Task.FromResult<RenderFragment?>(null);
-        }
-        RenderFragment fragment = @<div class="sb-preview">
-            <strong>@preview.Title</strong>
-            @if (!string.IsNullOrWhiteSpace(preview.Summary))
-            {
-                <p class="mb-1">@preview.Summary</p>
-            }
-            @if (preview.Reason is not null)
-            {
-                <p class="mb-1 sb-preview-reason">@preview.Reason</p>
-            }
-            @if (preview.CreateHref is not null)
-            {
-                <a href="@preview.CreateHref">@Text["Reading_Create"]</a>
-            }
-        </div>;
-        return Task.FromResult<RenderFragment?>(fragment);
     }
 }

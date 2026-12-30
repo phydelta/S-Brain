@@ -52,8 +52,8 @@
   <data name="Hotkey_Search" xml:space="preserve"><value>Search</value></data>
   <data name="Hotkey_Edit" xml:space="preserve"><value>Edit the current page</value></data>
   <data name="Hotkey_Save" xml:space="preserve"><value>Save</value></data>
-  <data name="Palette_Placeholder" xml:space="preserve"><value>Jump to a page or run an action</value></data>
-  <data name="Palette_Label" xml:space="preserve"><value>Command palette</value></data>
+  <data name="Palette_Placeholder" xml:space="preserve"><value>Search for a page or an action</value></data>
+  <data name="Palette_Label" xml:space="preserve"><value>Quick finder</value></data>
   <data name="Palette_Group_Go" xml:space="preserve"><value>Go to</value></data>
   <data name="Palette_Group_Pages" xml:space="preserve"><value>Pages</value></data>
   <data name="Palette_Action_Shortcuts" xml:space="preserve"><value>Show keyboard shortcuts</value></data>
@@ -97,4 +97,8 @@
   <data name="Bell_Label" xml:space="preserve"><value>Installation notices</value></data>
   <data name="Bell_Count" xml:space="preserve"><value>{0} active</value></data>
   <data name="Bell_Empty" xml:space="preserve"><value>There are no notices.</value></data>
+  <data name="Palette_Group_Start" xml:space="preserve"><value>Recent pages and actions</value></data>
+  <data name="Palette_Recent" xml:space="preserve"><value>Recently viewed</value></data>
+  <data name="Palette_SearchAll" xml:space="preserve"><value>See all results for "{0}"</value></data>
+  <data name="Palette_Beside" xml:space="preserve"><value>Beside</value></data>
 </root>

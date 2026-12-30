@@ -161,4 +161,10 @@
   <data name="Reading_Map_Empty" xml:space="preserve"><value>None</value></data>
   <data name="Reading_Map_All" xml:space="preserve"><value>Show all connections</value></data>
   <data name="Reading_Map_Less" xml:space="preserve"><value>Show fewer connections</value></data>
+  <data name="Beside_Label" xml:space="preserve"><value>Page beside: {0}</value></data>
+  <data name="Beside_Main" xml:space="preserve"><value>Open in the main view</value></data>
+  <data name="Beside_Close" xml:space="preserve"><value>Close the page beside</value></data>
+  <data name="Beside_Hint" xml:space="preserve"><value>Also with Shift+Enter or Shift+click on the link</value></data>
+  <data name="Beside_Open" xml:space="preserve"><value>Open beside</value></data>
+  <data name="Reading_Preview" xml:space="preserve"><value>Preview</value></data>
 </root>

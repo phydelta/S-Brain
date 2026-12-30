@@ -1,79 +1,174 @@
 @inject IShellSearch Search
+@inject IVaultNavigation Data
+@inject RecentPages Recent
 @inject HotkeyService Hotkeys
 @inject NewPageLauncher NewPage
 @inject IStringLocalizer<ShellTexts> Text
 
-@* Paleta de órdenes (Ctrl+K): salta a una página de los vaults o a una vista, o ejecuta una acción. «/» la abre
-   también, como atajo de «buscar». *@
+@* Buscador rápido (UI-065): Ctrl+K, «/» o su botón. Sin texto ofrece las páginas vistas hace poco y las acciones principales; con
+   texto, los resultados de la búsqueda, las acciones que coinciden y el paso a la vista de búsqueda. Mayús+Intro abre la página al
+   lado (BesideSplit.razor.js). *@
 <Hotkey Keys="/" Group="@Text["Hotkey_Group_Navigation"]" Description="@Text["Hotkey_Search"]"
         OnPressed="OpenAsync" />
-<CommandPalette @ref="_palette" TItem="PaletteEntry"
+<CommandPalette @ref="_palette" TItem="PaletteEntry" Class="sb-palette"
                 Search="SearchAsync"
-                RecentItems="Destinations()"
-                RecentTitle="@Text["Palette_Group_Go"]"
-                ItemText="@(entry => entry.Text)"
+                VisibleChanged="VisibleChangedAsync"
+                RecentItems="Start()"
+                RecentTitle="@Text["Palette_Group_Start"]"
                 ItemHref="@(entry => entry.Href)"
                 ItemDetail="@(entry => entry.Detail)"
                 OnItemSelected="SelectedAsync"
                 HotkeyGroup="@Text["Hotkey_Group_Navigation"]"
                 HotkeyDescription="@Text["Palette_Label"]"
                 Placeholder="@Text["Palette_Placeholder"]"
-                AriaLabel="@Text["Palette_Label"]" />
+                AriaLabel="@Text["Palette_Label"]">
+    <ItemTemplate Context="entry">
+        <CommandHighlight Text="@entry.Text" />
+        @if (entry.Page is { } page && OffersBeside?.Invoke(page.Vault, page.Slug) == true)
+        {
+            <span class="sb-palette-beside" data-sb-beside>@Text["Palette_Beside"] <KeyboardShortcut Keys="Shift+Enter" /></span>
+        }
+    </ItemTemplate>
+</CommandPalette>
 
 @code {
+    private const int Results = 8;
+
     private CommandPalette<PaletteEntry>? _palette;
+    private IReadOnlyList<RecentPage> _recent = [];
 
     [Parameter, EditorRequired] public IReadOnlyList<ShellVault> Vaults { get; set; } = [];
 
     /// <summary>Vault actual: la búsqueda de páginas se limita a él; <c>null</c> busca en todos.</summary>
     [Parameter] public string? CurrentVault { get; set; }
 
-    private Task OpenAsync() => _palette is null ? Task.CompletedTask : _palette.ShowAsync();
+    /// <summary>Página abierta, si la vista es una página.</summary>
+    [Parameter] public (string Vault, string Slug)? CurrentPage { get; set; }
 
-    private IReadOnlyList<PaletteEntry> Destinations()
+    /// <summary>Si una página se puede abrir al lado (UI-067).</summary>
+    [Parameter] public Func<string, string, bool>? OffersBeside { get; set; }
+
+    internal Task OpenAsync() => _palette is null ? Task.CompletedTask : _palette.ShowAsync();
+
+    internal Task CloseAsync() => _palette is null ? Task.CompletedTask : _palette.HideAsync();
+
+    private async Task VisibleChangedAsync(bool visible)
     {
-        var destinations = new List<PaletteEntry>
+        if (visible)
         {
-            new(Text["Nav_Vaults"].Value, null, ShellRoutes.Home),
-            new(Text["Nav_Sources"].Value, null, ShellRoutes.Sources),
-            new(Text["Nav_Proposals"].Value, null, ShellRoutes.Proposals),
-            new(Text["Nav_Conflicts"].Value, null, ShellRoutes.Conflicts),
-            new(Text["Nav_Sync"].Value, null, ShellRoutes.Sync),
-            new(Text["Nav_Lint"].Value, null, ShellRoutes.Lint(CurrentVault)),
-            new(Text["Nav_Tokens"].Value, null, ShellRoutes.Tokens),
-            new(Text["Nav_Installation"].Value, null, ShellRoutes.Installation),
-            new(Text["Nav_Search"].Value, null, ShellRoutes.Search),
-            new(Text["Palette_Action_NewPage"].Value, null, null, PaletteAction.NewPage),
-            new(Text["Palette_Action_Shortcuts"].Value, null, null, PaletteAction.ShowShortcuts)
-        };
-        destinations.InsertRange(1, Vaults.Where(vault => vault.Available)
-            .Select(vault => new PaletteEntry(vault.Title, vault.Name, ShellRoutes.Vault(vault.Name))));
-        if (CurrentVault is { } current && Vaults.Any(vault => vault.Available && vault.Name == current))
-        {
-            destinations.AddRange([new(Text["Nav_Pages"].Value, current, ShellRoutes.VaultPages(current)),
-                new(Text["Nav_Graph"].Value, current, ShellRoutes.VaultGraph(current)),
-                new(Text["Nav_Unreviewed"].Value, current, ShellRoutes.Unreviewed(current)),
-                new(Text["Nav_Rules"].Value, current, ShellRoutes.VaultRules(current))]);
+            _recent = await Recent.ReadAsync();
         }
-        return destinations;
+    }
+
+    private string? AvailableVault => Vaults.Any(vault => vault.Available && vault.Name == CurrentVault) ? CurrentVault : null;
+
+    private PaletteEntry[] Start() => _palette?.IsVisible == true ? [.. RecentEntries(), .. MainActions()] : [];
+
+    /// <summary>Las tres últimas páginas vistas que aún existen, del vault actual o de todos, sin la abierta.</summary>
+    private IEnumerable<PaletteEntry> RecentEntries()
+    {
+        var titles = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        return _recent.Where(page => (AvailableVault is null || page.Vault == AvailableVault) && (page.Vault, page.Slug) != CurrentPage)
+            .Select(page => (Page: page, Title: Titles(page.Vault).GetValueOrDefault(page.Slug)))
+            .Where(item => item.Title is not null).Take(3)
+            .Select(item => new PaletteEntry(item.Title!,
+                AvailableVault is null ? $"{item.Page.Vault} · {Text["Palette_Recent"].Value}" : Text["Palette_Recent"].Value,
+                ShellRoutes.VaultPage(item.Page.Vault, item.Page.Slug), Page: (item.Page.Vault, item.Page.Slug)));
+
+        Dictionary<string, string> Titles(string vault)
+        {
+            if (!titles.TryGetValue(vault, out var found))
+            {
+                titles[vault] = found = new(StringComparer.Ordinal);
+                Add(Vaults.Any(item => item.Available && item.Name == vault) ? Data.Tree(vault) : [], found);
+            }
+            return found;
+        }
+
+        static void Add(IEnumerable<CatalogNode> nodes, Dictionary<string, string> found)
+        {
+            foreach (var node in nodes)
+            {
+                if (node.Slug is { } slug)
+                {
+                    found.TryAdd(slug, node.Name);
+                }
+                Add(node.Children, found);
+            }
+        }
+    }
+
+    /// <summary>Página nueva, editar la abierta, las entradas del menú (UI-060) y las vistas que nombra UI-065.</summary>
+    private IEnumerable<PaletteEntry> MainActions()
+    {
+        yield return new(Text["Palette_Action_NewPage"].Value, null, null, PaletteAction.NewPage);
+        if (CurrentPage is { } page)
+        {
+            yield return new(Text["Hotkey_Edit"].Value, null, ShellRoutes.Editor(page.Vault, page.Slug));
+        }
+        if (AvailableVault is { } vault)
+        {
+            yield return new(Text["Nav_VaultHome"].Value, null, ShellRoutes.Vault(vault));
+            yield return new(Text["Nav_Explore"].Value, null, ShellRoutes.VaultIndex(vault));
+            yield return new(Text["Nav_Sources"].Value, null, ShellRoutes.In(ShellRoutes.Sources, vault));
+            // La entrada Revisión lleva a las páginas no revisadas.
+            yield return new(Text["Nav_Review"].Value, Text["Nav_Unreviewed"].Value, ShellRoutes.Unreviewed(vault));
+            yield return new(Text["Nav_Settings"].Value, null, ShellRoutes.VaultRules(vault));
+            yield return new(Text["Nav_Graph"].Value, null, ShellRoutes.VaultGraph(vault));
+            yield return new(Text["Nav_Timeline"].Value, null, ShellRoutes.VaultTimeline(vault));
+        }
+        else
+        {
+            yield return new(Text["Nav_Vaults"].Value, null, ShellRoutes.Home);
+            foreach (var item in Vaults.Where(item => item.Available))
+            {
+                yield return new(item.Title, item.Name, ShellRoutes.Vault(item.Name));
+            }
+            yield return new(Text["Nav_Sources"].Value, null, ShellRoutes.Sources);
+            yield return new(Text["Nav_Settings"].Value, null, ShellRoutes.Sync);
+        }
+        yield return new(Text["Nav_Proposals"].Value, null, ShellRoutes.In(ShellRoutes.Proposals, AvailableVault));
+    }
+
+    /// <summary>Los demás destinos: solo salen al escribir.</summary>
+    private IEnumerable<PaletteEntry> OtherActions()
+    {
+        var vault = AvailableVault;
+        if (vault is not null)
+        {
+            yield return new(Text["Nav_Vaults"].Value, null, ShellRoutes.Home);
+            foreach (var item in Vaults.Where(item => item.Available))
+            {
+                yield return new(item.Title, item.Name, ShellRoutes.Vault(item.Name));
+            }
+            yield return new(Text["Nav_Pages"].Value, null, ShellRoutes.VaultPages(vault));
+        }
+        yield return new(Text["Nav_Conflicts"].Value, null, ShellRoutes.In(ShellRoutes.Conflicts, vault));
+        yield return new(Text["Nav_Lint"].Value, null, ShellRoutes.Lint(vault));
+        yield return new(Text["Nav_Sync"].Value, null, ShellRoutes.In(ShellRoutes.Sync, vault));
+        yield return new(Text["Nav_Tokens"].Value, null, ShellRoutes.In(ShellRoutes.Tokens, vault));
+        yield return new(Text["Nav_Installation"].Value, null, ShellRoutes.In(ShellRoutes.Installation, vault));
+        yield return new(Text["Nav_Search"].Value, null, ShellRoutes.In(ShellRoutes.Search, vault));
+        yield return new(Text["Palette_Action_Shortcuts"].Value, null, null, PaletteAction.ShowShortcuts);
     }
 
     private Task<IEnumerable<CommandGroup<PaletteEntry>>> SearchAsync(string query, CancellationToken cancellationToken)
     {
-        var groups = new List<CommandGroup<PaletteEntry>>();
-        var pages = Search.Search(query, CurrentVault, 8).Hits
-            .Select(hit => new PaletteEntry(hit.Title ?? hit.Slug, hit.Vault, ShellRoutes.VaultPage(hit.Vault, hit.Slug)))
-            .ToArray();
-        if (pages.Length > 0)
-        {
-            groups.Add(new(Text["Palette_Group_Pages"].Value, pages));
-        }
-        var go = Destinations().Where(entry => entry.Text.Contains(query, StringComparison.CurrentCultureIgnoreCase)).ToArray();
-        if (go.Length > 0)
-        {
-            groups.Add(new(Text["Palette_Group_Go"].Value, go));
-        }
-        return Task.FromResult<IEnumerable<CommandGroup<PaletteEntry>>>(groups);
+        query = query.Trim();
+        var pages = Search.Search(query, CurrentVault, Results).Hits.Select(hit => new PaletteEntry(hit.Title ?? hit.Slug, hit.Vault,
+            ShellRoutes.VaultPage(hit.Vault, hit.Slug), Page: (hit.Vault, hit.Slug))).ToArray();
+        var compare = CultureInfo.CurrentCulture.CompareInfo;
+        var actions = MainActions().Concat(OtherActions()).Where(entry =>
+            Matches(entry.Text) || entry.Detail is { } detail && Matches(detail)).ToArray();
+        CommandGroup<PaletteEntry>[] groups =
+        [
+            new(Text["Palette_Group_Pages"].Value, pages),
+            new(Text["Palette_Group_Go"].Value, actions),
+            new(Text["Nav_Search"].Value, [new(string.Format(Text["Palette_SearchAll"].Value, query), null, ShellRoutes.SearchFor(query, CurrentVault))])
+        ];
+        return Task.FromResult(groups.Where(group => group.Items.Count > 0));
+
+        bool Matches(string text) => compare.IndexOf(text, query, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0;
     }
 
     private async Task SelectedAsync(PaletteEntry entry)
