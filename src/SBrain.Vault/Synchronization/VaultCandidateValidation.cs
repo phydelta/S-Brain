@@ -156,6 +156,11 @@ public static class VaultCandidateValidation
             {
                 errors.Add($"{path}: la ruta no pertenece a un vault válido.");
             }
+            else if (operation is { Operation: VaultSyncOperation.Rename, Scope: null } && relative == VaultFiles.Marker &&
+                vault.Name == operation.Vault && bytes is not null)
+            {
+                // La página de entrada sigue al renombrado (REPO-024). El marcador se validó al cargar el árbol candidato.
+            }
             else if (operation.Operation == VaultSyncOperation.Retire ? !relative.StartsWith("raw/", StringComparison.Ordinal) : !page)
             {
                 errors.Add($"{path}: el fichero queda fuera del ámbito de la operación.");

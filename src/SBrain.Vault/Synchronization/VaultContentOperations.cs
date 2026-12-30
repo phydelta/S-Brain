@@ -130,11 +130,23 @@ public static class VaultContentOperations
             .FirstOrDefault() ?? Canonical(from, Read(source, from)!, vault);
         var local = vaults.Where(item => VaultSyncGit.PathEquals(item.Vault.RepositoryPath, root)).Select(item => item.Vault.Name)
             .ToHashSet(StringComparer.Ordinal);
+        // Es un efecto del renombrado, también si lo pide un agente, que sigue sin poder escribir en vault.yaml (REPO-024).
+        VaultSyncEdit[] marker = [];
+        if (newSlug != slug && source.Vault.Config.Home == slug)
+        {
+            if (HomeText.Replace(Read(source, VaultFiles.Marker)!, slug, newSlug) is not { } home)
+            {
+                return Failed(request, commit, ["new_slug: es la página de entrada del vault y vault.yaml tiene un formato en el " +
+                    "que no se puede cambiar solo home; edítelo a mano antes de renombrarla."]);
+            }
+            marker = [new($"{vault}/{VaultFiles.Marker}", home)];
+        }
         VaultSyncEdit[] files =
         [
             new($"{vault}/{from}", null), new($"{vault}/{path}", moved),
             .. rewritten.Where(page => local.Contains(page.Vault) && (page.Vault != vault || page.Path != from))
-                .Select(page => new VaultSyncEdit($"{page.Vault}/{page.Path}", page.Content))
+                .Select(page => new VaultSyncEdit($"{page.Vault}/{page.Path}", page.Content)),
+            .. marker
         ];
         var references = rewritten.Select(page => page.Vault == vault && page.Path == from ? newSlug
                 : new VaultIncomingReference(page.Vault, Path.GetFileNameWithoutExtension(page.Path), default).Ref(vault))

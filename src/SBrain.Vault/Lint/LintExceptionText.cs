@@ -31,7 +31,7 @@ internal static partial class LintExceptionText
         // La edición es sobre el texto: solo vale si al leerla cambia exactamente lo que se pide.
         var expected = (before.Lint?.Exceptions ?? []).Append(exception);
         return new VaultLoader().LoadText(result).Config is { } after && after.Lint is { } lint &&
-            lint.Exceptions.SequenceEqual(expected) && after.Title == before.Title && after.Language == before.Language &&
+            lint.Exceptions.SequenceEqual(expected) && after.Title == before.Title && after.Language == before.Language && after.Home == before.Home &&
             (after.Policy is null) == (before.Policy is null) ? result : null;
     }
 

@@ -183,6 +183,69 @@ public sealed class VaultLoaderTests
         AssertError(result, "vault.yaml", "$", "missing_file");
     }
 
+    [TestMethod]
+    [Description("REPO-023 - home es opcional y admite cualquier slug")]
+    [DataRow("version: 1\nlanguage: es\n", null)]
+    [DataRow("version: 1\nlanguage: es\nhome: inicio\n", "inicio")]
+    [DataRow("version: 1\nlanguage: es\nhome: '2026'\n", "2026")]
+    [DataRow("version: 1\nlanguage: es\nhome: a23456789-a23456789-a23456789-a23456789-a23456789-a23456789-a23456789-a23456789a\n",
+        "a23456789-a23456789-a23456789-a23456789-a23456789-a23456789-a23456789-a23456789a")]
+    public void LoadHome_ValidSlug(string yaml, string? home)
+    {
+        var result = new VaultLoader().LoadText(yaml);
+
+        Assert.IsTrue(result.IsValid, string.Join("; ", result.Errors));
+        Assert.AreEqual(home, result.Config!.Home);
+    }
+
+    [TestMethod]
+    [Description("REPO-023/ALC-026 - un home no válido se rechaza con su línea")]
+    [DataRow("Inicio", "invalid_format")]
+    [DataRow("wiki/inicio", "invalid_format")]
+    [DataRow("personal:inicio", "invalid_format")]
+    [DataRow("a--b", "invalid_format")]
+    [DataRow("\"\"", "invalid_format")]
+    [DataRow("\"inicio\\n\"", "invalid_format")]
+    [DataRow("a23456789-a23456789-a23456789-a23456789-a23456789-a23456789-a23456789-a23456789ab", "invalid_format")]
+    [DataRow("2026", "invalid_type")]
+    [DataRow("null", "invalid_type")]
+    [DataRow("[inicio]", "invalid_type")]
+    public void LoadInvalidHome_ReturnsErrorWithLine(string value, string code)
+    {
+        var result = new VaultLoader().LoadText($"version: 1\nlanguage: es\n\nhome: {value}\ntitle: Casa\n");
+
+        AssertError(result, "home", "$.home", code);
+        Assert.AreEqual(4, result.Errors.Single().Line);
+    }
+
+    [TestMethod]
+    [Description("REPO-024 - solo cambia el valor de home, byte a byte")]
+    [DataRow("version: 1\r\nhome: inicio   # inicio\r\nlanguage: es\r\ntitle: inicio\r\n", "version: 1\r\nhome: nuevo   # inicio\r\nlanguage: es\r\ntitle: inicio\r\n", DisplayName = "CRLF y comentario")]
+    [DataRow("\uFEFFversion: 1\nlanguage: es\ntitle: \"🙂 inicio\"\nhome: 'inicio'", "\uFEFFversion: 1\nlanguage: es\ntitle: \"🙂 inicio\"\nhome: 'nuevo'", DisplayName = "BOM, comillas y sin salto final")]
+    [DataRow("{version: 1, home: inicio, language: es}\n", "{version: 1, home: nuevo, language: es}\n", DisplayName = "en una línea")]
+    [DataRow("version: 1\nlanguage: es\ntitle: &t inicio\nhome: *t\n", "version: 1\nlanguage: es\ntitle: &t inicio\nhome: \"nuevo\"\n", DisplayName = "alias")]
+    [DataRow("version: 1\nlanguage: &l es\ntitle: *l\nhome: inicio\n", "version: 1\nlanguage: &l es\ntitle: *l\nhome: nuevo\n", DisplayName = "tras un alias")]
+    [DataRow("version: 1\nlanguage: es\nhome: &inicio inicio\n", "version: 1\nlanguage: es\nhome: &inicio nuevo\n", DisplayName = "ancla")]
+    [DataRow("version: 1\nlanguage: es\nhome: \"\\x69nicio\" # x\n", "version: 1\nlanguage: es\nhome: \"nuevo\" # x\n", DisplayName = "escape")]
+    [DataRow("version: 1\nlanguage: es\nhome: >-\n  inicio\ntitle: T\n", "version: 1\nlanguage: es\nhome: >-\n  nuevo\ntitle: T\n", DisplayName = "bloque")]
+    [DataRow("version: 1\nlanguage: es\nlint:\n  exceptions:\n    - {rule: broken-link, path: home, item: inicio, reason: home}\nhome: inicio\n", "version: 1\nlanguage: es\nlint:\n  exceptions:\n    - {rule: broken-link, path: home, item: inicio, reason: home}\nhome: nuevo\n", DisplayName = "tras un mapa anidado")]
+    [DataRow("version: 1\nlanguage: es\nhome: &h inicio\ntitle: *h\n", null, DisplayName = "ancla usada en otra clave")]
+    public void ReplaceHome_ChangesNothingElse(string yaml, string? expected)
+    {
+        var result = HomeText.Replace(PageDocument.Utf8.GetBytes(yaml), "inicio", "nuevo");
+
+        Assert.AreEqual(expected, result is null ? null : PageDocument.Utf8.GetString(result));
+    }
+
+    [TestMethod]
+    [Description("REPO-024 - un slug que parece un número se escribe entre comillas")]
+    public void ReplaceHome_QuotesNumericSlug()
+    {
+        var result = HomeText.Replace("version: 1\nlanguage: es\nhome: inicio # x\n"u8.ToArray(), "inicio", "2026");
+
+        Assert.AreEqual("version: 1\nlanguage: es\nhome: \"2026\" # x\n", PageDocument.Utf8.GetString(result!));
+    }
+
     private static VaultLoadResult LoadFixture(string fileName)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName);

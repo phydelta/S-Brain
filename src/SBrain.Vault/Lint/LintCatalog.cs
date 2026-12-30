@@ -26,6 +26,7 @@ public static class LintCatalog
         Error("broken-image", "page", "LNK-012, LNK-017", "La imagen embebida no existe.", "The embedded image does not exist."),
         Error("ambiguous-reference", "page", "VAULT-016, LNK-017", "La referencia es ambigua.", "The reference is ambiguous."),
         Warning("orphan-page", "page", "ALC-025, LNK-015", "Página sin enlaces entrantes.", "Page has no incoming links."),
+        Warning("broken-home", "vault", "REPO-023, LINT-036", "La página de entrada declarada en home no existe o su slug está repetido.", "The home page declared in vault.yaml does not exist or its slug is duplicated."),
         Info("page-without-source", "page", "FM-015", "Página sin referencias válidas en el frontmatter.", "Page has no valid frontmatter references."),
         Warning("duplicate-source-page", "source", "FM-017", "Varias páginas resumen la misma fuente.", "Multiple pages summarize the same source."),
         Error("diagram-without-block", "page", "DIAG-003", "La página de diagrama no contiene un bloque Mermaid.", "The diagram page has no Mermaid block."),

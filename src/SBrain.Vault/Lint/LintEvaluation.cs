@@ -43,6 +43,7 @@ internal sealed class LintEvaluation(LintClone[] clones, IReadOnlyList<LintFindi
                 (vault, key) => _sources.GetValueOrDefault(vault)?.Find(key) is not null,
                 _vaults.Values.Skip(1).Select(scope => scope.Vault), mermaid).InspectReferenceGraph();
             InspectPages(graph);
+            InspectHomes(graph);
             InspectSources(graph);
         }
         ApplyExceptions();
@@ -365,6 +366,32 @@ internal sealed class LintEvaluation(LintClone[] clones, IReadOnlyList<LintFindi
                 evidence.Add(key, document);
             }
             return document;
+        }
+    }
+
+    /// <summary>La página de entrada debe ser exactamente una del vault (LINT-036). Una que existe pero no se puede leer
+    /// también cuenta.</summary>
+    private void InspectHomes(ReferenceGraph graph)
+    {
+        foreach (var scope in _vaults.Values)
+        {
+            if (scope.Vault.Config.Home is not { } home)
+            {
+                continue;
+            }
+            var problems = graph.Diagnostics.Where(item => item.Vault == scope.Vault.Name).Select(item => item.Diagnostic).ToArray();
+            var pages = graph.Pages.Where(page => page.Vault == scope.Vault.Name && page.Slug == home).Select(page => page.Path)
+                .Concat(problems.Where(item => item.Code is "read_error" or "invalid_encoding" &&
+                    item.PagePath.EndsWith($"/{home}.md", StringComparison.Ordinal)).Select(item => item.PagePath))
+                .Distinct(StringComparer.Ordinal).Count();
+            if (pages == 0 && problems.FirstOrDefault(item => item.Code == "scan_error") is { } unknown)
+            {
+                scope.Failed(_findings, "broken-home", VaultFiles.Marker, unknown.Message, home);
+            }
+            else if (pages != 1)
+            {
+                scope.Add(_findings, "broken-home", VaultFiles.Marker, home, details: Detail("element", home));
+            }
         }
     }
 

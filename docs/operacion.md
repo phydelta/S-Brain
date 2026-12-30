@@ -308,6 +308,27 @@ Libere espacio o amplíe el volumen. No hace falta reiniciar: las escrituras se
 admiten en cuanto hay espacio, y la sincronización se reanuda en el siguiente
 intento, como mucho `sync.interval_seconds` después (60 segundos por defecto).
 
+## Página de entrada de un vault
+
+La clave opcional `home` de `vault.yaml` declara por qué página se empieza a leer
+el vault. Es el slug de una de sus páginas, sin carpeta ni prefijo de vault:
+
+```yaml
+version: 1
+language: es
+home: inicio
+```
+
+Al cambiar el slug de esa página, el sistema actualiza `home` en el mismo commit;
+moverla de carpeta no cambia nada. Si la página no existe o su slug está
+repetido, el vault sigue disponible y el lint avisa con `broken-home`. Un slug
+que parece un número va entre comillas: `home: "2026"`.
+
+`home` existe desde la 1.1. Un servicio anterior rechaza el `vault.yaml` que la
+lleve y deja el vault no disponible: no la añada hasta que todas las
+instalaciones que usan el repositorio estén en la 1.1, y quítela antes de volver
+a una versión anterior.
+
 ## Propuestas de los agentes
 
 La sección `policy` de `vault.yaml` decide qué escrituras de los agentes se
@@ -346,7 +367,8 @@ y los borrados y retiradas quedan como propuesta.
   un commit por repositorio. Los commits no son atómicos entre repositorios: si
   uno falla, el renombrado se mantiene, la respuesta avisa de los vaults que
   faltan y el lint señala sus enlaces rotos. Mover una página de carpeta no
-  cambia ningún enlace.
+  cambia ningún enlace. Si es la [página de entrada](#página-de-entrada-de-un-vault),
+  cambiar su slug también actualiza `home` en `vault.yaml`.
 - **Borrar** y **retirar** no tocan las páginas que hacen referencia: sus enlaces
   y citas quedan rotos. La web los muestra antes y pide escribir el nombre. A los
   agentes, la primera llamada solo les devuelve ese impacto y un token de un solo
@@ -483,6 +505,10 @@ estado se amplía al arrancar. Las páginas que los agentes escribieron con v0
 aparecen como no revisadas. El contrato MCP es el 1.0 y solo añade herramientas,
 el prompt `lint` y campos: un adaptador `sbrain-mcp` anterior sigue funcionando,
 pero hay que actualizarlo para usar el lint semántico.
+
+Pasar de v1 a v1.1 tampoco necesita migración. Antes de volver a una versión
+anterior, quite la clave `home` de los `vault.yaml` que la lleven: esa versión no
+la conoce y rechaza el vault.
 
 Para una parada ordenada:
 
