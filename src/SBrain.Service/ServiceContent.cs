@@ -56,6 +56,7 @@ internal sealed record SourceTextInfo(bool HasText, string? NoTextReason, int? P
 internal sealed class ContentSnapshot
 {
     private readonly ConcurrentDictionary<string, VaultPageCatalog> _pages = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<(string Vault, string Path), IReadOnlyDictionary<(int Line, int Column), string>> _contexts = new();
     private readonly ConcurrentDictionary<string, IReadOnlyList<CatalogNode>> _trees = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyList<string>> _images = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, IReadOnlyDictionary<string, VaultPageState>> _states = new(StringComparer.Ordinal);
@@ -98,6 +99,11 @@ internal sealed class ContentSnapshot
     /// <summary>Árbol de páginas del vault por carpetas (UI-061).</summary>
     internal IReadOnlyList<CatalogNode> Tree(VaultRevision target) =>
         _trees.GetOrAdd(target.Vault.Name, name => VaultOverview.Tree(name, Catalog(target).Pages));
+
+    /// <summary>Texto que rodea a cada wikilink de una página, por su posición (UI-070).</summary>
+    internal IReadOnlyDictionary<(int Line, int Column), string> LinkContexts(string vault, VaultPage page) =>
+        _contexts.GetOrAdd((vault, page.Path), _ => LinkContext.Read(vault, page, (name, slug) =>
+            Find(name) is { } target ? Catalog(target).Find(slug)?.Frontmatter.Title : null));
 
     internal SourcePageEvidence? SummaryOf(string vault, string citeKey) =>
         _summaries.Value.GetValueOrDefault(new SourceReference(vault, citeKey));

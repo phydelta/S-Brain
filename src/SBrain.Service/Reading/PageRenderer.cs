@@ -66,7 +66,7 @@ internal static class PageRenderer
     /// (<c>contenido</c>…).</summary>
     internal const string HeadingIdPrefix = "sec-";
 
-    private static readonly MarkdownPipeline Pipeline = ReferenceMarkdown.CreatePipeline(builder => builder
+    internal static readonly MarkdownPipeline Pipeline = ReferenceMarkdown.CreatePipeline(builder => builder
         .DisableHtml()
         .UsePipeTables()
         .UseTaskLists()

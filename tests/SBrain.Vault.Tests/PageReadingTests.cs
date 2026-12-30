@@ -30,6 +30,8 @@ public sealed class PageReadingTests
     {
         s_world.Dispose();
         s_demo.Dispose();
+        s_lectura?.Dispose();
+        s_lectura = null;
     }
 
     /// <summary>Textos reales de <c>ReadingTexts.resx</c> (o <c>.en.resx</c>) para comprobar el contenido, no solo la clave.</summary>
@@ -111,6 +113,223 @@ public sealed class PageReadingTests
         Assert.IsEmpty(s_demo.Read(s_demo.Demo, "nota-suelta").Backlinks);
         var hub = s_demo.Read(s_demo.Demo, "huerto-urbano").Backlinks.SelectMany(group => group.Entries).Select(entry => entry.Slug).Distinct().ToArray();
         Assert.IsGreaterThanOrEqualTo(10, hub.Length);
+    }
+
+    // ---------- #108, UI-070: texto que rodea a cada referencia entrante ----------
+
+    private static ReadingWorld? s_lectura;
+
+    private static ReadingWorld Lectura108 => s_lectura ??= ReadingWorld.CreateLecture();
+
+    private static BacklinkEntry Entrante(string vault, string slug, ReferenceKind clase = ReferenceKind.Wikilink) =>
+        Lectura108.Read(Lectura108.Personal, "destino").Backlinks
+            .Single(grupo => grupo.Vault == vault && grupo.Kind == clase).Entries.Single(entrada => entrada.Slug == slug);
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: el contexto es el texto del párrafo, encabezado, elemento de lista o fila de tabla, sin sintaxis markdown; el wikilink sin alias muestra el título del destino y la cita se omite")]
+    [DataRow("sin-alias", "Antes Página destino después.")]
+    [DataRow("con-alias", "Antes el sitio después.")]
+    [DataRow("formato", "Un texto con énfasis, tachado, código y un enlace junto a Página destino.")]
+    [DataRow("cita", "Según el Página destino vale.")]
+    [DataRow("tabla", "Tomate · ver Página destino")]
+    [DataRow("tabla-alias", "alias en tabla · celda")]
+    [DataRow("lista", "segundo con Página destino")]
+    [DataRow("encabezado", "Sobre Página destino")]
+    [DataRow("nota-al-pie", "La nota cita Página destino.")]
+    [DataRow("basada-y-enlaza", "Enlaza Página destino.")]
+    public void Ui070_ElContextoEsElTextoQueRodeaAlEnlaceSinSintaxis(string origen, string esperado) =>
+        CollectionAssert.AreEqual(new[] { esperado }, Entrante("personal", origen).Contexts!.ToArray());
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: dos enlaces en el mismo párrafo dan un contexto; en párrafos distintos, uno por párrafo y en su orden")]
+    public void Ui070_UnContextoPorParrafoSinRepetir()
+    {
+        CollectionAssert.AreEqual(new[] { "Página destino y otra vez aquí." }, Entrante("personal", "un-parrafo").Contexts!.ToArray());
+        CollectionAssert.AreEqual(new[] { "Primero Página destino.", "Segundo allí." }, Entrante("personal", "dos-parrafos").Contexts!.ToArray());
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: con finales de línea CRLF el contexto se localiza igual, también en una tabla")]
+    public void Ui070_ConCrlfElContextoSeLocalizaIgual()
+    {
+        // Control: la página leída tiene de verdad CRLF.
+        Assert.Contains("\r\n", File.ReadAllText(Path.Combine(Lectura108.Repo, "personal", "wiki", "crlf.md")));
+        CollectionAssert.AreEqual(new[] { "Primera línea con Página destino dentro.", "fila · z" },
+            Entrante("personal", "crlf").Contexts!.ToArray());
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070 y UI-020: based_on no tiene contexto y la agrupación por vault y clase se mantiene; desde otro vault se resuelven los títulos de cada destino")]
+    public void Ui070_BasedOnSinContextoYEnlaceDesdeOtroVault()
+    {
+        Assert.IsEmpty(Entrante("personal", "solo-basada", ReferenceKind.BasedOn).Contexts!);
+        Assert.IsEmpty(Entrante("personal", "basada-y-enlaza", ReferenceKind.BasedOn).Contexts!);
+        CollectionAssert.AreEqual(new[] { "See Página destino and Local neighbor here." }, Entrante("vecino", "desde-fuera").Contexts!.ToArray());
+        CollectionAssert.AreEqual(new[] { "personal/Wikilink", "personal/BasedOn", "vecino/Wikilink" },
+            Lectura108.Read(Lectura108.Personal, "destino").Backlinks.Select(grupo => $"{grupo.Vault}/{grupo.Kind}").ToArray());
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: un enlace con texto en blanco al final de un párrafo largo, tras el que se omite una cita, no rompe el contexto")]
+    public void Ui070_UnEnlaceEnBlancoAntesDeUnaCitaAlFinalNoLanza()
+    {
+        var grupo = Assert.ContainsSingle(Lectura108.Read(Lectura108.Personal, "destino-blanco").Backlinks);
+        var contexto = Assert.ContainsSingle(Assert.ContainsSingle(grupo.Entries).Contexts!);
+        Assert.IsLessThanOrEqualTo(200, contexto.Length);
+        Assert.StartsWith("…", contexto);
+        Assert.EndsWith("antes039", contexto);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: en un párrafo largo el contexto tiene 200 caracteres como máximo, contiene el enlace y no parte palabras")]
+    public void Ui070_UnParrafoLargoSeRecortaAlrededorDelEnlace()
+    {
+        var contexto = Assert.ContainsSingle(Entrante("personal", "largo").Contexts!);
+        Assert.IsLessThanOrEqualTo(LinkContext.MaxLength, contexto.Length);
+        Assert.IsGreaterThan(150, contexto.Length, "Se aprovecha el espacio.");
+        Assert.Contains("antes079 Página destino tras000", contexto);
+        Assert.StartsWith("…", contexto);
+        Assert.EndsWith("…", contexto);
+        var enteras = (ReadingWorld.Palabras("antes", 80) + " Página destino " + ReadingWorld.Palabras("tras", 80)).Split(' ').ToHashSet();
+        Assert.IsTrue(contexto.Trim('…').Split(' ').All(enteras.Contains), contexto);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: el recorte no pasa de 200 con el enlace al principio, en medio o al final, y marca con puntos suspensivos lo omitido")]
+    [DataRow(0, false, true)]
+    [DataRow(60, true, true)]
+    [DataRow(120, true, false)]
+    public void Ui070_ElRecorteConservaElEnlaceEnCualquierPosicion(int antes, bool cortaPrincipio, bool cortaFinal)
+    {
+        var previas = ReadingWorld.Palabras("a", antes);
+        var texto = $"{previas} ENLACE {ReadingWorld.Palabras("b", 120 - antes)}".Trim();
+        var recorte = LinkContext.Crop(texto, texto.IndexOf("ENLACE", StringComparison.Ordinal), "ENLACE".Length);
+        Assert.IsLessThanOrEqualTo(200, recorte.Length);
+        Assert.Contains("ENLACE", recorte);
+        Assert.AreEqual(cortaPrincipio, recorte.StartsWith('…'), recorte);
+        Assert.AreEqual(cortaFinal, recorte.EndsWith('…'), recorte);
+        var enteras = texto.Split(' ').ToHashSet();
+        Assert.IsTrue(recorte.Trim('…').Split(' ').All(enteras.Contains), recorte);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: 200 caracteres van enteros y 201 se recortan")]
+    public void Ui070_ElLimiteSonDoscientosCaracteres()
+    {
+        var justo = "ENLACE " + new string('a', 193);
+        Assert.AreEqual(justo, LinkContext.Crop(justo, 0, 6));
+        var pasado = justo + "a";
+        var recorte = LinkContext.Crop(pasado, 0, 6);
+        Assert.IsLessThanOrEqualTo(200, recorte.Length);
+        Assert.AreNotEqual(pasado, recorte);
+        Assert.EndsWith("…", recorte);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: sin espacios y con emojis, en cualquier posición del enlace: 200 como máximo, el enlace dentro y sin partir un par sustituto")]
+    public void Ui070_SinEspaciosYConEmojisNoSeParteNingunCaracter()
+    {
+        var emojis = string.Concat(Enumerable.Repeat("😀", 150));
+        foreach (var relleno in new[] { emojis, "x" + emojis, new string('a', 300), string.Concat(Enumerable.Repeat("ab 😀😀 ", 45)) })
+        {
+            // Posiciones que no parten un par sustituto del propio relleno.
+            foreach (var posicion in Enumerable.Range(0, relleno.Length + 1)
+                         .Where(indice => indice == relleno.Length || !char.IsLowSurrogate(relleno[indice])))
+            {
+                var texto = relleno.Insert(posicion, "ENLACE");
+                var recorte = LinkContext.Crop(texto, posicion, 6);
+                Assert.IsLessThanOrEqualTo(200, recorte.Length, $"posición {posicion}");
+                Assert.Contains("ENLACE", recorte, $"posición {posicion}");
+                // Codificar en UTF-8 estricto falla con un par sustituto partido.
+                new System.Text.UTF8Encoding(false, true).GetByteCount(recorte);
+            }
+        }
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: un enlace de más de 200 caracteres se recorta a 200 desde su principio")]
+    public void Ui070_UnEnlaceMasLargoQueElMaximoSeRecorta()
+    {
+        var enlace = ReadingWorld.Palabras("largo", 40);
+        var texto = $"Antes {enlace} después";
+        var recorte = LinkContext.Crop(texto, 6, enlace.Length);
+        Assert.IsLessThanOrEqualTo(200, recorte.Length);
+        Assert.Contains("largo000 largo001", recorte);
+        Assert.EndsWith("…", recorte);
+    }
+
+    [TestMethod]
+    [Description("Issue #108, UI-070: en el vault de ejemplo y en los sintéticos, todo enlace entrante de cuerpo tiene contexto, de 200 caracteres o menos y sin sintaxis de wikilink ni de cita")]
+    public void Ui070_TodoEnlaceEntranteDeCuerpoTieneContexto()
+    {
+        foreach (var world in new[] { s_demo, s_world, Lectura108 })
+        {
+            var comprobadas = 0;
+            foreach (var target in world.Snapshot.Vaults)
+            {
+                var catalogo = world.Snapshot.Catalog(target);
+                foreach (var page in catalogo.Pages.Where(item => catalogo.Find(item.Slug) is not null))
+                {
+                    foreach (var entrada in world.Read(target, page.Slug).Backlinks.Where(grupo => grupo.Kind == ReferenceKind.Wikilink)
+                                 .SelectMany(grupo => grupo.Entries))
+                    {
+                        var caso = $"{entrada.Vault}:{entrada.Slug} -> {page.Slug}";
+                        Assert.IsNotEmpty(entrada.Contexts!, caso);
+                        foreach (var contexto in entrada.Contexts!)
+                        {
+                            Assert.IsFalse(string.IsNullOrWhiteSpace(contexto), caso);
+                            Assert.IsLessThanOrEqualTo(200, contexto.Length, caso);
+                            Assert.DoesNotContain("[[", contexto, caso);
+                            Assert.DoesNotContain("[@", contexto, caso);
+                        }
+                        comprobadas++;
+                    }
+                }
+            }
+            // Control: la comprobación no es vacía.
+            Assert.IsGreaterThan(world == s_demo ? 30 : 4, comprobadas);
+        }
+    }
+
+    // ---------- #108, UI-071: los dos lados del mapa ----------
+
+    [TestMethod]
+    [Description("Issue #108, UI-071: entrantes y salientes van separados; la página con referencias en los dos sentidos está en los dos lados y las varias clases van en un solo nodo")]
+    public void Ui071_ElMapaSeparaEntrantesDeSalientes()
+    {
+        var world = Lectura108;
+        var mapa = ConnectionMap.Of(LocalGraph.Build(world.Snapshot, "personal", world.Page(world.Personal, "destino"), 1));
+        CollectionAssert.AreEqual(new[] { "Origen sin-alias" }, mapa.Outgoing.Select(lado => lado.Node.Label).ToArray());
+        Assert.Contains("Origen sin-alias", mapa.Incoming.Select(lado => lado.Node.Label));
+        Assert.Contains("From outside (vecino)", mapa.Incoming.Select(lado => lado.Node.Label));
+        CollectionAssert.AreEqual(new[] { GraphEdgeKind.Link, GraphEdgeKind.BasedOn },
+            mapa.Incoming.Single(lado => lado.Node.Label == "Origen basada-y-enlaza").Kinds.ToArray());
+        Assert.HasCount(mapa.Incoming.Count, mapa.Incoming.Select(lado => lado.Node.Id).Distinct());
+
+        // Las fuentes citadas solo están en el lado de salida.
+        var nota = ConnectionMap.Of(LocalGraph.Build(s_world.Snapshot, "personal", s_world.Page(s_world.Personal, "nota-a"), 1));
+        CollectionAssert.AreEqual(new[] { "Base", "manual" }, nota.Outgoing.Select(lado => lado.Node.Label).ToArray());
+        Assert.IsFalse(nota.Incoming.Any(lado => lado.Node.IsSource || lado.Node.Label is "Base" or "Nota A"));
+    }
+
+    // ---------- #108, UI-063: anterior y siguiente ----------
+
+    [TestMethod]
+    [Description("Issue #108, UI-063: anterior y siguiente de la misma carpeta en el orden del árbol; en los extremos y en una página sola no hay")]
+    [DataRow("alfa", null, "arbol")]
+    [DataRow("arbol", "alfa", "zeta")]
+    [DataRow("zeta", "arbol", null)]
+    [DataRow("a", null, "b")]
+    [DataRow("b", "a", "c")]
+    [DataRow("c", "b", null)]
+    [DataRow("sola", null, null)]
+    [DataRow("x", null, null)]
+    [DataRow("no-existe", null, null)]
+    public void Ui063_AnteriorYSiguienteSiguenElOrdenDelArbol(string slug, string? anterior, string? siguiente)
+    {
+        var target = Lectura108.Snapshot.Find("orden")!;
+        var vecinas = VaultOverview.Neighbours(Lectura108.Snapshot.Tree(target), slug);
+        Assert.AreEqual((anterior, siguiente), (vecinas.Previous?.Slug, vecinas.Next?.Slug));
     }
 
     // ---------- UI-016: metadatos ----------

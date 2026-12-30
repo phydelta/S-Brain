@@ -1,0 +1,30 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Línea bajo el título (UI-069): tipo, último cambio con su autor y si está revisada. La acción de revisar va en ChildContent. *@
+<div class="sb-byline" data-sb="byline">
+    <span>@(Metadata.Type is { } type ? Text["Reading_Type_" + type].Value : Text["Reading_Meta_NoType"].Value)</span>
+    @if (Metadata.Updated is not null || Metadata.Change is not null)
+    {
+        <span>
+            @Text["Reading_Meta_Updated"]:
+            @if (Metadata.Updated is { } updated)
+            {
+                <time datetime="@updated.ToString("O")">@updated.ToString("g", CultureInfo.CurrentCulture)</time>
+            }
+            @if (Metadata.Change is { } author)
+            {
+                <text>@(Metadata.Updated is null ? "" : " · ")</text><ChangeAuthor Change="author" />
+            }
+        </span>
+    }
+    @if (Metadata.Change is { } change)
+    {
+        <span class="@(change.IsReviewed ? null : "sb-pending")">@Text[change.IsReviewed ? "Reading_Meta_Reviewed" : "Reading_Unreviewed"]</span>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Metadata { get; set; } = default!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

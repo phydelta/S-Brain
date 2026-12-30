@@ -108,6 +108,80 @@ internal sealed class ReadingWorld : IDisposable
         return world;
     }
 
+    /// <summary>Vaults para la lectura centrada en el contenido (#108): <c>personal</c>, con una página <c>destino</c> y una
+    /// página de origen por cada forma de enlazarla (UI-070, UI-071) y dos con encabezados (UI-068); <c>vecino</c>, que la
+    /// enlaza desde otro vault; y <c>orden</c>, con carpetas y títulos para anterior y siguiente (UI-063).</summary>
+    internal static ReadingWorld CreateLecture()
+    {
+        var world = new ReadingWorld();
+        var f = world._fixture;
+        f.Git("lfs", "install", "--local", "--skip-repo", "--force");
+        f.CreateVault("personal", "es");
+        f.CreateVault("vecino", "en");
+        f.CreateVault("orden", "es");
+
+        void Origen(string slug, string cuerpo, string campos = "") =>
+            f.Write($"personal/wiki/{slug}.md", Note("Origen " + slug, cuerpo, campos));
+
+        f.Write("personal/wiki/destino.md", Note("Página destino", "Vuelve a [[sin-alias]].\n"));
+        Origen("sin-alias", "Antes [[destino]] después.\n");
+        Origen("con-alias", "Antes [[destino|el sitio]] después.\n");
+        Origen("formato", "Un **texto** con *énfasis*, ~~tachado~~, `código` y [un enlace](https://example.org) junto a **[[destino]]**.\n");
+        Origen("cita", "Según [@manual, p. 3] el [[destino]] vale [@manual].\n");
+        Origen("tabla", "| Cultivo | Nota |\n|---|---|\n| Tomate | ver [[destino]] |\n| Otra | fila |\n");
+        Origen("tabla-alias", "| Enlace | Nota |\n|---|---|\n| [[destino\\|alias en tabla]] | celda |\n");
+        Origen("lista", "- primero\n- segundo con [[destino]]\n- tercero\n");
+        Origen("encabezado", "## Sobre [[destino]]\n\nTexto aparte.\n");
+        Origen("nota-al-pie", "Texto con nota[^1].\n\n[^1]: La nota cita [[destino]].\n");
+        Origen("un-parrafo", "[[destino]] y otra vez [[destino|aquí]].\n");
+        Origen("dos-parrafos", "Primero [[destino]].\n\nPárrafo sin enlace.\n\nSegundo [[destino|allí]].\n");
+        f.Write("personal/wiki/crlf.md", Note("Origen crlf",
+            "Primera línea\ncon [[destino]] dentro.\n\n| a | b |\n|---|---|\n| [[destino|fila]] | z |\n").ReplaceLineEndings("\r\n"));
+        Origen("largo", $"{Palabras("antes", 80)} [[destino]] {Palabras("tras", 80)}\n");
+        Origen("solo-basada", "Sin enlaces en el cuerpo.\n", "based_on: [destino]\n");
+        Origen("basada-y-enlaza", "Enlaza [[destino]].\n", "based_on: [destino]\n");
+
+        // Un enlace con texto en blanco al final de un párrafo largo, seguido de una cita que se omite.
+        f.Write("personal/wiki/destino-blanco.md", Note("Destino en blanco", "Texto.\n"));
+        Origen("blanco", $"{Palabras("antes", 40)} [[destino-blanco| ]] [@clave]\n");
+
+        // Dos páginas del mismo vault con el mismo slug, basadas en la misma.
+        f.Write("personal/wiki/doble-slug.md", Note("Doble slug", "Texto.\n"));
+        f.Write("personal/wiki/a/x.md", Note("Equis uno", "Uno.\n", "based_on: [doble-slug]\n"));
+        f.Write("personal/wiki/b/x.md", Note("Equis dos", "Dos.\n", "based_on: [doble-slug]\n"));
+
+        // Dos páginas con el mismo título y más conexiones de las que el mapa enseña de entrada.
+        f.Write("personal/wiki/gemela-a.md", Note("Gemela", "Texto.\n"));
+        f.Write("personal/wiki/gemela-b.md", Note("Gemela", "Texto.\n"));
+        for (var numero = 0; numero < 13; numero++)
+        {
+            f.Write($"personal/wiki/hacia-gemelas-{numero:00}.md", Note($"Hacia gemelas {numero:00}", "[[gemela-a]] y [[gemela-b]].\n"));
+        }
+
+        f.Write("vecino/wiki/local.md", Note("Local neighbor", "Text.\n"));
+        f.Write("vecino/wiki/desde-fuera.md", Note("From outside", "See [[personal:destino]] and [[local]] here.\n"));
+
+        f.Write("personal/wiki/indice-niveles.md", Note("Índice por niveles",
+            "# Uno\n\n## Dos\n\n### Tres\n\n#### Cuatro\n\n##### Cinco\n\n## Otra de dos\n"));
+        f.Write("personal/wiki/indice-uno.md", Note("Índice de uno", "# Uno\n\n## Dos\n\n#### Cuatro\n"));
+
+        foreach (var (ruta, titulo) in new[]
+        {
+            ("zeta", "zeta"), ("arbol", "Árbol"), ("alfa", "Alfa"),
+            ("dir/c", "Gamma"), ("dir/a", "álamo"), ("dir/b", "Beta"),
+            ("dir/sub/sola", "Sola"), ("otra/x", "Aaa en otra carpeta")
+        })
+        {
+            f.Write($"orden/wiki/{ruta}.md", Note(titulo, "Texto.\n"));
+        }
+        world.Commit();
+        return world;
+    }
+
+    /// <summary>Palabras distintas, para comprobar que un recorte no parte ninguna.</summary>
+    internal static string Palabras(string prefijo, int numero) =>
+        string.Join(' ', Enumerable.Range(0, numero).Select(indice => $"{prefijo}{indice:000}"));
+
     internal void Commit()
     {
         var commit = _fixture.Commit();

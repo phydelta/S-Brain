@@ -1,0 +1,43 @@
+@inject IStringLocalizer<ReadingTexts> Text
+
+@* Ficha final de la página (UI-069): los datos de UI-016 que no están en la cabecera ni en las fuentes. *@
+<dl class="sb-meta mb-0">
+    <dt>@Text["Reading_Meta_Language"]</dt>
+    <dd>@Metadata.Language</dd>
+    @if (Metadata.Tags.Count > 0)
+    {
+        <dt>@Text["Reading_Meta_Tags"]</dt>
+        <dd>
+            @foreach (var tag in Metadata.Tags)
+            {
+                <Badge Variant="BadgeVariant.Soft" Color="Color.Secondary" Class="me-1">@tag</Badge>
+            }
+        </dd>
+    }
+    @if (Metadata.BasedOn.Count > 0)
+    {
+        <dt>@Text["Reading_Meta_BasedOn"]</dt>
+        <dd>
+            <ul class="list-unstyled mb-0">
+                @foreach (var link in Metadata.BasedOn)
+                {
+                    <li><MetadataLinkView Link="link" /></li>
+                }
+            </ul>
+        </dd>
+    }
+    @if (Metadata.Created is { } created)
+    {
+        <dt>@Text["Reading_Meta_Created"]</dt>
+        <dd><time datetime="@created.ToString("O")">@created.ToString("g", CultureInfo.CurrentCulture)</time></dd>
+    }
+    <dt>@Text["Reading_Meta_Path"]</dt>
+    <dd><code>@Path</code></dd>
+</dl>
+
+@code {
+    [Parameter, EditorRequired] public PageMetadata Metadata { get; set; } = default!;
+
+    /// <summary>Ruta del fichero dentro del vault.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+}

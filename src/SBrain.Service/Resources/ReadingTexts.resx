@@ -25,9 +25,7 @@
   <data name="Reading_Meta_Type" xml:space="preserve"><value>Tipo</value></data>
   <data name="Reading_Meta_NoType" xml:space="preserve"><value>Sin tipo válido</value></data>
   <data name="Reading_Meta_Language" xml:space="preserve"><value>Idioma</value></data>
-  <data name="Reading_Meta_Summary" xml:space="preserve"><value>Resumen</value></data>
   <data name="Reading_Meta_Tags" xml:space="preserve"><value>Etiquetas</value></data>
-  <data name="Reading_Meta_Source" xml:space="preserve"><value>Fuente</value></data>
   <data name="Reading_Meta_Sources" xml:space="preserve"><value>Fuentes</value></data>
   <data name="Reading_Meta_BasedOn" xml:space="preserve"><value>Basada en</value></data>
   <data name="Reading_Meta_Created" xml:space="preserve"><value>Creada</value></data>
@@ -52,7 +50,6 @@
   <data name="Reading_NotFound" xml:space="preserve"><value>No existe la página solicitada</value></data>
   <data name="Reading_NotFound_Index" xml:space="preserve"><value>Ver el catálogo del vault</value></data>
   <data name="Reading_NotFound_Home" xml:space="preserve"><value>Volver a los vaults</value></data>
-  <data name="Reading_Side" xml:space="preserve"><value>Información de la página</value></data>
   <data name="Reading_Toc" xml:space="preserve"><value>En esta página</value></data>
   <data name="Reading_Vault_NotFound" xml:space="preserve"><value>No existe el vault solicitado</value></data>
   <data name="Reading_Timeline_Empty" xml:space="preserve"><value>No hay entradas en la cronología.</value></data>
@@ -92,7 +89,6 @@
   <data name="Reading_Index_Col_Folder" xml:space="preserve"><value>Carpeta</value></data>
   <data name="Reading_Index_Col_Summary" xml:space="preserve"><value>Resumen</value></data>
   <data name="Reading_Index_FilterType" xml:space="preserve"><value>Filtrar por tipo</value></data>
-  <data name="Reading_Graph_Title" xml:space="preserve"><value>Grafo local</value></data>
   <data name="Reading_Graph_None" xml:space="preserve"><value>Esta página no tiene referencias con otras páginas ni con fuentes.</value></data>
   <data name="Reading_Graph_Depth" xml:space="preserve"><value>Alcance del grafo</value></data>
   <data name="Reading_Graph_Hops_1" xml:space="preserve"><value>1 salto</value></data>
@@ -152,4 +148,17 @@
   <data name="VaultGraph_From" xml:space="preserve"><value>Desde</value></data>
   <data name="VaultGraph_Kind" xml:space="preserve"><value>Referencia</value></data>
   <data name="VaultGraph_To" xml:space="preserve"><value>Hasta</value></data>
+  <data name="Reading_Unreviewed" xml:space="preserve"><value>Sin revisar</value></data>
+  <data name="Reading_Actions" xml:space="preserve"><value>Más acciones</value></data>
+  <data name="Reading_Connections" xml:space="preserve"><value>Conexiones</value></data>
+  <data name="Reading_Meta_Path" xml:space="preserve"><value>Fichero</value></data>
+  <data name="Reading_Siblings" xml:space="preserve"><value>Otras páginas de la carpeta</value></data>
+  <data name="Reading_Previous" xml:space="preserve"><value>Anterior</value></data>
+  <data name="Reading_Next" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="Reading_Map_Label" xml:space="preserve"><value>Mapa de conexiones de «{0}»: {1} entrantes y {2} salientes.</value></data>
+  <data name="Reading_Map_In" xml:space="preserve"><value>Se refieren a esta</value></data>
+  <data name="Reading_Map_Out" xml:space="preserve"><value>Esta se refiere a</value></data>
+  <data name="Reading_Map_Empty" xml:space="preserve"><value>Ninguna</value></data>
+  <data name="Reading_Map_All" xml:space="preserve"><value>Mostrar todas las conexiones</value></data>
+  <data name="Reading_Map_Less" xml:space="preserve"><value>Mostrar menos conexiones</value></data>
 </root>
